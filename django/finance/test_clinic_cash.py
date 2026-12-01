@@ -98,8 +98,9 @@ class ClinicCashSheetTests(TestCase):
         self.assertRedirects(response, reverse("clinic-cash-sheet-detail", args=[self.session.pk]), fetch_redirect_response=False)
         url = reverse("clinic-cash-sheet-detail", args=[self.session.pk])
         page = self.client.get(url)
-        for text in ("Nome do Paciente", "Consultório", "Forma de pagamento", "Débito/Crédito", "Valores em aberto do dia", "RECEPCIONISTA"):
+        for text in ("Folha do caixa", "Profissional", "Clínica", "Forma de pagamento", "Débito/Crédito", "Em aberto:", "Recepcionista:"):
             self.assertContains(page, text)
+        self.assertNotContains(page, "Outros (R$)")
         result = self.client.post(url, {"action": "add", "request_id": str(uuid.uuid4()), "customer": self.patient.pk,
                                         "professional": "", "professional_name": "Dr. Avulso Teste", "dentist_amount": "30",
                                         "clinic_amount": "20", "other_amount": "0", "method": self.pix.pk, "notes": ""})
@@ -241,7 +242,7 @@ class CashWithdrawalTests(TestCase):
         self.withdraw("1600")
         page = self.client.get(reverse("clinic-cash-sheet-detail", args=[self.session.pk]))
         self.assertContains(page, "Retiradas do caixa (sangria)")
-        self.assertContains(page, "Retiradas em dinheiro: R$ 1.600,00 (já descontadas do valor em caixa)")
+        self.assertContains(page, "Retiradas <b>R$ 1.600,00</b>", html=False)
         self.assertContains(page, "Dr. Jairo")
         desk_page = self.client.get(reverse("clinic-finance-desk"))
         self.assertContains(desk_page, "Registrar retirada (sangria)")

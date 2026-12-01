@@ -41,8 +41,8 @@
 </section>
 
 {% if day_professionals %}<section class="cp-panel" aria-labelledby="cp-pros"><header><h2 id="cp-pros">Quanto foi para cada profissional</h2><span class="cp-hint" style="margin:0">Tudo no caixa da clínica; cada recebimento fica ligado a quem atendeu</span></header>
-<div class="cp-table-wrap"><table class="cp-table"><thead><tr><th>Profissional</th><th>Pacientes</th><th>Dentista</th><th>Clínica</th><th>Outros</th><th>Recebido</th><th>Despesas dele</th><th>Líquido do dentista</th><th>Em aberto</th></tr></thead><tbody>
-{% for p in day_professionals %}<tr><td>{{ p.professional }}</td><td>{{ p.patients }}</td><td>R$ {{ p.dentist|money_pt }}</td><td>R$ {{ p.clinic|money_pt }}</td><td>R$ {{ p.other|money_pt }}</td><td><strong>R$ {{ p.total|money_pt }}</strong></td><td>{% if p.expenses %}R$ {{ p.expenses|money_pt }}{% else %}—{% endif %}</td><td>R$ {{ p.dentist_net|money_pt }}</td><td>{% if p.open %}R$ {{ p.open|money_pt }}{% else %}—{% endif %}</td></tr>{% endfor %}
+<div class="cp-table-wrap"><table class="cp-table"><thead><tr><th>Profissional</th><th>Pacientes</th><th>Dentista</th><th>Clínica</th><th>Recebido</th><th>Despesas dele</th><th>Líquido do dentista</th><th>Em aberto</th></tr></thead><tbody>
+{% for p in day_professionals %}<tr><td>{{ p.professional }}</td><td>{{ p.patients }}</td><td>R$ {{ p.dentist|money_pt }}</td><td>R$ {{ p.clinic|money_pt }}</td><td><strong>R$ {{ p.total|money_pt }}</strong></td><td>{% if p.expenses %}R$ {{ p.expenses|money_pt }}{% else %}—{% endif %}</td><td>R$ {{ p.dentist_net|money_pt }}</td><td>{% if p.open %}R$ {{ p.open|money_pt }}{% else %}—{% endif %}</td></tr>{% endfor %}
 </tbody></table></div></section>{% endif %}
 
 <div class="cp-section-title"><h2>{% if cards|length > 1 %}Caixas do dia{% else %}Caixa da clínica{% endif %}</h2><span>{% if cards|length > 1 %}Este dia ainda tem caixas separados por profissional{% if gestor %}: unifique em <a href="{% url 'clinic-cash-days' %}">Caixas por data</a>{% endif %}.{% else %}Um caixa só por dia: abra, lance e feche aqui.{% endif %}</span></div>
@@ -53,7 +53,7 @@
     <span class="cp-badge s-{{ c.status }}">{{ c.status_label }}</span></div>
   <div class="cp-card-body">
     <p class="cp-total">R$ {{ c.received|money_pt }}<small>recebido</small></p>
-    <dl class="cp-split"><div><dt>Dentista</dt><dd>R$ {{ c.dentist|money_pt }}</dd></div><div><dt>Consultório</dt><dd>R$ {{ c.clinic|money_pt }}</dd></div><div><dt>Outros</dt><dd>R$ {{ c.other|money_pt }}</dd></div></dl>
+    <dl class="cp-split"><div><dt>Dentista</dt><dd>R$ {{ c.dentist|money_pt }}</dd></div><div><dt>Consultório</dt><dd>R$ {{ c.clinic|money_pt }}</dd></div></dl>
     <ul class="cp-chips" aria-label="Formas de pagamento">{% for kind, label, value in c.kind_rows %}<li><span class="cp-dot k-{{ kind }}"></span>{{ label }} R$ {{ value|money_pt }}</li>{% empty %}<li>Nenhum recebimento ainda</li>{% endfor %}</ul>
     <p class="cp-meta">{% if c.open_total %}<span class="is-warn">Em aberto: R$ {{ c.open_total|money_pt }} ({{ c.open_count }})</span>{% endif %}{% if c.expenses %}<span>Despesas: <strong>R$ {{ c.expenses|money_pt }}</strong></span>{% endif %}{% if c.withdrawals %}<span>Retiradas: <strong>R$ {{ c.withdrawals|money_pt }}</strong></span>{% endif %}
       <span>Fundo: R$ {{ c.session.opening_amount|money_pt }}</span>

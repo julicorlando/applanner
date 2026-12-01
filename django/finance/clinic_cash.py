@@ -436,7 +436,7 @@ class EntryForm(forms.Form):
     professional_name = forms.CharField(label="Profissional não cadastrado (nome)", max_length=120, required=False)
     dentist_amount = forms.DecimalField(label="Dentista (R$)", max_digits=12, decimal_places=2, min_value=0, initial=0, required=False)
     clinic_amount = forms.DecimalField(label="Consultório (R$)", max_digits=12, decimal_places=2, min_value=0, initial=0, required=False)
-    other_amount = forms.DecimalField(label="Outros (R$)", max_digits=12, decimal_places=2, min_value=0, initial=0, required=False)
+    other_amount = forms.DecimalField(label="Outros (R$)", max_digits=12, decimal_places=2, min_value=0, initial=0, required=False, widget=forms.HiddenInput)
     method = forms.ModelChoiceField(queryset=ClinicPaymentMethod.objects.none(), label="Forma de pagamento", required=False,
                                     empty_label="Em aberto (ainda não pago)")
     notes = forms.CharField(label="Observação da linha (opcional)", max_length=300, required=False)
