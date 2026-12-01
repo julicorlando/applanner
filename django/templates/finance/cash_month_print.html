@@ -74,9 +74,15 @@ tr.open td{color:#b45309}
 <p class="muted" style="margin:0">Parcelas de cobranças recebidas entram no total, mas não têm divisão dentista/clínica.</p>
 
 <h2>Por profissional</h2>
-<table aria-label="Por profissional"><thead><tr><th class="l">Profissional</th><th>Recebido</th><th>Dentista</th><th>Clínica</th><th>Despesas dele</th><th>Líquido do dentista</th><th>Em aberto</th></tr></thead><tbody>
-{% for p in people %}<tr><td class="l">{{ p.name }}</td><td>{{ p.in|money_pt }}</td><td>{{ p.dentist|money_pt }}</td><td>{{ p.clinic|money_pt }}</td><td>{% if p.expenses %}{{ p.expenses|money_pt }}{% else %}—{% endif %}</td><td>{{ p.dentist_net|money_pt }}</td><td>{% if p.open %}{{ p.open|money_pt }}{% else %}—{% endif %}</td></tr>{% endfor %}
+<table aria-label="Por profissional"><thead><tr><th class="l">Profissional</th>{% for label, value in total.kind_rows %}<th>{{ label }}</th>{% endfor %}<th>Recebido</th><th>Dentista</th><th>Clínica</th><th>Despesas dele</th><th>Líquido do dentista</th><th>Em aberto</th></tr></thead><tbody>
+{% for p in people %}<tr><td class="l">{{ p.name }}</td>{% for label, value in p.kind_rows %}<td>{{ value|money_pt }}</td>{% endfor %}<td>{{ p.in|money_pt }}</td><td>{{ p.dentist|money_pt }}</td><td>{{ p.clinic|money_pt }}</td><td>{% if p.expenses %}{{ p.expenses|money_pt }}{% else %}—{% endif %}</td><td>{{ p.dentist_net|money_pt }}</td><td>{% if p.open %}{{ p.open|money_pt }}{% else %}—{% endif %}</td></tr>{% endfor %}
 </tbody></table>
+
+{% if categories %}<h2>Saídas do mês</h2>
+<table aria-label="Despesas por tipo e forma"><thead><tr><th class="l">Despesas por tipo</th><th>Valor</th></tr></thead><tbody>
+{% for label, value in categories %}<tr><td class="l">{{ label }}</td><td>{{ value|money_pt }}</td></tr>{% endfor %}
+{% for label, value in total.out_kind_rows %}{% if value %}<tr><td class="l muted">Pago em {{ label }}</td><td class="muted">{{ value|money_pt }}</td></tr>{% endif %}{% endfor %}
+<tr class="tot"><td class="l">Total de despesas</td><td>{{ total.expenses|money_pt }}</td></tr></tbody></table>{% endif %}
 
 <h2>Movimento dia a dia</h2>
 {% for d in days %}<section class="day" aria-label="{{ d.day|date:'d/m/Y' }}">
@@ -89,7 +95,7 @@ tr.open td{color:#b45309}
 </tbody></table>{% endif %}
 {% if d.expenses or d.withdrawals %}<p class="label">Saídas</p>
 <table><thead><tr><th class="l">Tipo</th><th class="l">Descrição</th><th class="l">Profissional</th><th class="l">Forma</th><th class="l">Lançado por</th><th>Valor</th></tr></thead><tbody>
-{% for x in d.expenses %}<tr><td class="l">Despesa</td><td class="l">{{ x.transaction.description }}{% if x.invoice_number %} · nota {{ x.invoice_number }}{% endif %}</td><td class="l">{{ x.professional.name|default:'Clínica' }}</td><td class="l">{{ x.method_name }}</td><td class="l">{{ x.recorded_by.get_full_name|default:x.recorded_by.email }}</td><td>{{ x.transaction.amount|money_pt }}</td></tr>{% endfor %}
+{% for x in d.expenses %}<tr><td class="l">{{ x.get_category_display }}</td><td class="l">{{ x.transaction.description }}{% if x.invoice_number %} · nota {{ x.invoice_number }}{% endif %}</td><td class="l">{{ x.professional.name|default:'Clínica' }}</td><td class="l">{{ x.method_name }}</td><td class="l">{{ x.recorded_by.get_full_name|default:x.recorded_by.email }}</td><td>{{ x.transaction.amount|money_pt }}</td></tr>{% endfor %}
 {% for w in d.withdrawals %}<tr><td class="l">Retirada</td><td class="l">{{ w.withdrawn_by }} · {{ w.get_destination_display }}{% if w.notes %} · {{ w.notes }}{% endif %}</td><td class="l">{{ w.professional.name|default:'—' }}</td><td class="l">{{ w.method_name }}</td><td class="l">{{ w.recorded_by.get_full_name|default:w.recorded_by.email }}</td><td>{{ w.amount|money_pt }}</td></tr>{% endfor %}
 </tbody></table>{% endif %}
 <div class="daytot"><span>Entradas <b class="pos">R$ {{ d.t.in|money_pt }}</b></span><span>Despesas <b class="neg">R$ {{ d.t.expenses|money_pt }}</b></span><span>Resultado <b>R$ {{ d.t.net|money_pt }}</b></span><span>Retiradas <b>R$ {{ d.t.withdrawals|money_pt }}</b></span>{% for label, value in d.t.kind_rows %}<span class="muted">{{ label }} R$ {{ value|money_pt }}</span>{% endfor %}</div>

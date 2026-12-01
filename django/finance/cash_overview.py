@@ -293,7 +293,8 @@ def month_detail(*, tenant, unit, start, end, professional=""):
 
     def blank():
         return {"in": ZERO, "dentist": ZERO, "clinic": ZERO, "other": ZERO, "open": ZERO, "expenses": ZERO,
-                "withdrawals": ZERO, "kinds": {k: ZERO for k in KINDS}}
+                "withdrawals": ZERO, "kinds": {k: ZERO for k in KINDS}, "out_kinds": {k: ZERO for k in KINDS}}
+    categories = OrderedDict()
     days = OrderedDict()
     for session in sessions:
         days.setdefault(session.business_date, {"day": session.business_date, "sessions": [], "entries": [], "receipts": [],
@@ -304,7 +305,7 @@ def month_detail(*, tenant, unit, start, end, professional=""):
     def person(name):
         return people.setdefault(name or "Sem profissional informado", {
             "name": name or "Sem profissional informado", "in": ZERO, "dentist": ZERO, "clinic": ZERO, "other": ZERO,
-            "open": ZERO, "expenses": ZERO})
+            "open": ZERO, "expenses": ZERO, "kinds": {k: ZERO for k in KINDS}})
     for row in entries:
         day = days[row.session.business_date]
         day["entries"].append(row)
@@ -318,6 +319,7 @@ def month_detail(*, tenant, unit, start, end, professional=""):
             acc["in"] += row.total
             acc["kinds"][kind] = acc["kinds"].get(kind, ZERO) + row.total
         who["in"] += row.total
+        who["kinds"][kind] = who["kinds"].get(kind, ZERO) + row.total
         for key, field in (("dentist", "dentist_amount"), ("clinic", "clinic_amount"), ("other", "other_amount")):
             for acc in (day["t"], total, who):
                 acc[key] += getattr(row, field)
@@ -329,11 +331,17 @@ def month_detail(*, tenant, unit, start, end, professional=""):
             acc["in"] += row.amount
             acc["kinds"][kind] = acc["kinds"].get(kind, ZERO) + row.amount
         charge = row.installment.charge
-        person(charge.professional.name if charge.professional else "")["in"] += row.amount
+        who = person(charge.professional.name if charge.professional else "")
+        who["in"] += row.amount
+        who["kinds"][kind] = who["kinds"].get(kind, ZERO) + row.amount
     for row in expenses:
         days[row.session.business_date]["expenses"].append(row)
+        out_kind = row.method.kind if row.method else "cash"
         for acc in (days[row.session.business_date]["t"], total):
             acc["expenses"] += row.transaction.amount
+            acc["out_kinds"][out_kind] = acc["out_kinds"].get(out_kind, ZERO) + row.transaction.amount
+        label = row.get_category_display()
+        categories[label] = categories.get(label, ZERO) + row.transaction.amount
         if row.professional:
             person(row.professional.name)["expenses"] += row.transaction.amount
     for row in withdrawals:
@@ -343,8 +351,10 @@ def month_detail(*, tenant, unit, start, end, professional=""):
     for acc in [d["t"] for d in days.values()] + [total]:
         acc["net"] = acc["in"] - acc["expenses"]
         acc["kind_rows"] = [(KIND_LABEL[k], acc["kinds"].get(k, ZERO)) for k in KINDS]
+        acc["out_kind_rows"] = [(KIND_LABEL[k], acc["out_kinds"].get(k, ZERO)) for k in KINDS]
     for p in people.values():
         p["dentist_net"] = p["dentist"] - p["expenses"]
+        p["kind_rows"] = [(KIND_LABEL[k], p["kinds"].get(k, ZERO)) for k in KINDS]
     rows = [d for d in days.values() if d["entries"] or d["receipts"] or d["expenses"] or d["withdrawals"]]
     for d in rows:
         d["status"] = ("Aberto" if any(s.status == "open" for s in d["sessions"]) else
@@ -353,6 +363,6 @@ def month_detail(*, tenant, unit, start, end, professional=""):
         d["expected"] = sum((s.expected_amount or ZERO for s in d["sessions"] if s.status == "closed"), ZERO)
         d["difference"] = sum((s.difference_amount or ZERO for s in d["sessions"] if s.status == "closed"), ZERO)
         d["opening"] = sum((s.opening_amount for s in d["sessions"]), ZERO)
-    return {"days": rows, "total": total, "people": sorted(people.values(), key=lambda p: (-p["in"], p["name"])),
+    return {"days": rows, "total": total, "categories": list(categories.items()), "people": sorted(people.values(), key=lambda p: (-p["in"], p["name"])),
             "lines": sum(len(d["entries"]) + len(d["receipts"]) for d in rows),
             "out_lines": sum(len(d["expenses"]) + len(d["withdrawals"]) for d in rows)}

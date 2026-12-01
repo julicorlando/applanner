@@ -57,7 +57,8 @@ def desk(request):
     try:expense_day=forms.DateField(required=False).clean(request.GET.get('day'))
     except ValidationError:expense_day=None
     expense_form=ExpenseForm(request.POST if action=='expense' else None,request.FILES if action=='expense' else None,tenant=tenant,
-        initial={'request_id':uuid.uuid4(),'professional':int(chosen) if chosen.isdigit() else None,'day':expense_day},auto_id='expense_%s')
+        initial={'request_id':uuid.uuid4(),'professional':int(chosen) if chosen.isdigit() else None,'day':expense_day,
+                 'category':'prosthetist' if request.GET.get('tipo')=='protetico' else 'general'},auto_id='expense_%s')
     withdrawal_form=WithdrawalForm(request.POST if action=='withdrawal' else None,tenant=tenant,
         initial={'request_id':uuid.uuid4(),'professional':int(chosen) if chosen.isdigit() else None},auto_id='withdrawal_%s')
     payment_form=PaymentForm(request.POST if action=='method' else None,auto_id='method_%s')
@@ -85,7 +86,8 @@ def desk(request):
                 services.create_charge(user=request.user,unit=unit,**charge_form.cleaned_data)
             elif action=='expense' and expense_form.is_valid():
                 data=expense_form.cleaned_data;data.pop('confirmed');data['image']=data.pop('photo')
-                row=services.expense(user=request.user,unit=unit,**data)
+                rows=services.expense_split(user=request.user,unit=unit,**data);row=rows[0]
+                if len(rows)>1:messages.success(request,'Despesa lançada em duas formas: '+' + '.join(f"{r.method_name} R$ {r.transaction.amount:.2f}".replace('.',',') for r in rows)+'.')
                 if data['day']!=services.business_today(tenant):
                     messages.success(request,f"Despesa lançada no caixa de {data['day']:%d/%m/%Y}.")
                     return redirect('clinic-cash-sheet-detail',pk=row.session_id)

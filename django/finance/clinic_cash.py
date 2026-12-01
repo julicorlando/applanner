@@ -354,9 +354,9 @@ def by_professional(session):
         return rows.setdefault(name or "Sem profissional informado", {
             "professional": name or "Sem profissional informado", "patients": 0, "dentist": Decimal(0),
             "clinic": Decimal(0), "other": Decimal(0), "total": Decimal(0), "open": Decimal(0),
-            "expenses": Decimal(0)})
+            "expenses": Decimal(0), "cash": Decimal(0), "pix": Decimal(0), "card": Decimal(0)})
 
-    for row in session.clinical_entries.exclude(status="cancelled"):
+    for row in session.clinical_entries.exclude(status="cancelled").select_related("method"):
         item = line(row.professional_name)
         item["patients"] += 1
         if row.status == "open":
@@ -366,11 +366,15 @@ def by_professional(session):
         item["clinic"] += row.clinic_amount
         item["other"] += row.other_amount
         item["total"] += row.total
-    for receipt in ClinicReceipt.objects.filter(session=session).select_related("installment__charge__professional"):
+        if row.method and row.method.kind in ("cash", "pix", "card"):
+            item[row.method.kind] += row.total
+    for receipt in ClinicReceipt.objects.filter(session=session).select_related("installment__charge__professional", "method"):
         professional = receipt.installment.charge.professional
         item = line(professional.name if professional else "")
         item["patients"] += 1
         item["total"] += receipt.amount
+        if receipt.method and receipt.method.kind in ("cash", "pix", "card"):
+            item[receipt.method.kind] += receipt.amount
     for expense in (ClinicExpense.objects.filter(session=session, professional__isnull=False)
                     .exclude(transaction__status="cancelled").select_related("professional", "transaction")):
         line(expense.professional.name)["expenses"] += expense.transaction.amount
@@ -380,31 +384,58 @@ def by_professional(session):
 
 
 def _groups(entries, receipts):
-    """Linhas da folha agrupadas por profissional, com o total de cada um (em aberto e apagadas fora do total)."""
+    """Linhas da folha por profissional e, dentro de cada um, por forma de pagamento, com o total de cada forma e do
+    profissional. Em aberto fica num grupo próprio e fora do total; linhas apagadas aparecem riscadas e fora do total."""
     groups = {}
+    order = {"cash": 0, "pix": 1, "card": 2}
 
     def group(name):
         return groups.setdefault(name or "Sem profissional informado", {
-            "name": name or "Sem profissional informado", "entries": [], "receipts": [], "lines": 0,
-            "dentist": Decimal(0), "clinic": Decimal(0), "total": Decimal(0), "open": Decimal(0)})
+            "name": name or "Sem profissional informado", "forms": {}, "lines": 0,
+            "dentist": Decimal(0), "clinic": Decimal(0), "total": Decimal(0), "open": Decimal(0),
+            "kinds": {k: Decimal(0) for k in order}})
+
+    def form(item, key, label):
+        return item["forms"].setdefault(key, {"key": key, "label": label, "entries": [], "receipts": [], "lines": 0,
+                                              "dentist": Decimal(0), "clinic": Decimal(0), "total": Decimal(0)})
     for row in entries:
         item = group(row.professional_name)
-        item["entries"].append(row)
+        if row.status == "open":
+            part = form(item, "open", "Em aberto")
+        elif row.method:
+            part = form(item, row.method.kind, KIND_LABEL.get(row.method.kind, row.method_name))
+        else:
+            part = form(item, "other", row.method_name or "Sem forma")
+        part["entries"].append(row)
         if row.status == "cancelled":
             continue
         item["lines"] += 1
+        part["lines"] += 1
         if row.status == "open":
             item["open"] += row.total
+            part["total"] += row.total
+            part["dentist"] += row.dentist_amount
+            part["clinic"] += row.clinic_amount
             continue
-        item["dentist"] += row.dentist_amount
-        item["clinic"] += row.clinic_amount
-        item["total"] += row.total
+        for target in (item, part):
+            target["dentist"] += row.dentist_amount
+            target["clinic"] += row.clinic_amount
+            target["total"] += row.total
+        item["kinds"][row.method.kind] = item["kinds"].get(row.method.kind, Decimal(0)) + row.total
     for receipt in receipts:
         professional = receipt.installment.charge.professional
         item = group(professional.name if professional else "")
-        item["receipts"].append(receipt)
-        item["lines"] += 1
-        item["total"] += receipt.amount
+        kind = receipt.method.kind if receipt.method else "other"
+        part = form(item, kind, KIND_LABEL.get(kind, receipt.method_name))
+        part["receipts"].append(receipt)
+        for target in (item, part):
+            target["lines"] += 1
+            target["total"] += receipt.amount
+        item["kinds"][kind] = item["kinds"].get(kind, Decimal(0)) + receipt.amount
+    rank = {"cash": 0, "pix": 1, "card": 2, "other": 3, "open": 4}
+    for item in groups.values():
+        item["forms"] = sorted(item["forms"].values(), key=lambda f: rank.get(f["key"], 3))
+        item["kind_rows"] = [(KIND_LABEL[k], item["kinds"].get(k, Decimal(0))) for k in ("cash", "pix", "card")]
     return sorted(groups.values(), key=lambda g: (g["name"] == "Sem profissional informado", g["name"]))
 
 
@@ -445,6 +476,8 @@ def report(session):
         "withdrawals": withdrawals,
         "withdrawals_total": sum((w.amount for w in withdrawals), Decimal(0)),
         "expenses_total": sum((e.transaction.amount for e in expenses), Decimal(0)),
+        "expense_kinds": [(KIND_LABEL[k], sum((e.transaction.amount for e in expenses if e.method and e.method.kind == k), Decimal(0)))
+                          for k in ("cash", "pix", "card")],
         "expenses_cash": sum((e.transaction.amount for e in expenses if e.method and e.method.kind == "cash"), Decimal(0)),
         "net_total": columns["total"] - sum((e.transaction.amount for e in expenses), Decimal(0)),
         "drawer_expected": expected_cash(session),
@@ -632,7 +665,18 @@ def cash_sheet(request, pk=None):
             elif action == "cancel-withdrawal" and request.POST.get("withdrawal", "").isdigit():
                 if not ClinicCashWithdrawal.objects.filter(pk=int(request.POST["withdrawal"]), session=session).exists():
                     raise PermissionDenied
+                _require_closed_confirmation(request, session)
                 cancel_withdrawal(user=request.user, withdrawal_id=int(request.POST["withdrawal"]), reason=request.POST.get("reason", ""))
+            elif action == "update-withdrawal" and request.POST.get("withdrawal", "").isdigit():
+                if not ClinicCashWithdrawal.objects.filter(pk=int(request.POST["withdrawal"]), session=session).exists():
+                    raise PermissionDenied
+                _require_closed_confirmation(request, session)
+                chosen = request.POST.get("professional", "")
+                professional = (Professional.objects.filter(tenant=tenant, pk=int(chosen)).first() if chosen.isdigit() else None)
+                update_withdrawal(user=request.user, withdrawal_id=int(request.POST["withdrawal"]),
+                                  amount=request.POST.get("amount", ""), withdrawn_by=request.POST.get("withdrawn_by", ""),
+                                  destination=request.POST.get("destination", ""), notes=request.POST.get("notes", ""),
+                                  reason=request.POST.get("reason", ""), professional=professional)
             elif action == "request-correction":
                 request_correction(user=request.user, session_id=session.pk, reason=request.POST.get("reason", ""))
             elif action in {"approve", "reject"} and request.POST.get("correction", "").isdigit():
@@ -668,8 +712,8 @@ def cash_sheet(request, pk=None):
         "can_expense": can_edit(session, request.user) and allowed(request.user, "despesas")
         and (_is_today_open(session, tenant) or allowed(request.user, "dias_anteriores")),
         "sheet_day": session_day(session),
-        "can_cancel_withdrawal": (gestor(request.user) and bool(context.get("correction"))) if session.status == CashSession.Status.CLOSED
-        else True,
+        "withdrawal_destinations": ClinicCashWithdrawal.Destination.choices,
+        "active_professionals": Professional.objects.filter(tenant=tenant, active=True).order_by("name"),
         "me": request.user.pk,
     })
     return render(request, "finance/clinic_cash_sheet.html", context)
@@ -759,7 +803,7 @@ def delete_sheet(*, user, session_id, reason):
 
 @transaction.atomic
 def cancel_withdrawal(*, user, withdrawal_id, reason):
-    """Excluir uma retirada: caixa aberto = quem lançou ou o gestor; caixa fechado = só o gestor, com correção liberada."""
+    """Apagar uma retirada (sangria): só o gestor, com motivo. Em caixa fechado a conferência é recalculada."""
     from .reception_permissions import is_manager as manager
     tenant = lock_company(user)
     row = ClinicCashWithdrawal.objects.select_for_update().select_related("session").get(pk=withdrawal_id, session__tenant=tenant)
@@ -769,15 +813,49 @@ def cancel_withdrawal(*, user, withdrawal_id, reason):
         raise ValidationError("Informe o motivo para excluir a retirada.")
     if row.cancelled_at:
         return row
-    if session.status == CashSession.Status.CLOSED:
-        if not (manager(user) and active_correction(session)):
-            raise PermissionDenied("Com o caixa fechado, só o gestor exclui uma retirada, pela “Correção do caixa fechado”.")
-    elif not (manager(user) or row.recorded_by_id == user.pk):
-        raise PermissionDenied("Só quem lançou a retirada ou o gestor pode excluí-la.")
+    if not manager(user):
+        raise PermissionDenied("Só o gestor edita ou apaga uma retirada (sangria).")
     row.cancelled_at, row.cancelled_by, row.cancel_reason = timezone.now(), user, reason
     row.save(update_fields=["cancelled_at", "cancelled_by", "cancel_reason"])
     append_audit(tenant=tenant, user=user, action="clinic.cash_withdrawal.cancelled", entity_type="ClinicCashWithdrawal",
                  entity_id=row.pk, before={"amount": str(row.amount)}, after={"reason": reason, "session": session.pk})
+    refresh_closed(session, user)
+    return row
+
+
+@transaction.atomic
+def update_withdrawal(*, user, withdrawal_id, amount, withdrawn_by, destination, notes, reason, professional=None):
+    """Gestor corrige uma retirada (sangria): valor, quem retirou, destino, profissional e observação. Fica na auditoria;
+    em caixa aberto o novo valor não pode passar do dinheiro na gaveta."""
+    from .reception_permissions import is_manager as manager
+    if not manager(user):
+        raise PermissionDenied("Só o gestor edita ou apaga uma retirada (sangria).")
+    tenant = lock_company(user)
+    row = ClinicCashWithdrawal.objects.select_for_update().select_related("session").get(
+        pk=withdrawal_id, session__tenant=tenant, cancelled_at__isnull=True)
+    session = _lock_session(tenant, row.session_id)
+    reason = " ".join((reason or "").split())[:300]
+    if len(reason) < 3:
+        raise ValidationError("Informe o motivo da alteração.")
+    amount = money(amount)
+    withdrawn_by = " ".join((withdrawn_by or "").split())[:120]
+    if not withdrawn_by:
+        raise ValidationError("Informe quem retirou o dinheiro.")
+    if destination not in ClinicCashWithdrawal.Destination.values:
+        raise ValidationError("Destino inválido.")
+    if professional and professional.tenant_id != tenant.pk:
+        raise PermissionDenied
+    if session.status == CashSession.Status.OPEN and amount - row.amount > expected_cash(session):
+        raise ValidationError("O novo valor é maior que o dinheiro que está na gaveta.")
+    before = {"amount": str(row.amount), "withdrawn_by": row.withdrawn_by, "destination": row.destination,
+              "notes": row.notes, "professional": row.professional_id}
+    row.amount, row.withdrawn_by, row.destination = amount, withdrawn_by, destination
+    row.notes, row.professional = (notes or "").strip()[:500], professional
+    row.save(update_fields=["amount", "withdrawn_by", "destination", "notes", "professional"])
+    append_audit(tenant=tenant, user=user, action="clinic.cash_withdrawal.updated", entity_type="ClinicCashWithdrawal",
+                 entity_id=row.pk, before=before,
+                 after={"amount": str(amount), "withdrawn_by": withdrawn_by, "destination": destination, "notes": row.notes,
+                        "professional": professional.pk if professional else None, "reason": reason, "session": session.pk})
     refresh_closed(session, user)
     return row
 

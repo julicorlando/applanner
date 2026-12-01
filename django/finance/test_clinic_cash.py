@@ -34,8 +34,12 @@ class ClinicCashSheetTests(TestCase):
         self.assertEqual((groups["Dr. Listado"]["total"], groups["Dr. Listado"]["dentist"], groups["Dr. Listado"]["open"]),
                          (Decimal("115"), Decimal("70"), Decimal("50")))
         self.assertEqual(groups["Dr. Avulso"]["total"], Decimal("40"))
+        forms = {f["key"]: f for f in groups["Dr. Listado"]["forms"]}
+        self.assertEqual((forms["cash"]["total"], forms["pix"]["total"], forms["open"]["total"]),
+                         (Decimal("100"), Decimal("15"), Decimal("50")))
         page = self.client.get(reverse("clinic-cash-sheet-detail", args=[self.session.pk]))
         self.assertContains(page, "Total Dr. Listado")
+        self.assertContains(page, "Dr. Listado · Pix")
         self.assertContains(page, "Total geral do dia")
 
     def test_entry_splits_amount_links_patient_and_enters_cash_drawer(self):
@@ -238,18 +242,39 @@ class CashWithdrawalTests(TestCase):
         with self.assertRaises(ValidationError):
             cash.convert_expense(user=self.owner, expense_id=pix.pk, reason="Pix não sai da gaveta")
 
-    def test_only_manager_with_correction_cancels_withdrawal_on_closed_sheet(self):
+    def test_only_manager_edits_or_deletes_withdrawal_even_on_closed_sheet(self):
         row = self.withdraw("100")
         s.close_clinic_cash(user=self.owner, unit=self.unit, amount="1690", session_id=self.session.pk, notes="ok")
         with self.assertRaises(PermissionDenied):
             cash.cancel_withdrawal(user=self.reception, withdrawal_id=row.pk, reason="Errado")
         with self.assertRaises(PermissionDenied):
-            cash.cancel_withdrawal(user=self.owner, withdrawal_id=row.pk, reason="Errado")  # no correction open
-        correction = cash.request_correction(user=self.owner, session_id=self.session.pk, reason="Retirada lançada errada")
-        if correction.status != "approved":
-            cash.decide_correction(user=self.owner, correction_id=correction.pk, approve=True, note="")
-        cash.cancel_withdrawal(user=self.owner, withdrawal_id=row.pk, reason="Lançada errada")
+            cash.update_withdrawal(user=self.reception, withdrawal_id=row.pk, amount="50", withdrawn_by="X",
+                                   destination="bank", notes="", reason="Errado")
+        url = reverse("clinic-cash-sheet-detail", args=[self.session.pk])
+        self.client.force_login(self.owner)
+        page = self.client.get(url)
+        self.assertContains(page, 'value="update-withdrawal"')
+        self.assertContains(page, 'value="cancel-withdrawal"')
+        self.client.post(url, {"action": "update-withdrawal", "withdrawal": row.pk, "amount": "60",
+                                          "withdrawn_by": "Gestor", "destination": "bank", "notes": "Depósito",
+                                          "reason": "Valor digitado errado"})
+        row.refresh_from_db()
+        self.assertEqual(row.amount, Decimal("100"))  # caixa fechado: precisa confirmar
+        self.client.post(url, {"action": "update-withdrawal", "withdrawal": row.pk, "amount": "60", "withdrawn_by": "Gestor",
+                               "destination": "bank", "notes": "Depósito", "reason": "Valor digitado errado",
+                               "confirm_closed": "1"})
+        row.refresh_from_db()
+        self.session.refresh_from_db()
+        self.assertEqual((row.amount, row.withdrawn_by, row.destination), (Decimal("60"), "Gestor", "bank"))
+        self.assertEqual(cash.expected_cash(self.session), Decimal("1730"))
+        self.assertEqual(self.session.difference_amount, Decimal("-40"))
+        self.client.post(url, {"action": "cancel-withdrawal", "withdrawal": row.pk, "reason": "Não houve retirada",
+                               "confirm_closed": "1"})
+        row.refresh_from_db()
+        self.assertIsNotNone(row.cancelled_at)
         self.assertEqual(cash.expected_cash(self.session), Decimal("1790"))
+        self.client.force_login(self.reception)
+        self.assertNotContains(self.client.get(url), 'value="update-withdrawal"')
 
     def test_sheet_and_desk_show_withdrawals(self):
         self.withdraw("1600")

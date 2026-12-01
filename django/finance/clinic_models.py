@@ -75,6 +75,12 @@ class ClinicExpense(TimeStampedModel):
     request_id=models.UUIDField(unique=True)
     # Despesa de um profissional: fica no caixa da clínica, marcada para ele no fechamento.
     professional=models.ForeignKey('scheduling.Professional',on_delete=models.PROTECT,null=True,blank=True,related_name='clinic_expenses')
+    class Category(models.TextChoices):
+        GENERAL='general','Despesa geral'
+        PROSTHETIST='prosthetist','Pagamento do protético'
+        SUPPLIES='supplies','Material odontológico'
+        OTHER='other','Outra despesa'
+    category=models.CharField(max_length=20,choices=Category.choices,default=Category.GENERAL,db_default=Category.GENERAL)
 
 
 class ClinicCashClosing(models.Model):

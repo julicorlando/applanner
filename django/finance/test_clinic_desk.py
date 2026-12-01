@@ -168,6 +168,27 @@ class ClinicDeskTests(TestCase):
         with self.assertRaises(ValidationError):s.expense(**{**data,'amount':'6'})
         self.assertEqual(FinancialTransaction.objects.filter(source_type='clinic-expense').count(),1)
 
+    def test_prosthetist_payment_in_two_methods_becomes_two_expenses(self):
+        url=reverse('clinic-finance-desk')
+        page=self.client.get(url,{'tipo':'protetico'})
+        self.assertEqual(page.context['expense_form'].initial['category'],'prosthetist')
+        self.assertContains(page,'Pagamento do protético')
+        request_id=str(uuid.uuid4())
+        data={'action':'expense','request_id':request_id,'category':'prosthetist','description':'Protético Silva - coroa',
+              'amount':'300','method':self.cash.pk,'second_method':self.pix.pk,'second_amount':'100','confirmed':'on'}
+        self.assertEqual(self.client.post(url,data).status_code,302)
+        self.client.post(url,data)  # reenvio não duplica
+        rows=list(ClinicExpense.objects.filter(transaction__description='Protético Silva - coroa').order_by('transaction__amount'))
+        self.assertEqual([(r.method_id,r.transaction.amount,r.category) for r in rows],
+                         [(self.pix.pk,Decimal('100'),'prosthetist'),(self.cash.pk,Decimal('200'),'prosthetist')])
+        self.assertEqual(rows[0].session_id,rows[1].session_id)
+        from finance.clinic_cash import report
+        kinds=dict(report(rows[0].session)['expense_kinds'])
+        self.assertEqual((kinds['Dinheiro'],kinds['Pix']),(Decimal('200'),Decimal('100')))
+        bad=self.client.post(url,{**data,'request_id':str(uuid.uuid4()),'second_amount':'300'})
+        self.assertEqual(bad.status_code,200)
+        self.assertContains(bad,'menor que o total da despesa')
+
     def test_expense_of_a_professional_stays_in_the_clinic_sheet_marked_for_them(self):
         from scheduling.models import Professional
         from finance.clinic_cash import by_professional, expected_cash
