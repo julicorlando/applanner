@@ -28,14 +28,24 @@ logger=logging.getLogger(__name__)
 
 
 def _management(request):
-    if not request.user.is_superuser and (not request.user.tenant_id or request.user.role not in {
+    from finance.reception_permissions import allowed
+    reception_ok=request.user.role=="reception" and request.user.tenant_id and allowed(request.user,"whatsapp")
+    if not request.user.is_superuser and not reception_ok and (not request.user.tenant_id or request.user.role not in {
         "owner","manager","tenant-admin","barber-manager","arena-manager","auto-manager",
     }):
-        raise PermissionDenied("Somente a gestão da empresa pode conectar o WhatsApp.")
+        raise PermissionDenied("Somente a gestão da empresa (ou a recepção, se o gestor liberar) pode conectar o WhatsApp.")
     if request.user.is_superuser:
         selected=request.session.get("portal_tenant_id")
         return Tenant.objects.filter(pk=selected).first() if selected else None
     return request.user.tenant
+
+
+def _is_clinic(tenant):
+    from billing.entitlements import is_healthcare_tenant
+    try:
+        return bool(is_healthcare_tenant(tenant))
+    except Exception:
+        return False
 
 
 def gateway(tenant,method,path,payload=None):
@@ -96,6 +106,7 @@ def tenant_whatsapp_settings(request):
         state={"state":"error","callbackError":str(exc)}
     return render(request,"communications/tenant_whatsapp_settings.html",{
         "tenant":tenant,"state":state,"connection":connection,"available":available,
+        "show_birthdays":_is_clinic(tenant),
         "connection_label":{"connected":"Conectado","disconnected":"Desconectado","connecting":"Conectando",
             "qr":"Aguardando leitura do QR","error":"Erro de conexão","starting":"Iniciando",
             "reconnecting":"Reconectando","close":"Desconectado","open":"Conectado"}.get(state.get("state"),"Aguardando conexão"),
