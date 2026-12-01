@@ -444,7 +444,17 @@ def _groups(entries, receipts):
     for item in groups.values():
         item["forms"] = sorted(item["forms"].values(), key=lambda f: rank.get(f["key"], 3))
         item["kind_rows"] = [(KIND_LABEL[k], item["kinds"].get(k, Decimal(0))) for k in ("cash", "pix", "card")]
-    return sorted(groups.values(), key=lambda g: (g["name"] == "Sem profissional informado", g["name"]))
+    ordered = sorted(groups.values(), key=lambda g: (g["name"] == "Sem profissional informado", g["name"]))
+    # Nº da folha: sequência 1, 2, 3… na ordem em que aparece, um número por paciente. Linhas apagadas e outras
+    # linhas do mesmo paciente repetem o número dele; o próximo paciente recebe o número seguinte.
+    seq = {}
+    for item in ordered:
+        for part in item["forms"]:
+            for row in part["entries"]:
+                row.seq = seq.setdefault(row.customer_id, len(seq) + 1)
+            for receipt in part["receipts"]:
+                receipt.seq = seq.setdefault(receipt.installment.charge.customer_id, len(seq) + 1)
+    return ordered
 
 
 def report(session):
