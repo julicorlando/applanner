@@ -59,7 +59,7 @@ class ClinicCashSheetTests(TestCase):
         self.assertEqual(zero.total, Decimal("0"))
         cash.cancel_entry(user=self.manager, entry_id=zero.pk, reason="Teste de valor zero")
         data = cash.report(self.session)
-        self.assertEqual(dict(data["kinds"]), {"Dinheiro": Decimal("100.00"), "Pix": Decimal("80.00"), "Débito/Crédito": Decimal("0")})
+        self.assertEqual(dict(data["kinds"]), {"Dinheiro": Decimal("100.00"), "Pix": Decimal("80.00"), "Cartão": Decimal("0")})
         self.assertEqual(data["columns"]["total"], Decimal("180.00"))
         self.assertEqual(data["drawer_expected"], Decimal("150.00"))
 
@@ -115,7 +115,7 @@ class ClinicCashSheetTests(TestCase):
         self.assertRedirects(response, reverse("clinic-cash-sheet-detail", args=[self.session.pk]), fetch_redirect_response=False)
         url = reverse("clinic-cash-sheet-detail", args=[self.session.pk])
         page = self.client.get(url)
-        for text in ("Folha do caixa", "Profissional", "Clínica", "Forma de pagamento", "Débito/Crédito", "Em aberto:", "Recepcionista:"):
+        for text in ("Folha do caixa", "Profissional", "Clínica", "Forma de pagamento", "Cartão", "Em aberto:", "Recepcionista:"):
             self.assertContains(page, text)
         self.assertNotContains(page, "Outros (R$)")
         result = self.client.post(url, {"action": "add", "request_id": str(uuid.uuid4()), "customer": self.patient.pk,

@@ -24,7 +24,7 @@ from .models import CashSession, FinancialTransaction
 
 MANAGERS = {"owner", "tenant-admin", "manager"}
 WEEKDAYS = ("segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado", "domingo")
-KIND_LABEL = {"cash": "Dinheiro", "pix": "Pix", "card": "Débito/Crédito"}
+KIND_LABEL = {"cash": "Dinheiro", "pix": "Pix", "card": "Cartão"}
 
 
 def is_manager(user):

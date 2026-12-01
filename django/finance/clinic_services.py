@@ -307,7 +307,7 @@ def day_bounds(tenant,day):
 def _conference(data,expected_cash_amount,counted):
     """Esperado x informado por forma de pagamento. counted: {kind: valor informado}; ausente = não conferido."""
     expected={'cash':expected_cash_amount}
-    expected.update({{'Pix':'pix','Débito/Crédito':'card'}[label]:value for label,value in data['kinds'] if label!='Dinheiro'})
+    expected.update({{'Pix':'pix','Cartão':'card'}[label]:value for label,value in data['kinds'] if label!='Dinheiro'})
     rows={}
     for kind in ('cash','pix','card'):
         if kind not in counted: continue

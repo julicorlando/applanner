@@ -41,8 +41,8 @@
 </section>
 
 {% if day_professionals %}<section class="cp-panel" aria-labelledby="cp-pros"><header><h2 id="cp-pros">Quanto foi para cada profissional</h2><span class="cp-hint" style="margin:0">Tudo no caixa da clínica; cada recebimento fica ligado a quem atendeu</span></header>
-<div class="cp-table-wrap"><table class="cp-table"><thead><tr><th>Profissional</th><th>Pacientes</th><th>Dentista</th><th>Clínica</th><th>Recebido</th><th>Despesas dele</th><th>Líquido do dentista</th><th>Em aberto</th></tr></thead><tbody>
-{% for p in day_professionals %}<tr><td>{{ p.professional }}</td><td>{{ p.patients }}</td><td>R$ {{ p.dentist|money_pt }}</td><td>R$ {{ p.clinic|money_pt }}</td><td><strong>R$ {{ p.total|money_pt }}</strong></td><td>{% if p.expenses %}R$ {{ p.expenses|money_pt }}{% else %}—{% endif %}</td><td>R$ {{ p.dentist_net|money_pt }}</td><td>{% if p.open %}R$ {{ p.open|money_pt }}{% else %}—{% endif %}</td></tr>{% endfor %}
+<div class="cp-table-wrap"><table class="cp-table"><thead><tr><th>Profissional</th><th>Dentista</th><th>Clínica</th><th>Recebido</th><th>Despesas dele</th><th>Líquido do dentista</th></tr></thead><tbody>
+{% for p in day_professionals %}<tr><td>{{ p.professional }}</td><td>R$ {{ p.dentist|money_pt }}</td><td>R$ {{ p.clinic|money_pt }}</td><td><strong>R$ {{ p.total|money_pt }}</strong></td><td>{% if p.expenses %}R$ {{ p.expenses|money_pt }}{% else %}—{% endif %}</td><td>R$ {{ p.dentist_net|money_pt }}</td></tr>{% endfor %}
 </tbody></table></div></section>{% endif %}
 
 <div class="cp-section-title"><h2>{% if cards|length > 1 %}Caixas do dia{% else %}Caixa da clínica{% endif %}</h2><span>{% if cards|length > 1 %}Este dia ainda tem caixas separados por profissional{% if gestor %}: unifique em <a href="{% url 'clinic-cash-days' %}">Caixas por data</a>{% endif %}.{% else %}Um caixa só por dia: abra, lance e feche aqui.{% endif %}</span></div>
@@ -87,7 +87,7 @@
   <table class="cp-confgrid"><thead><tr><th>Forma</th><th>Esperado</th><th>Conferido</th><th>Diferença</th></tr></thead><tbody>
     <tr data-row="cash"><td>Dinheiro na gaveta</td><td data-expected></td><td><input name="counted_cash" type="number" min="0" step="0.01" inputmode="decimal" required aria-label="Dinheiro contado"></td><td data-diff></td></tr>
     <tr data-row="pix"><td>Pix</td><td data-expected></td><td><input name="counted_pix" type="number" min="0" step="0.01" inputmode="decimal" required aria-label="Pix conferido"></td><td data-diff></td></tr>
-    <tr data-row="card"><td>Débito/Crédito</td><td data-expected></td><td><input name="counted_card" type="number" min="0" step="0.01" inputmode="decimal" required aria-label="Cartão conferido"></td><td data-diff></td></tr>
+    <tr data-row="card"><td>Cartão</td><td data-expected></td><td><input name="counted_card" type="number" min="0" step="0.01" inputmode="decimal" required aria-label="Cartão conferido"></td><td data-diff></td></tr>
   </tbody></table>
   <p class="cp-hint" data-open-warning hidden>Há atendimentos em aberto neste caixa: eles continuam pendentes depois do fechamento.</p>
   <div class="cp-divergence" data-divergence role="alert">Há diferença entre o esperado e o conferido. Explique na observação: ela fica registrada no fechamento.</div>

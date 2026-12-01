@@ -136,7 +136,7 @@ class CashPanelTests(TestCase):
         self.assertEqual(summary["divergent"], [])
         card = self.client.get(self.url).context["cards"][0]
         self.assertEqual(card["status"], "closed")
-        self.assertEqual([label for label, _ in card["conference_rows"]], ["Dinheiro", "Pix", "Débito/Crédito"])
+        self.assertEqual([label for label, _ in card["conference_rows"]], ["Dinheiro", "Pix", "Cartão"])
 
     def test_divergence_needs_a_note_and_is_flagged(self):
         session = self.sheet(self.ana)

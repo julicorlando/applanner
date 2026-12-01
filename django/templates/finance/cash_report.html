@@ -48,7 +48,7 @@
 </div>
 
 <section class="cp-panel" aria-labelledby="cr-sheets"><header><h2 id="cr-sheets">Caixas do período</h2><span class="cp-hint" style="margin:0">{{ sheets|length }} caixa(s)</span></header>
-<div class="cp-table-wrap"><table class="cp-table"><thead><tr><th>Dia</th><th class="is-left">Caixa</th><th class="is-left">Situação</th><th>Lanç.</th><th>Dinheiro</th><th>Pix</th><th>Débito/Crédito</th><th>Recebido</th><th>Despesas</th><th>Diferença na gaveta</th><th class="no-print"><span class="sr-only">Abrir</span></th></tr></thead><tbody>
+<div class="cp-table-wrap"><table class="cp-table"><thead><tr><th>Dia</th><th class="is-left">Caixa</th><th class="is-left">Situação</th><th>Lanç.</th><th>Dinheiro</th><th>Pix</th><th>Cartão</th><th>Recebido</th><th>Despesas</th><th>Diferença na gaveta</th><th class="no-print"><span class="sr-only">Abrir</span></th></tr></thead><tbody>
 {% for r in sheets %}<tr><td>{{ r.day|date:'d/m/Y' }}</td><td class="is-left">{{ r.label }}</td><td class="is-left"><span class="cp-badge s-{{ r.status }}">{{ r.status_label }}</span></td><td>{{ r.lines }}</td><td>R$ {{ r.kinds.cash|money_pt }}</td><td>R$ {{ r.kinds.pix|money_pt }}</td><td>R$ {{ r.kinds.card|money_pt }}</td><td><strong>R$ {{ r.received|money_pt }}</strong></td><td>R$ {{ r.expenses|money_pt }}</td><td class="{% if r.difference %}cp-neg{% endif %}">{% if r.difference is None %}—{% else %}R$ {{ r.difference|money_pt }}{% endif %}</td><td class="no-print"><a href="{% url 'clinic-cash-sheet-detail' r.session.pk %}">Folha</a></td></tr>{% endfor %}
 </tbody><tfoot><tr><td colspan="7" class="is-left">Total</td><td>R$ {{ kpis.received|money_pt }}</td><td>R$ {{ kpis.expenses|money_pt }}</td><td colspan="2"></td></tr></tfoot></table></div></section>
 {% else %}
