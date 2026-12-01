@@ -37,8 +37,8 @@
 
 <div class="cp-two">
 <section class="cp-panel" aria-labelledby="cr-prof"><header><h2 id="cr-prof">Por profissional</h2><span class="cp-hint" style="margin:0">Divisão do que foi recebido</span></header>
-<div class="cp-table-wrap"><table class="cp-table"><thead><tr><th>Profissional</th><th>Dias</th><th>Dentista</th><th>Consultório</th><th>Outros</th><th>Recebido</th><th>Despesas dele</th><th>Líquido do dentista</th></tr></thead><tbody>
-{% for p in by_professional %}<tr><td>{{ p.label }}{% if p.divergent %} <span class="cp-badge s-divergent">{{ p.divergent }}</span>{% endif %}<span class="cp-meter" aria-hidden="true"><span style="width:{{ p.share }}%"></span></span></td><td>{{ p.sheets }}</td><td>R$ {{ p.dentist|money_pt }}</td><td>R$ {{ p.clinic|money_pt }}</td><td>R$ {{ p.other|money_pt }}</td><td><strong>R$ {{ p.received|money_pt }}</strong>{% if p.open_total %}<br><small class="cp-hint" style="margin:0">+ R$ {{ p.open_total|money_pt }} em aberto</small>{% endif %}</td><td>{% if p.expenses %}R$ {{ p.expenses|money_pt }}{% else %}—{% endif %}</td><td>R$ {{ p.dentist_net|money_pt }}</td></tr>{% endfor %}
+<div class="cp-table-wrap"><table class="cp-table"><thead><tr><th>Profissional</th><th>Dias</th><th>Dentista</th><th>Consultório</th><th>Recebido</th><th>Despesas dele</th><th>Líquido do dentista</th></tr></thead><tbody>
+{% for p in by_professional %}<tr><td>{{ p.label }}{% if p.divergent %} <span class="cp-badge s-divergent">{{ p.divergent }}</span>{% endif %}<span class="cp-meter" aria-hidden="true"><span style="width:{{ p.share }}%"></span></span></td><td>{{ p.sheets }}</td><td>R$ {{ p.dentist|money_pt }}</td><td>R$ {{ p.clinic|money_pt }}</td><td><strong>R$ {{ p.received|money_pt }}</strong>{% if p.open_total %}<br><small class="cp-hint" style="margin:0">+ R$ {{ p.open_total|money_pt }} em aberto</small>{% endif %}</td><td>{% if p.expenses %}R$ {{ p.expenses|money_pt }}{% else %}—{% endif %}</td><td>R$ {{ p.dentist_net|money_pt }}</td></tr>{% endfor %}
 </tbody></table></div></section>
 
 <section class="cp-panel" aria-labelledby="cr-day"><header><h2 id="cr-day">Por dia</h2></header>

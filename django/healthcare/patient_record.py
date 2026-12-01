@@ -314,7 +314,7 @@ class ReceiveForm(forms.Form):
     professional_name = forms.CharField(label="Profissional não cadastrado (nome)", max_length=120, required=False)
     dentist_amount = forms.DecimalField(label="Dentista (R$)", max_digits=12, decimal_places=2, min_value=0, initial=0, required=False)
     clinic_amount = forms.DecimalField(label="Consultório (R$)", max_digits=12, decimal_places=2, min_value=0, initial=0, required=False)
-    other_amount = forms.DecimalField(label="Outros (R$)", max_digits=12, decimal_places=2, min_value=0, initial=0, required=False)
+    other_amount = forms.DecimalField(label="Outros (R$)", max_digits=12, decimal_places=2, min_value=0, initial=0, required=False, widget=forms.HiddenInput)
     method = forms.ModelChoiceField(queryset=Customer.objects.none(), label="Forma de pagamento")
     notes = forms.CharField(label="Observação (opcional)", max_length=300, required=False)
     paid_on = forms.DateField(label="Data do recebimento", required=False, widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"))

@@ -69,23 +69,23 @@ tr.open td{color:#b45309}
 </dl>
 <p class="muted" style="margin:2px 0 0">{{ days|length }} dia(s) com movimento · {{ lines }} entrada(s) · {{ out_lines }} saída(s). Resultado = entradas − despesas. Retirada é dinheiro tirado da gaveta (não é despesa). Valores em aberto não entram nas entradas.</p>
 
-<table aria-label="Divisão do mês"><thead><tr><th class="l">Divisão das entradas</th><th>Dentista</th><th>Clínica</th><th>Outros</th>{% for label, value in total.kind_rows %}<th>{{ label }}</th>{% endfor %}<th>Total</th></tr></thead>
-<tbody><tr class="tot"><td class="l">Mês</td><td>{{ total.dentist|money_pt }}</td><td>{{ total.clinic|money_pt }}</td><td>{{ total.other|money_pt }}</td>{% for label, value in total.kind_rows %}<td>{{ value|money_pt }}</td>{% endfor %}<td>{{ total.in|money_pt }}</td></tr></tbody></table>
+<table aria-label="Divisão do mês"><thead><tr><th class="l">Divisão das entradas</th><th>Dentista</th><th>Clínica</th>{% for label, value in total.kind_rows %}<th>{{ label }}</th>{% endfor %}<th>Total</th></tr></thead>
+<tbody><tr class="tot"><td class="l">Mês</td><td>{{ total.dentist|money_pt }}</td><td>{{ total.clinic|money_pt }}</td>{% for label, value in total.kind_rows %}<td>{{ value|money_pt }}</td>{% endfor %}<td>{{ total.in|money_pt }}</td></tr></tbody></table>
 <p class="muted" style="margin:0">Parcelas de cobranças recebidas entram no total, mas não têm divisão dentista/clínica.</p>
 
 <h2>Por profissional</h2>
-<table aria-label="Por profissional"><thead><tr><th class="l">Profissional</th><th>Recebido</th><th>Dentista</th><th>Clínica</th><th>Outros</th><th>Despesas dele</th><th>Líquido do dentista</th><th>Em aberto</th></tr></thead><tbody>
-{% for p in people %}<tr><td class="l">{{ p.name }}</td><td>{{ p.in|money_pt }}</td><td>{{ p.dentist|money_pt }}</td><td>{{ p.clinic|money_pt }}</td><td>{{ p.other|money_pt }}</td><td>{% if p.expenses %}{{ p.expenses|money_pt }}{% else %}—{% endif %}</td><td>{{ p.dentist_net|money_pt }}</td><td>{% if p.open %}{{ p.open|money_pt }}{% else %}—{% endif %}</td></tr>{% endfor %}
+<table aria-label="Por profissional"><thead><tr><th class="l">Profissional</th><th>Recebido</th><th>Dentista</th><th>Clínica</th><th>Despesas dele</th><th>Líquido do dentista</th><th>Em aberto</th></tr></thead><tbody>
+{% for p in people %}<tr><td class="l">{{ p.name }}</td><td>{{ p.in|money_pt }}</td><td>{{ p.dentist|money_pt }}</td><td>{{ p.clinic|money_pt }}</td><td>{% if p.expenses %}{{ p.expenses|money_pt }}{% else %}—{% endif %}</td><td>{{ p.dentist_net|money_pt }}</td><td>{% if p.open %}{{ p.open|money_pt }}{% else %}—{% endif %}</td></tr>{% endfor %}
 </tbody></table>
 
 <h2>Movimento dia a dia</h2>
 {% for d in days %}<section class="day" aria-label="{{ d.day|date:'d/m/Y' }}">
 <h3><span>{{ d.day|date:'d/m/Y' }} · {{ d.day|date:'l' }}</span><small><span class="tag">{{ d.status }}</span> · Fundo R$ {{ d.opening|money_pt }}{% if d.status != 'Aberto' %} · Gaveta contada R$ {{ d.counted|money_pt }} (esperado R$ {{ d.expected|money_pt }}{% if d.difference %}, <span class="neg">diferença R$ {{ d.difference|money_pt }}</span>{% endif %}){% endif %}</small></h3>
 {% if d.entries or d.receipts %}<p class="label">Entradas</p>
-<table><thead><tr><th>Nº</th><th class="l">Paciente</th><th class="l">Profissional</th><th class="l">Forma</th><th>Dentista</th><th>Clínica</th><th>Outros</th><th>Total</th></tr></thead><tbody>
-{% for e in d.entries %}<tr{% if e.status == 'open' %} class="open"{% endif %}><td>{{ e.number }}</td><td class="l">{{ e.customer.name }}{% if e.notes %}<br><span class="muted">{{ e.notes }}</span>{% endif %}</td><td class="l">{{ e.professional_name|default:'—' }}</td><td class="l">{% if e.status == 'open' %}Em aberto{% else %}{{ e.method_name }}{% endif %}</td><td>{{ e.dentist_amount|money_pt }}</td><td>{{ e.clinic_amount|money_pt }}</td><td>{{ e.other_amount|money_pt }}</td><td>{{ e.total|money_pt }}</td></tr>{% endfor %}
-{% for r in d.receipts %}<tr><td>—</td><td class="l">{{ r.installment.charge.customer.name }}<br><span class="muted">Parcela {{ r.installment.number }} · {{ r.installment.charge.description }}</span></td><td class="l">{{ r.installment.charge.professional.name|default:'—' }}</td><td class="l">{{ r.method_name }}</td><td></td><td></td><td></td><td>{{ r.amount|money_pt }}</td></tr>{% endfor %}
-<tr class="tot"><td></td><td class="l" colspan="3">Entradas do dia{% if d.t.open %} <span class="muted">(em aberto R$ {{ d.t.open|money_pt }} fora do total)</span>{% endif %}</td><td>{{ d.t.dentist|money_pt }}</td><td>{{ d.t.clinic|money_pt }}</td><td>{{ d.t.other|money_pt }}</td><td>{{ d.t.in|money_pt }}</td></tr>
+<table><thead><tr><th>Nº</th><th class="l">Paciente</th><th class="l">Profissional</th><th class="l">Forma</th><th>Dentista</th><th>Clínica</th><th>Total</th></tr></thead><tbody>
+{% for e in d.entries %}<tr{% if e.status == 'open' %} class="open"{% endif %}><td>{{ e.number }}</td><td class="l">{{ e.customer.name }}{% if e.notes %}<br><span class="muted">{{ e.notes }}</span>{% endif %}</td><td class="l">{{ e.professional_name|default:'—' }}</td><td class="l">{% if e.status == 'open' %}Em aberto{% else %}{{ e.method_name }}{% endif %}</td><td>{{ e.dentist_amount|money_pt }}</td><td>{{ e.clinic_amount|money_pt }}</td><td>{{ e.total|money_pt }}</td></tr>{% endfor %}
+{% for r in d.receipts %}<tr><td>—</td><td class="l">{{ r.installment.charge.customer.name }}<br><span class="muted">Parcela {{ r.installment.number }} · {{ r.installment.charge.description }}</span></td><td class="l">{{ r.installment.charge.professional.name|default:'—' }}</td><td class="l">{{ r.method_name }}</td><td></td><td></td><td>{{ r.amount|money_pt }}</td></tr>{% endfor %}
+<tr class="tot"><td></td><td class="l" colspan="3">Entradas do dia{% if d.t.open %} <span class="muted">(em aberto R$ {{ d.t.open|money_pt }} fora do total)</span>{% endif %}</td><td>{{ d.t.dentist|money_pt }}</td><td>{{ d.t.clinic|money_pt }}</td><td>{{ d.t.in|money_pt }}</td></tr>
 </tbody></table>{% endif %}
 {% if d.expenses or d.withdrawals %}<p class="label">Saídas</p>
 <table><thead><tr><th class="l">Tipo</th><th class="l">Descrição</th><th class="l">Profissional</th><th class="l">Forma</th><th class="l">Lançado por</th><th>Valor</th></tr></thead><tbody>
