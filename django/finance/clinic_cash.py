@@ -385,8 +385,16 @@ def by_professional(session):
 
 def _groups(entries, receipts):
     """Linhas da folha por profissional e, dentro de cada um, por forma de pagamento, com o total de cada forma e do
-    profissional. Em aberto fica num grupo próprio e fora do total; linhas apagadas aparecem riscadas e fora do total."""
+    profissional. Em aberto fica num grupo próprio e fora do total. Linhas apagadas não aparecem na lista: ficam guardadas
+    na linha válida do mesmo paciente (abrem ao clicar no número) ou, se o paciente não tem outra linha, no fim da folha."""
     groups = {}
+    voided = {}
+    for row in entries:
+        if row.status == "cancelled":
+            voided.setdefault(row.customer_id, []).append(row)
+    entries = [row for row in entries if row.status != "cancelled"]
+    for row in entries:
+        row.voided = voided.pop(row.customer_id, [])
     order = {"cash": 0, "pix": 1, "card": 2}
 
     def group(name):
@@ -469,6 +477,8 @@ def report(session):
     return {
         "session": session, "entries": entries, "receipts": receipts, "columns": columns,
         "groups": _groups(entries, receipts),
+        "orphan_voided": [row for row in entries if row.status == "cancelled" and not any(
+            other.customer_id == row.customer_id and other.status != "cancelled" for other in entries)],
         "kinds": [(KIND_LABEL[k], by_kind.get(k, Decimal(0))) for k in ("cash", "pix", "card")],
         "kinds_total": sum(by_kind.values(), Decimal(0)),
         "open_rows": open_rows, "open_total": sum((r.total for r in open_rows), Decimal(0)),
