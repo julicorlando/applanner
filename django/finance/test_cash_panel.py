@@ -230,3 +230,40 @@ class CashPanelTests(TestCase):
         page = self.client.get(reverse("clinic-finance-desk"))
         self.assertContains(page, reverse("clinic-cash-panel"))
         self.assertContains(page, reverse("clinic-cash-report"))
+
+
+class CashMonthPrintTests(TestCase):
+    """Mês detalhado para imprimir: entradas e saídas dia a dia."""
+    setUp = CashPanelTests.setUp
+    sheet = CashPanelTests.sheet
+    line = CashPanelTests.line
+
+    def test_month_print_lists_every_entry_and_exit_with_totals(self):
+        sheet = self.sheet(None, "50")
+        self.line(sheet, "100", "cash", self.ana)
+        self.line(sheet, "60", "pix", self.bruno)
+        self.line(sheet, "40", None, self.bruno)  # em aberto
+        s.expense(user=self.owner, unit=self.unit, description="Luvas", amount="30", method=self.cash, invoice="77",
+                  items="", image=None, request_id=uuid.uuid4(), professional=self.ana)
+        s.withdraw(user=self.owner, unit=self.unit, amount="20", method=self.cash, withdrawn_by="Gestor",
+                   destination="bank", notes="Depósito", request_id=uuid.uuid4())
+        url = reverse("clinic-cash-month-print")
+        page = self.client.get(url, {"mes": f"{self.today:%Y-%m}"})
+        self.assertEqual(page.status_code, 200)
+        total = page.context["total"]
+        self.assertEqual((total["in"], total["expenses"], total["net"], total["withdrawals"], total["open"]),
+                         (Decimal("160"), Decimal("30"), Decimal("130"), Decimal("20"), Decimal("40")))
+        self.assertEqual(len(page.context["days"]), 1)
+        for text in ("Caixa detalhado", "Luvas", "Depósito", "Em aberto", "Dra. Ana Exemplo", "Imprimir / salvar PDF"):
+            self.assertContains(page, text)
+        people = {p["name"]: p for p in page.context["people"]}
+        self.assertEqual(people["Dra. Ana Exemplo"]["dentist_net"], Decimal("70"))
+        only_bruno = self.client.get(url, {"mes": f"{self.today:%Y-%m}", "profissional": self.bruno.pk})
+        self.assertEqual(only_bruno.context["total"]["in"], Decimal("60"))
+        self.assertNotContains(only_bruno, "Luvas")
+        self.assertTrue(AuditLog.objects.filter(action="clinic.cash_report.month_printed").exists())
+
+    def test_month_print_empty_month_and_report_link(self):
+        page = self.client.get(reverse("clinic-cash-month-print"), {"mes": "2020-01"})
+        self.assertContains(page, "Nenhuma entrada ou saída")
+        self.assertContains(self.client.get(reverse("clinic-cash-report")), "Imprimir mês detalhado")
