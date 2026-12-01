@@ -7,7 +7,7 @@
   <div><p class="cp-eyebrow"><a href="{% url 'clinic-finance-desk' %}">Financeiro</a> · <a href="{% url 'clinic-cash-panel' %}">Caixa</a></p>
     <h1 id="cr-title">Relatório do caixa</h1>
     <p>{{ start|date:'d/m/Y' }}{% if start != end %} a {{ end|date:'d/m/Y' }}{% endif %} · {{ kpis.days }} dia(s) com caixa{% if unit %} · {{ unit.name }}{% endif %}</p></div>
-  <div class="cp-actions"><a class="cp-btn" href="{{ csv_url }}">Exportar CSV</a><button type="button" class="cp-btn" data-print>Imprimir / PDF</button><a class="cp-btn is-primary" href="{% url 'clinic-cash-panel' %}">Caixa de hoje</a></div>
+  <div class="cp-actions"><a class="cp-btn" href="{{ csv_url }}">Exportar CSV</a><button type="button" class="cp-btn" data-print>Imprimir / PDF</button><a class="cp-btn" href="{% url 'clinic-cash-month-print' %}?mes={{ month_value }}{% if filters.professional %}&amp;profissional={{ filters.professional }}{% endif %}">Imprimir mês detalhado</a><a class="cp-btn is-primary" href="{% url 'clinic-cash-panel' %}">Caixa de hoje</a></div>
 </header>
 
 <nav class="cp-presets" aria-label="Períodos rápidos">{% for key, label in presets %}<a href="?periodo={{ key }}{% if filters.professional %}&amp;profissional={{ filters.professional }}{% endif %}{% if filters.status %}&amp;status={{ filters.status }}{% endif %}{% if filters.kind %}&amp;forma={{ filters.kind }}{% endif %}" class="{% if filters.preset == key %}is-on{% endif %}">{{ label }}</a>{% endfor %}</nav>

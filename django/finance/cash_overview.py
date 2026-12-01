@@ -261,3 +261,98 @@ def period_report(*, tenant, unit, start, end, today, professional="", status=""
                  "divergent": sum(r["status"] == "divergent" for r in sheets),
                  "days": len(by_day), "average": (received / len(by_day)).quantize(Decimal("0.01")) if by_day else ZERO},
     }
+
+
+def month_detail(*, tenant, unit, start, end, professional=""):
+    """Todas as entradas e saídas do período, dia a dia, para imprimir: linhas pagas e em aberto, parcelas recebidas,
+    despesas e retiradas. Mesmo filtro de profissional do relatório (cada linha guarda o seu profissional)."""
+    sessions = list(CashSession.objects.filter(tenant=tenant, unit=unit, deleted_at__isnull=True,
+                                               business_date__gte=start, business_date__lte=end)
+                    .select_related("opened_by", "closed_by").order_by("business_date", "pk"))
+    ids = [s.pk for s in sessions]
+    entries = (ClinicCashEntry.objects.filter(session_id__in=ids).exclude(status=ClinicCashEntry.Status.CANCELLED)
+               .select_related("customer", "method", "session").order_by("session__business_date", "session_id", "number"))
+    receipts = (ClinicReceipt.objects.filter(session_id__in=ids)
+                .select_related("installment__charge__customer", "installment__charge__professional", "method", "session")
+                .order_by("session__business_date", "pk"))
+    expenses = (ClinicExpense.objects.filter(session_id__in=ids).exclude(transaction__status="cancelled")
+                .select_related("transaction", "method", "professional", "recorded_by", "session").order_by("session__business_date", "pk"))
+    withdrawals = (ClinicCashWithdrawal.objects.filter(session_id__in=ids, cancelled_at__isnull=True)
+                   .select_related("recorded_by", "professional", "session").order_by("session__business_date", "occurred_at", "pk"))
+    if professional == "clinica":
+        entries = entries.filter(professional__isnull=True)
+        receipts = receipts.filter(installment__charge__professional__isnull=True)
+        expenses = expenses.filter(professional__isnull=True)
+        withdrawals = withdrawals.filter(professional__isnull=True)
+    elif str(professional).isdigit():
+        pid = int(professional)
+        entries = entries.filter(professional_id=pid)
+        receipts = receipts.filter(installment__charge__professional_id=pid)
+        expenses = expenses.filter(professional_id=pid)
+        withdrawals = withdrawals.filter(professional_id=pid)
+
+    def blank():
+        return {"in": ZERO, "dentist": ZERO, "clinic": ZERO, "other": ZERO, "open": ZERO, "expenses": ZERO,
+                "withdrawals": ZERO, "kinds": {k: ZERO for k in KINDS}}
+    days = OrderedDict()
+    for session in sessions:
+        days.setdefault(session.business_date, {"day": session.business_date, "sessions": [], "entries": [], "receipts": [],
+                                                "expenses": [], "withdrawals": [], "t": blank()})["sessions"].append(session)
+    total = blank()
+    people = OrderedDict()
+
+    def person(name):
+        return people.setdefault(name or "Sem profissional informado", {
+            "name": name or "Sem profissional informado", "in": ZERO, "dentist": ZERO, "clinic": ZERO, "other": ZERO,
+            "open": ZERO, "expenses": ZERO})
+    for row in entries:
+        day = days[row.session.business_date]
+        day["entries"].append(row)
+        who = person(row.professional_name)
+        if row.status == ClinicCashEntry.Status.OPEN:
+            for acc in (day["t"], total, who):
+                acc["open"] += row.total
+            continue
+        kind = row.method.kind if row.method else "cash"
+        for acc in (day["t"], total):
+            acc["in"] += row.total
+            acc["kinds"][kind] = acc["kinds"].get(kind, ZERO) + row.total
+        who["in"] += row.total
+        for key, field in (("dentist", "dentist_amount"), ("clinic", "clinic_amount"), ("other", "other_amount")):
+            for acc in (day["t"], total, who):
+                acc[key] += getattr(row, field)
+    for row in receipts:
+        day = days[row.session.business_date]
+        day["receipts"].append(row)
+        kind = row.method.kind if row.method else "cash"
+        for acc in (day["t"], total):
+            acc["in"] += row.amount
+            acc["kinds"][kind] = acc["kinds"].get(kind, ZERO) + row.amount
+        charge = row.installment.charge
+        person(charge.professional.name if charge.professional else "")["in"] += row.amount
+    for row in expenses:
+        days[row.session.business_date]["expenses"].append(row)
+        for acc in (days[row.session.business_date]["t"], total):
+            acc["expenses"] += row.transaction.amount
+        if row.professional:
+            person(row.professional.name)["expenses"] += row.transaction.amount
+    for row in withdrawals:
+        days[row.session.business_date]["withdrawals"].append(row)
+        for acc in (days[row.session.business_date]["t"], total):
+            acc["withdrawals"] += row.amount
+    for acc in [d["t"] for d in days.values()] + [total]:
+        acc["net"] = acc["in"] - acc["expenses"]
+        acc["kind_rows"] = [(KIND_LABEL[k], acc["kinds"].get(k, ZERO)) for k in KINDS]
+    for p in people.values():
+        p["dentist_net"] = p["dentist"] - p["expenses"]
+    rows = [d for d in days.values() if d["entries"] or d["receipts"] or d["expenses"] or d["withdrawals"]]
+    for d in rows:
+        d["status"] = ("Aberto" if any(s.status == "open" for s in d["sessions"]) else
+                       "Fechado com divergência" if any(s.difference_amount for s in d["sessions"]) else "Fechado")
+        d["counted"] = sum((s.closing_amount or ZERO for s in d["sessions"] if s.status == "closed"), ZERO)
+        d["expected"] = sum((s.expected_amount or ZERO for s in d["sessions"] if s.status == "closed"), ZERO)
+        d["difference"] = sum((s.difference_amount or ZERO for s in d["sessions"] if s.status == "closed"), ZERO)
+        d["opening"] = sum((s.opening_amount for s in d["sessions"]), ZERO)
+    return {"days": rows, "total": total, "people": sorted(people.values(), key=lambda p: (-p["in"], p["name"])),
+            "lines": sum(len(d["entries"]) + len(d["receipts"]) for d in rows),
+            "out_lines": sum(len(d["expenses"]) + len(d["withdrawals"]) for d in rows)}

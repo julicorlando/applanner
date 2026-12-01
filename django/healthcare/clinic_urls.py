@@ -18,6 +18,7 @@ urlpatterns=[
     path("financeiro/aniversarios/",birthday_configuration,name="clinic-birthday-settings"),
     path('financeiro/caixa-do-dia/',cash_panel_views.cash_panel,name='clinic-cash-panel'),
     path('financeiro/relatorio-caixa/',cash_panel_views.cash_report,name='clinic-cash-report'),
+    path('financeiro/relatorio-caixa/mes-detalhado/',cash_panel_views.cash_month_print,name='clinic-cash-month-print'),
     path('financeiro/caixa/',clinic_cash.cash_sheet,name='clinic-cash-sheet'),
     path('financeiro/caixas-por-data/',clinic_admin.cash_days,name='clinic-cash-days'),
     path('financeiro/permissoes-recepcao/',clinic_admin.reception_settings,name='clinic-reception-permissions'),

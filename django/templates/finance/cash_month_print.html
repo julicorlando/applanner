@@ -1,0 +1,109 @@
+{% load display_pt %}<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Caixa detalhado · {{ month_label }} · {{ tenant.name }}</title>
+<style>
+@page{size:A4;margin:12mm 10mm}
+*{box-sizing:border-box}
+body{margin:0;background:#eef2f7;color:#111827;font:12px/1.4 Arial,Helvetica,sans-serif;font-variant-numeric:tabular-nums}
+.bar{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 16px;background:#0f172a;color:#fff}
+.bar a,.bar button,.bar select{font:inherit;font-size:13px;border-radius:8px;border:1px solid #334155;background:#1e293b;color:#fff;padding:7px 12px;text-decoration:none;cursor:pointer}
+.bar button.go{background:#1678ff;border-color:#1678ff;font-weight:700}
+.bar form{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.bar .sp{flex:1}
+.sheet{max-width:1050px;margin:16px auto;background:#fff;padding:22px 26px;box-shadow:0 4px 20px rgba(15,23,42,.08)}
+.head{display:flex;justify-content:space-between;gap:16px;border-bottom:2px solid #111827;padding-bottom:8px;margin-bottom:12px}
+.head h1{margin:0;font-size:20px}
+.head p{margin:2px 0 0;color:#4b5563}
+.head .right{text-align:right;color:#4b5563;font-size:11px}
+h2{font-size:14px;margin:18px 0 6px;padding-bottom:3px;border-bottom:1px solid #d1d5db}
+h3{font-size:13px;margin:0;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+h3 small{font-weight:400;color:#4b5563}
+table{width:100%;border-collapse:collapse;margin:4px 0 8px}
+th,td{border:1px solid #d1d5db;padding:3px 6px;text-align:right;vertical-align:top}
+th{background:#f3f4f6;font-size:11px;font-weight:700}
+td.l,th.l{text-align:left}
+tr.tot td{font-weight:700;background:#f9fafb}
+tr.open td{color:#b45309}
+.sum{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:6px 0 4px}
+.sum div{border:1px solid #d1d5db;border-radius:6px;padding:6px 8px}
+.sum dt{font-size:10px;color:#4b5563;text-transform:uppercase;letter-spacing:.04em}
+.sum dd{margin:2px 0 0;font-size:15px;font-weight:700}
+.neg{color:#b91c1c}.pos{color:#15803d}
+.day{border:1px solid #9ca3af;border-radius:6px;padding:8px 10px;margin:12px 0;break-inside:avoid-page}
+.day .tag{font-size:10px;font-weight:700;padding:1px 7px;border-radius:999px;border:1px solid #9ca3af}
+.label{font-size:11px;font-weight:700;margin:6px 0 0;color:#374151}
+.daytot{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:11.5px;border-top:1px dashed #9ca3af;padding-top:5px;margin-top:4px}
+.daytot b{font-size:12px}
+.muted{color:#6b7280}
+.empty{padding:30px;text-align:center;color:#6b7280}
+.foot{margin-top:18px;font-size:10.5px;color:#6b7280;border-top:1px solid #d1d5db;padding-top:6px}
+.sign{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:40px}
+.sign div{border-top:1px solid #111827;padding-top:4px;text-align:center;font-size:11px}
+@media print{body{background:#fff}.bar{display:none}.sheet{margin:0;padding:0;max-width:none;box-shadow:none}
+  .day{break-inside:auto}tr{break-inside:avoid}thead{display:table-header-group}h2{break-after:avoid}}
+@media (max-width:700px){.sum{grid-template-columns:repeat(2,1fr)}.sheet{padding:14px}}
+</style></head><body>
+<nav class="bar" aria-label="Opções de impressão">
+  <a href="{% url 'clinic-cash-report' %}">← Relatório do caixa</a>
+  <a href="?mes={{ previous }}{% if professional %}&amp;profissional={{ professional }}{% endif %}">‹ Mês anterior</a>
+  <form method="get"><select name="mes" aria-label="Mês">{% for value, label in months %}<option value="{{ value }}"{% if value == month_value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    <select name="profissional" aria-label="Profissional"><option value="">Todos os profissionais</option><option value="clinica"{% if professional == 'clinica' %} selected{% endif %}>Sem profissional (clínica)</option>{% for p in professionals %}<option value="{{ p.pk }}"{% if professional == p.pk|stringformat:'s' %} selected{% endif %}>{{ p.name }}</option>{% endfor %}</select>
+    <button type="submit">Ver</button></form>
+  {% if following %}<a href="?mes={{ following }}{% if professional %}&amp;profissional={{ professional }}{% endif %}">Próximo mês ›</a>{% endif %}
+  <span class="sp"></span><button type="button" class="go" onclick="window.print()">Imprimir / salvar PDF</button>
+</nav>
+
+<main class="sheet">
+<header class="head"><div><h1>Caixa detalhado · {{ month_label }}</h1>
+  <p><strong>{{ tenant.name }}</strong>{% if unit %} · {{ unit.name }}{% endif %} · {{ start|date:'d/m/Y' }} a {{ end|date:'d/m/Y' }}{% if chosen %} · {{ chosen }}{% endif %}</p></div>
+  <div class="right">Emitido em {% now 'd/m/Y H:i' %}<br>por {{ printed_by }}</div></header>
+
+{% if days %}
+<h2>Resumo do mês</h2>
+<dl class="sum">
+  <div><dt>Entradas</dt><dd class="pos">R$ {{ total.in|money_pt }}</dd></div>
+  <div><dt>Despesas</dt><dd class="neg">R$ {{ total.expenses|money_pt }}</dd></div>
+  <div><dt>Resultado</dt><dd class="{% if total.net < 0 %}neg{% endif %}">R$ {{ total.net|money_pt }}</dd></div>
+  <div><dt>Retiradas (sangria)</dt><dd>R$ {{ total.withdrawals|money_pt }}</dd></div>
+  <div><dt>Em aberto</dt><dd>R$ {{ total.open|money_pt }}</dd></div>
+</dl>
+<p class="muted" style="margin:2px 0 0">{{ days|length }} dia(s) com movimento · {{ lines }} entrada(s) · {{ out_lines }} saída(s). Resultado = entradas − despesas. Retirada é dinheiro tirado da gaveta (não é despesa). Valores em aberto não entram nas entradas.</p>
+
+<table aria-label="Divisão do mês"><thead><tr><th class="l">Divisão das entradas</th><th>Dentista</th><th>Clínica</th><th>Outros</th>{% for label, value in total.kind_rows %}<th>{{ label }}</th>{% endfor %}<th>Total</th></tr></thead>
+<tbody><tr class="tot"><td class="l">Mês</td><td>{{ total.dentist|money_pt }}</td><td>{{ total.clinic|money_pt }}</td><td>{{ total.other|money_pt }}</td>{% for label, value in total.kind_rows %}<td>{{ value|money_pt }}</td>{% endfor %}<td>{{ total.in|money_pt }}</td></tr></tbody></table>
+<p class="muted" style="margin:0">Parcelas de cobranças recebidas entram no total, mas não têm divisão dentista/clínica.</p>
+
+<h2>Por profissional</h2>
+<table aria-label="Por profissional"><thead><tr><th class="l">Profissional</th><th>Recebido</th><th>Dentista</th><th>Clínica</th><th>Outros</th><th>Despesas dele</th><th>Líquido do dentista</th><th>Em aberto</th></tr></thead><tbody>
+{% for p in people %}<tr><td class="l">{{ p.name }}</td><td>{{ p.in|money_pt }}</td><td>{{ p.dentist|money_pt }}</td><td>{{ p.clinic|money_pt }}</td><td>{{ p.other|money_pt }}</td><td>{% if p.expenses %}{{ p.expenses|money_pt }}{% else %}—{% endif %}</td><td>{{ p.dentist_net|money_pt }}</td><td>{% if p.open %}{{ p.open|money_pt }}{% else %}—{% endif %}</td></tr>{% endfor %}
+</tbody></table>
+
+<h2>Movimento dia a dia</h2>
+{% for d in days %}<section class="day" aria-label="{{ d.day|date:'d/m/Y' }}">
+<h3><span>{{ d.day|date:'d/m/Y' }} · {{ d.day|date:'l' }}</span><small><span class="tag">{{ d.status }}</span> · Fundo R$ {{ d.opening|money_pt }}{% if d.status != 'Aberto' %} · Gaveta contada R$ {{ d.counted|money_pt }} (esperado R$ {{ d.expected|money_pt }}{% if d.difference %}, <span class="neg">diferença R$ {{ d.difference|money_pt }}</span>{% endif %}){% endif %}</small></h3>
+{% if d.entries or d.receipts %}<p class="label">Entradas</p>
+<table><thead><tr><th>Nº</th><th class="l">Paciente</th><th class="l">Profissional</th><th class="l">Forma</th><th>Dentista</th><th>Clínica</th><th>Outros</th><th>Total</th></tr></thead><tbody>
+{% for e in d.entries %}<tr{% if e.status == 'open' %} class="open"{% endif %}><td>{{ e.number }}</td><td class="l">{{ e.customer.name }}{% if e.notes %}<br><span class="muted">{{ e.notes }}</span>{% endif %}</td><td class="l">{{ e.professional_name|default:'—' }}</td><td class="l">{% if e.status == 'open' %}Em aberto{% else %}{{ e.method_name }}{% endif %}</td><td>{{ e.dentist_amount|money_pt }}</td><td>{{ e.clinic_amount|money_pt }}</td><td>{{ e.other_amount|money_pt }}</td><td>{{ e.total|money_pt }}</td></tr>{% endfor %}
+{% for r in d.receipts %}<tr><td>—</td><td class="l">{{ r.installment.charge.customer.name }}<br><span class="muted">Parcela {{ r.installment.number }} · {{ r.installment.charge.description }}</span></td><td class="l">{{ r.installment.charge.professional.name|default:'—' }}</td><td class="l">{{ r.method_name }}</td><td></td><td></td><td></td><td>{{ r.amount|money_pt }}</td></tr>{% endfor %}
+<tr class="tot"><td></td><td class="l" colspan="3">Entradas do dia{% if d.t.open %} <span class="muted">(em aberto R$ {{ d.t.open|money_pt }} fora do total)</span>{% endif %}</td><td>{{ d.t.dentist|money_pt }}</td><td>{{ d.t.clinic|money_pt }}</td><td>{{ d.t.other|money_pt }}</td><td>{{ d.t.in|money_pt }}</td></tr>
+</tbody></table>{% endif %}
+{% if d.expenses or d.withdrawals %}<p class="label">Saídas</p>
+<table><thead><tr><th class="l">Tipo</th><th class="l">Descrição</th><th class="l">Profissional</th><th class="l">Forma</th><th class="l">Lançado por</th><th>Valor</th></tr></thead><tbody>
+{% for x in d.expenses %}<tr><td class="l">Despesa</td><td class="l">{{ x.transaction.description }}{% if x.invoice_number %} · nota {{ x.invoice_number }}{% endif %}</td><td class="l">{{ x.professional.name|default:'Clínica' }}</td><td class="l">{{ x.method_name }}</td><td class="l">{{ x.recorded_by.get_full_name|default:x.recorded_by.email }}</td><td>{{ x.transaction.amount|money_pt }}</td></tr>{% endfor %}
+{% for w in d.withdrawals %}<tr><td class="l">Retirada</td><td class="l">{{ w.withdrawn_by }} · {{ w.get_destination_display }}{% if w.notes %} · {{ w.notes }}{% endif %}</td><td class="l">{{ w.professional.name|default:'—' }}</td><td class="l">{{ w.method_name }}</td><td class="l">{{ w.recorded_by.get_full_name|default:w.recorded_by.email }}</td><td>{{ w.amount|money_pt }}</td></tr>{% endfor %}
+</tbody></table>{% endif %}
+<div class="daytot"><span>Entradas <b class="pos">R$ {{ d.t.in|money_pt }}</b></span><span>Despesas <b class="neg">R$ {{ d.t.expenses|money_pt }}</b></span><span>Resultado <b>R$ {{ d.t.net|money_pt }}</b></span><span>Retiradas <b>R$ {{ d.t.withdrawals|money_pt }}</b></span>{% for label, value in d.t.kind_rows %}<span class="muted">{{ label }} R$ {{ value|money_pt }}</span>{% endfor %}</div>
+</section>{% endfor %}
+
+<h2>Total do mês</h2>
+<table><tbody>
+<tr><td class="l">Entradas</td><td>R$ {{ total.in|money_pt }}</td></tr>
+<tr><td class="l">(−) Despesas</td><td>R$ {{ total.expenses|money_pt }}</td></tr>
+<tr class="tot"><td class="l">Resultado do mês</td><td>R$ {{ total.net|money_pt }}</td></tr>
+<tr><td class="l">Retiradas (sangria) — não é despesa</td><td>R$ {{ total.withdrawals|money_pt }}</td></tr>
+<tr><td class="l">Em aberto (não recebido)</td><td>R$ {{ total.open|money_pt }}</td></tr>
+</tbody></table>
+<div class="sign"><div>Responsável pelo caixa</div><div>Gestor da clínica</div></div>
+{% else %}<p class="empty">Nenhuma entrada ou saída em {{ month_label }}{% if chosen %} ({{ chosen|lower }}){% endif %}.</p>{% endif %}
+<p class="foot">ApPlanner · Caixa detalhado · Lançamentos cancelados não aparecem. Caixas apagados ou unificados não entram.</p>
+</main></body></html>

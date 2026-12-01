@@ -3,7 +3,7 @@
 As regras continuam nos serviços (clinic_services / clinic_cash); aqui só há leitura dos filtros,
 chamadas aos serviços e montagem da tela. Toda escrita passa pelas mesmas permissões da recepção."""
 import csv
-from datetime import date
+from datetime import date, timedelta
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -18,7 +18,7 @@ from core.unit_scope import selected_unit
 from scheduling.models import Professional
 
 from . import clinic_services as services
-from .cash_overview import PRESETS, MAX_DAYS, STATUS_FILTERS, day_overview, period_report, preset_range
+from .cash_overview import PRESETS, MAX_DAYS, STATUS_FILTERS, day_overview, month_detail, period_report, preset_range
 from .clinic_cash import KIND_LABEL
 from .models import CashSession
 from .reception_permissions import allowed, is_manager
@@ -127,7 +127,53 @@ def cash_report(request):
     return render(request, "finance/cash_report.html", {
         **data, "filters": filters, "presets": PRESETS, "status_filters": STATUS_FILTERS,
         "kinds": list(KIND_LABEL.items()), "unit": unit, "csv_url": f"?{query.urlencode()}",
+        "month_value": f"{filters['end']:%Y-%m}",
         "professionals": Professional.objects.filter(tenant=tenant, active=True).order_by("name"),
+    })
+
+
+MONTHS = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro",
+          "Novembro", "Dezembro"]
+
+
+@login_required
+@never_cache
+def cash_month_print(request):
+    """Mês detalhado para imprimir: todas as entradas e saídas, dia a dia, com os totais do mês."""
+    tenant = services.access(request.user)
+    unit = selected_unit(request, tenant)
+    today = services.business_today(tenant)
+    try:
+        year, month = (int(x) for x in request.GET.get("mes", "").split("-"))
+        start = date(year, month, 1)
+    except (TypeError, ValueError):
+        start = today.replace(day=1)
+    if start > today:
+        start = today.replace(day=1)
+    end = (start.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1)
+    professional = request.GET.get("profissional", "")
+    data = month_detail(tenant=tenant, unit=unit, start=start, end=min(end, today), professional=professional)
+    chosen = ""
+    if professional == "clinica":
+        chosen = "Somente lançamentos sem profissional (clínica)"
+    elif professional.isdigit():
+        found = Professional.objects.filter(tenant=tenant, pk=int(professional)).first()
+        chosen = f"Somente {found.name}" if found else ""
+    previous = (start - timedelta(days=1)).replace(day=1)
+    following = end + timedelta(days=1)
+    months = []
+    cursor = today.replace(day=1)
+    for _ in range(13):
+        months.append((f"{cursor:%Y-%m}", f"{MONTHS[cursor.month - 1]}/{cursor.year}"))
+        cursor = (cursor - timedelta(days=1)).replace(day=1)
+    append_audit(tenant=tenant, user=request.user, request=request, action="clinic.cash_report.month_printed",
+                 entity_type="Tenant", entity_id=tenant.pk, after={"month": f"{start:%Y-%m}", "professional": professional})
+    return render(request, "finance/cash_month_print.html", {
+        **data, "start": start, "end": end, "month_label": f"{MONTHS[start.month - 1]} de {start.year}", "unit": unit,
+        "tenant": tenant, "chosen": chosen, "professional": professional, "months": months, "month_value": f"{start:%Y-%m}",
+        "previous": f"{previous:%Y-%m}", "following": f"{following:%Y-%m}" if following <= today else "",
+        "professionals": Professional.objects.filter(tenant=tenant, active=True).order_by("name"),
+        "printed_by": request.user.get_full_name() or request.user.email,
     })
 
 
