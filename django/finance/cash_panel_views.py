@@ -184,7 +184,7 @@ def _csv(data, filters):
     response.write("﻿")  # Excel opens UTF-8 with the BOM
     writer = csv.writer(response, delimiter=";")
     writer.writerow(["Data", "Caixa", "Situação", "Lançamentos", "Recebido", "Dentista", "Consultório", "Outros",
-                     "Dinheiro", "Pix", "Débito/Crédito", "Despesas", "Resultado", "Retiradas (sangria)", "Em aberto",
+                     "Dinheiro", "Pix", "Cartão", "Despesas", "Resultado", "Retiradas (sangria)", "Em aberto",
                      "Diferença na gaveta"])
     brl = lambda value: "" if value is None else f"{value:.2f}".replace(".", ",")
     for row in data["sheets"]:

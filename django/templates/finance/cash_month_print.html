@@ -74,8 +74,8 @@ tr.open td{color:#b45309}
 <p class="muted" style="margin:0">Parcelas de cobranças recebidas entram no total, mas não têm divisão dentista/clínica.</p>
 
 <h2>Por profissional</h2>
-<table aria-label="Por profissional"><thead><tr><th class="l">Profissional</th>{% for label, value in total.kind_rows %}<th>{{ label }}</th>{% endfor %}<th>Recebido</th><th>Dentista</th><th>Clínica</th><th>Despesas dele</th><th>Líquido do dentista</th><th>Em aberto</th></tr></thead><tbody>
-{% for p in people %}<tr><td class="l">{{ p.name }}</td>{% for label, value in p.kind_rows %}<td>{{ value|money_pt }}</td>{% endfor %}<td>{{ p.in|money_pt }}</td><td>{{ p.dentist|money_pt }}</td><td>{{ p.clinic|money_pt }}</td><td>{% if p.expenses %}{{ p.expenses|money_pt }}{% else %}—{% endif %}</td><td>{{ p.dentist_net|money_pt }}</td><td>{% if p.open %}{{ p.open|money_pt }}{% else %}—{% endif %}</td></tr>{% endfor %}
+<table aria-label="Por profissional"><thead><tr><th class="l">Profissional</th>{% for label, value in total.kind_rows %}<th>{{ label }}</th>{% endfor %}<th>Recebido</th><th>Dentista</th><th>Clínica</th><th>Despesas dele</th><th>Líquido do dentista</th></tr></thead><tbody>
+{% for p in people %}<tr><td class="l">{{ p.name }}</td>{% for label, value in p.kind_rows %}<td>{{ value|money_pt }}</td>{% endfor %}<td>{{ p.in|money_pt }}</td><td>{{ p.dentist|money_pt }}</td><td>{{ p.clinic|money_pt }}</td><td>{% if p.expenses %}{{ p.expenses|money_pt }}{% else %}—{% endif %}</td><td>{{ p.dentist_net|money_pt }}</td></tr>{% endfor %}
 </tbody></table>
 
 {% if categories %}<h2>Saídas do mês</h2>
