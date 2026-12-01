@@ -34,10 +34,21 @@ class ClinicCashSheetTests(TestCase):
         self.assertEqual([r.pk for r in rows], [right.pk])
         self.assertEqual([v.pk for v in rows[0].voided], [wrong.pk])
         self.assertEqual(data["orphan_voided"], [])
+        self.assertEqual(rows[0].seq, 1)  # a linha apagada não ocupa número
         page = self.client.get(reverse("clinic-cash-sheet-detail", args=[self.session.pk]))
         self.assertContains(page, f'data-voided="v{right.pk}"')
         self.assertContains(page, f'data-voided-of="v{right.pk}" hidden')
         self.assertNotContains(page, 'class="cancelled"')
+
+    def test_sheet_numbers_follow_display_order_one_per_patient(self):
+        from scheduling.models import Customer
+        other = Customer.objects.create(tenant=self.tenant, name="Outro Paciente")
+        self.entry(method="pix")
+        self.entry(customer=other)
+        self.entry()
+        rows = [r for g in cash.report(self.session)["groups"] for f in g["forms"] for r in f["entries"]]
+        self.assertEqual([(r.customer_id, r.seq) for r in rows],
+                         [(other.pk, 1), (self.patient.pk, 2), (self.patient.pk, 2)])  # dinheiro antes do Pix
 
     def test_sheet_totals_each_professional(self):
         self.entry()
