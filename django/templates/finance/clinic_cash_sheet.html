@@ -12,43 +12,36 @@
 .cash-sheet .closed-confirm{display:flex;gap:8px;align-items:flex-start;margin:10px 0;padding:10px 12px;border-radius:10px;background:#fef3c7;color:#78350f;font-weight:600}
 .cash-sheet .closed-confirm input{width:auto;min-height:0;margin-top:3px}
 .cash-sheet.cp{max-width:1100px}
-/* Folha: mesmo layout do "Caixa detalhado" (relatório do mês) — papel branco, tabelas leves, totais em negrito. */
-.cash-sheet .paper{margin:6px 0 18px;background:#fff;color:#111827;padding:22px 26px;border-radius:8px;font:12px/1.4 Arial,Helvetica,sans-serif;font-variant-numeric:tabular-nums;box-shadow:0 4px 20px rgba(15,23,42,.08)}
-.dental-workspace .cash-sheet .paper,.cash-sheet .paper{background:#fff!important;color:#111827!important}
-.cash-sheet .paper :is(h1,h2,th,td,strong,span,small,div,b,p){color:#111827!important}
-.cash-sheet .paper table{width:100%;border-collapse:collapse!important;margin:4px 0 8px;font-size:12px}
-.cash-sheet .paper :is(th,td){border:1px solid #d1d5db!important;padding:3px 6px;text-align:right;vertical-align:top;background:#fff!important}
-.cash-sheet .paper th{background:#f3f4f6!important;font-size:11px;font-weight:700;text-transform:none;letter-spacing:0}
-.cash-sheet .paper :is(td.name,th.name){text-align:left}
-.cash-sheet .paper td small{color:#6b7280!important}
-.cash-sheet .paper tr.total td{background:#f9fafb!important;font-weight:700}
-.cash-sheet .paper tr.sum td{background:#f3f4f6!important;font-weight:700}
-.cash-sheet .paper tr.open td{color:#b45309!important}
-.cash-sheet .paper tr.cancelled td{text-decoration:line-through;color:#9ca3af!important}
-.cash-sheet .paper .red,.cash-sheet .paper tr.open td .red{color:#b45309!important}
-.cash-sheet .paper a{color:#1d4ed8!important}
-.sh-paper-head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;border-bottom:2px solid #111827;padding-bottom:8px;margin-bottom:12px}
+/* Folha no tema do sistema: blocos como painéis, tabelas arredondadas (mesmo visual dos relatórios). */
+.cash-sheet .paper{margin:6px 0 18px;padding:18px 20px;border:1px solid var(--cp-line);border-radius:var(--cp-radius);background:var(--cp-surface);color:var(--cp-ink);font-variant-numeric:tabular-nums}
+.sh-paper-head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;padding-bottom:10px;margin-bottom:6px;border-bottom:1px solid var(--cp-line)}
 .sh-paper-head h1{margin:0!important;font-size:20px!important;text-align:left}
-.sh-paper-head p{margin:2px 0 0;color:#4b5563!important}
-.sh-stamp{border:1px solid #9ca3af;border-radius:999px;padding:1px 9px;font-size:10px;font-weight:700}
-.cash-sheet .sh-title{font-size:14px!important;margin:18px 0 6px;padding-bottom:3px;border-bottom:1px solid #d1d5db;text-transform:none;letter-spacing:0}
-.cash-sheet .paper .box{display:flex;flex-wrap:wrap;gap:4px 18px;border:0;border-top:1px dashed #9ca3af;padding:8px 0 0;margin-top:10px;line-height:1.5;font-size:11.5px}
-.cash-sheet .paper .box b{font-size:12px}
-/* Vence o tema escuro do workspace (linhas pares e células escuras). */
-body .cash-sheet .paper table tbody tr:nth-child(n) td{background:#fff!important;color:#111827!important}
-body .cash-sheet .paper table tbody tr.total:nth-child(n) td{background:#f9fafb!important}
-body .cash-sheet .paper table tbody tr.sum:nth-child(n) td{background:#f3f4f6!important}
-body .cash-sheet .paper table tbody tr.open:nth-child(n) td{color:#b45309!important}
-body .cash-sheet .paper table tbody tr.cancelled:nth-child(n) td{color:#9ca3af!important}
-body .cash-sheet .paper table thead tr:nth-child(n) th{background:#f3f4f6!important;color:#111827!important}
+.sh-paper-head p{margin:2px 0 0;color:var(--cp-muted)}
+.sh-stamp{border:1px solid var(--cp-line);border-radius:999px;padding:2px 10px;font-size:11px;font-weight:700}
+.cash-sheet .sh-title{font-size:15px!important;margin:20px 0 8px;text-transform:none;letter-spacing:0}
+.cash-sheet .paper table{width:100%;border-collapse:separate;border-spacing:0;margin:0 0 6px;font-size:14px;border:1px solid var(--cp-line);border-radius:12px;overflow:hidden}
+.cash-sheet .paper th{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;text-align:right;padding:12px 12px;border-bottom:1px solid var(--cp-line);white-space:nowrap}
+.cash-sheet .paper td{padding:11px 12px;text-align:right;vertical-align:top;border-bottom:1px solid var(--cp-line)}
+.cash-sheet .paper tbody tr:last-child td{border-bottom:0}
+.cash-sheet .paper :is(td.name,th.name){text-align:left}
+.cash-sheet .paper td small{color:var(--cp-muted)}
+.cash-sheet .paper tr.subtotal td{font-weight:700;color:var(--cp-action)}
+.cash-sheet .paper tr.total td,.cash-sheet .paper tr.sum td{font-weight:800}
+.cash-sheet .paper tr.open td,.cash-sheet .paper .red{color:var(--cp-warn)}
+.cash-sheet .paper tr.cancelled td{text-decoration:line-through;opacity:.55}
+.cash-sheet .paper .box{display:flex;flex-wrap:wrap;gap:6px 20px;border-top:1px dashed var(--cp-line);padding:12px 0 0;margin-top:14px;line-height:1.5;font-size:13px;color:var(--cp-muted)}
+.cash-sheet .paper .box b{color:var(--cp-ink)}
 .cash-sheet .paper td.acts{white-space:nowrap;text-align:left}
 .cash-sheet .paper .sh-del{display:inline-block;margin-left:8px}
-.cash-sheet .paper .sh-del summary{cursor:pointer;color:#b91c1c!important;font-size:11px;list-style:none;display:inline}
+.cash-sheet .paper .sh-del summary{cursor:pointer;color:var(--cp-err);font-size:12px;list-style:none;display:inline}
 .cash-sheet .paper .sh-del summary::-webkit-details-marker{display:none}
 .cash-sheet .paper .sh-del form{display:flex;gap:4px;margin-top:4px}
-body .cash-sheet .paper .sh-del input{width:140px;min-height:26px!important;padding:2px 6px!important;border:1px solid #d1d5db!important;border-radius:6px;background:#fff!important;color:#111827!important;font-size:11px}
-body .cash-sheet .paper .sh-del button{min-height:26px;padding:2px 8px;border:1px solid #b91c1c;border-radius:6px;background:#fff!important;color:#b91c1c!important;font-size:11px;cursor:pointer}
-@media print{.cash-sheet .paper{box-shadow:none;padding:0}.cash-sheet .paper tr{break-inside:avoid}.cash-sheet .paper thead{display:table-header-group}}
+.cash-sheet .paper .sh-del input{width:150px;min-height:30px;padding:3px 8px;border:1px solid var(--cp-line);border-radius:8px;background:var(--cp-surface);color:inherit;font-size:12px}
+.cash-sheet .paper .sh-del button{min-height:30px;padding:3px 10px;border:1px solid var(--cp-err);border-radius:8px;background:none;color:var(--cp-err);font-size:12px;cursor:pointer}
+@media print{.cash-sheet .paper{border:0;padding:0;background:#fff!important;color:#111!important}
+  .cash-sheet .paper :is(th,td,h1,h2,p,span,small,b,strong){color:#111!important;background:#fff!important}
+  .cash-sheet .paper table{border-color:#999}.cash-sheet .paper :is(th,td){border-color:#bbb!important}
+  .cash-sheet .paper tr{break-inside:avoid}.cash-sheet .paper thead{display:table-header-group}}
 .sh-convert{margin-top:4px}.sh-convert summary{cursor:pointer;color:#1d4ed8;font-size:.8rem}.sh-convert form{display:flex;flex-direction:column;gap:4px;margin-top:4px;max-width:320px}.sh-convert input{min-height:30px;padding:3px 6px;border:1px solid #bbb;border-radius:6px;width:100%}
 .sh-split{margin:4px 0 10px}.sh-split summary{cursor:pointer;font-weight:600;font-size:14px}
 .sh-requests{border-color:#fcd34d}.sh-request{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--cp-line)}
@@ -91,11 +84,10 @@ body .cash-sheet .paper .sh-del button{min-height:26px;padding:2px 8px;border:1p
 <table aria-label="Atendimentos do dia">
 <thead><tr><th>Nº</th><th class="name">Paciente</th><th class="name">Profissional</th><th class="name">Forma</th><th>Dentista</th><th>Clínica</th><th>Total</th>{% if can_edit %}<th class="no-print">Ações</th>{% endif %}</tr></thead>
 <tbody>
-{% for row in entries %}<tr class="{% if row.status == 'cancelled' %}cancelled{% elif row.status == 'open' %}open{% endif %}"><td>{{ row.number }}</td><td class="name">{{ row.customer.name }}{% if row.notes %}<br><small>{{ row.notes }}</small>{% endif %}</td><td class="name">{{ row.professional_name|default:'—' }}</td><td class="name">{% if row.status == 'open' %}<span class="red">Em aberto</span>{% else %}{{ row.method_name }}{% endif %}</td><td>{{ row.dentist_amount|money_pt }}</td><td>{{ row.clinic_amount|money_pt }}</td><td>{{ row.total|money_pt }}</td>{% if can_edit %}<td class="no-print acts">{% if row.status != 'cancelled' %}<a href="?editar={{ row.pk }}#lancar">Editar</a>{% if row.pending_removal %}<br><small class="red">Pedido para apagar aguardando o gestor</small>{% elif can_delete_line %}<details class="sh-del"><summary>Apagar</summary><form method="post">{% csrf_token %}<input type="hidden" name="action" value="cancel"><input type="hidden" name="entry" value="{{ row.pk }}"><input name="reason" placeholder="Motivo" required minlength="3" maxlength="300"><button>Apagar</button></form></details>{% else %}<details class="sh-del"><summary>Pedir para apagar</summary><form method="post">{% csrf_token %}<input type="hidden" name="action" value="request-removal"><input type="hidden" name="entry" value="{{ row.pk }}"><input name="reason" placeholder="Motivo" required minlength="3" maxlength="300"><button>Enviar</button></form></details>{% endif %}{% endif %}</td>{% endif %}</tr>
-{% endfor %}
-{% for receipt in receipts %}<tr><td>—</td><td class="name">{{ receipt.installment.charge.customer.name }}<br><small>Parcela {{ receipt.installment.number }} · {{ receipt.installment.charge.description }}</small></td><td class="name">{{ receipt.installment.charge.professional.name|default:'—' }}</td><td class="name">{{ receipt.method_name }}</td><td></td><td></td><td>{{ receipt.amount|money_pt }}</td>{% if can_edit %}<td class="no-print"></td>{% endif %}</tr>{% endfor %}
+{% for g in groups %}{% for row in g.entries %}<tr class="{% if row.status == 'cancelled' %}cancelled{% elif row.status == 'open' %}open{% endif %}"><td>{{ row.number }}</td><td class="name">{{ row.customer.name }}{% if row.notes %}<br><small>{{ row.notes }}</small>{% endif %}</td><td class="name">{{ row.professional_name|default:'—' }}</td><td class="name">{% if row.status == 'open' %}<span class="red">Em aberto</span>{% else %}{{ row.method_name }}{% endif %}</td><td>{{ row.dentist_amount|money_pt }}</td><td>{{ row.clinic_amount|money_pt }}</td><td>{{ row.total|money_pt }}</td>{% if can_edit %}<td class="no-print acts">{% if row.status != 'cancelled' %}<a href="?editar={{ row.pk }}#lancar">Editar</a>{% if row.pending_removal %}<br><small class="red">Pedido para apagar aguardando o gestor</small>{% elif can_delete_line %}<details class="sh-del"><summary>Apagar</summary><form method="post">{% csrf_token %}<input type="hidden" name="action" value="cancel"><input type="hidden" name="entry" value="{{ row.pk }}"><input name="reason" placeholder="Motivo" required minlength="3" maxlength="300"><button>Apagar</button></form></details>{% else %}<details class="sh-del"><summary>Pedir para apagar</summary><form method="post">{% csrf_token %}<input type="hidden" name="action" value="request-removal"><input type="hidden" name="entry" value="{{ row.pk }}"><input name="reason" placeholder="Motivo" required minlength="3" maxlength="300"><button>Enviar</button></form></details>{% endif %}{% endif %}</td>{% endif %}</tr>
+{% endfor %}{% for receipt in g.receipts %}<tr><td>—</td><td class="name">{{ receipt.installment.charge.customer.name }}<br><small>Parcela {{ receipt.installment.number }} · {{ receipt.installment.charge.description }}</small></td><td class="name">{{ receipt.installment.charge.professional.name|default:'—' }}</td><td class="name">{{ receipt.method_name }}</td><td></td><td></td><td>{{ receipt.amount|money_pt }}</td>{% if can_edit %}<td class="no-print"></td>{% endif %}</tr>{% endfor %}<tr class="subtotal"><td></td><td class="name" colspan="3">Total {{ g.name }} <small>· {{ g.lines }} lançamento(s){% if g.open %} · em aberto R$ {{ g.open|money_pt }}{% endif %}</small></td><td>{{ g.dentist|money_pt }}</td><td>{{ g.clinic|money_pt }}</td><td>{{ g.total|money_pt }}</td>{% if can_edit %}<td class="no-print"></td>{% endif %}</tr>{% endfor %}
 {% if not entries and not receipts %}<tr><td colspan="{% if can_edit %}8{% else %}7{% endif %}">Nenhum atendimento lançado.</td></tr>{% endif %}
-<tr class="total"><td></td><td class="name" colspan="3">Totais recebidos{% if open_total %} <small>(em aberto R$ {{ open_total|money_pt }} fora do total)</small>{% endif %}</td><td>{{ columns.dentist|money_pt }}</td><td>{{ columns.clinic|money_pt }}</td><td>{{ columns.total|money_pt }}</td>{% if can_edit %}<td class="no-print"></td>{% endif %}</tr>
+<tr class="total"><td></td><td class="name" colspan="3">Total geral do dia{% if open_total %} <small>(em aberto R$ {{ open_total|money_pt }} fora do total)</small>{% endif %}</td><td>{{ columns.dentist|money_pt }}</td><td>{{ columns.clinic|money_pt }}</td><td>{{ columns.total|money_pt }}</td>{% if can_edit %}<td class="no-print"></td>{% endif %}</tr>
 </tbody></table>
 <h2 class="sh-title">Totais por forma de pagamento</h2>
 <table aria-label="Totais por forma de pagamento"><thead><tr>{% for label, value in kinds %}<th>{{ label }}</th>{% endfor %}<th>Total</th></tr></thead><tbody><tr class="total">{% for label, value in kinds %}<td>R$ {{ value|money_pt }}</td>{% endfor %}<td>R$ {{ kinds_total|money_pt }}</td></tr></tbody></table>

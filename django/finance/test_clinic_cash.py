@@ -25,6 +25,19 @@ class ClinicCashSheetTests(TestCase):
         values.update(kw)
         return cash.add_entry(user=user or self.reception, session_id=self.session.pk, **values)
 
+    def test_sheet_totals_each_professional(self):
+        self.entry()
+        self.entry(method="pix", dentist_amount="10", clinic_amount="5")
+        self.entry(professional=None, professional_name="Dr. Avulso", dentist_amount="20", clinic_amount="20")
+        self.entry(method=None, dentist_amount="50", clinic_amount="0")  # em aberto
+        groups = {g["name"]: g for g in cash.report(self.session)["groups"]}
+        self.assertEqual((groups["Dr. Listado"]["total"], groups["Dr. Listado"]["dentist"], groups["Dr. Listado"]["open"]),
+                         (Decimal("115"), Decimal("70"), Decimal("50")))
+        self.assertEqual(groups["Dr. Avulso"]["total"], Decimal("40"))
+        page = self.client.get(reverse("clinic-cash-sheet-detail", args=[self.session.pk]))
+        self.assertContains(page, "Total Dr. Listado")
+        self.assertContains(page, "Total geral do dia")
+
     def test_entry_splits_amount_links_patient_and_enters_cash_drawer(self):
         row = self.entry()
         self.assertEqual(row.number, 1)

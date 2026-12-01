@@ -379,6 +379,35 @@ def by_professional(session):
     return sorted(rows.values(), key=lambda r: (-r["total"], r["professional"]))
 
 
+def _groups(entries, receipts):
+    """Linhas da folha agrupadas por profissional, com o total de cada um (em aberto e apagadas fora do total)."""
+    groups = {}
+
+    def group(name):
+        return groups.setdefault(name or "Sem profissional informado", {
+            "name": name or "Sem profissional informado", "entries": [], "receipts": [], "lines": 0,
+            "dentist": Decimal(0), "clinic": Decimal(0), "total": Decimal(0), "open": Decimal(0)})
+    for row in entries:
+        item = group(row.professional_name)
+        item["entries"].append(row)
+        if row.status == "cancelled":
+            continue
+        item["lines"] += 1
+        if row.status == "open":
+            item["open"] += row.total
+            continue
+        item["dentist"] += row.dentist_amount
+        item["clinic"] += row.clinic_amount
+        item["total"] += row.total
+    for receipt in receipts:
+        professional = receipt.installment.charge.professional
+        item = group(professional.name if professional else "")
+        item["receipts"].append(receipt)
+        item["lines"] += 1
+        item["total"] += receipt.amount
+    return sorted(groups.values(), key=lambda g: (g["name"] == "Sem profissional informado", g["name"]))
+
+
 def report(session):
     from .clinic_services import opened_before_today
     entries = list(session.clinical_entries.select_related("customer", "method").order_by("number"))
@@ -408,6 +437,7 @@ def report(session):
     opened = timezone.localtime(session.opened_at)
     return {
         "session": session, "entries": entries, "receipts": receipts, "columns": columns,
+        "groups": _groups(entries, receipts),
         "kinds": [(KIND_LABEL[k], by_kind.get(k, Decimal(0))) for k in ("cash", "pix", "card")],
         "kinds_total": sum(by_kind.values(), Decimal(0)),
         "open_rows": open_rows, "open_total": sum((r.total for r in open_rows), Decimal(0)),
