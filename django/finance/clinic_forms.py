@@ -39,7 +39,7 @@ class ExpenseForm(ReceiptForm):
     professional=forms.ModelChoiceField(label='Despesa de qual profissional (opcional)',queryset=Professional.objects.none(),required=False,
         empty_label='Despesa geral da clínica',
         help_text='Escolha o dentista quando a despesa for dele: ela sai do caixa da clínica e fica marcada para ele no fechamento.')
-    category=forms.ChoiceField(label='Tipo de despesa',choices=ClinicExpense.Category.choices,initial='general')
+    category=forms.ChoiceField(label='Tipo de despesa',choices=ClinicExpense.Category.choices,initial='general',required=False)
     description=forms.CharField(label='Descrição da despesa',max_length=190,
         help_text='Ex.: nome do protético e o trabalho pago (prótese, coroa…), ou o que foi comprado.')
     second_method=forms.ModelChoiceField(label='Segunda forma (opcional)',queryset=ClinicPaymentMethod.objects.none(),required=False,
@@ -64,6 +64,7 @@ class ExpenseForm(ReceiptForm):
             self.fields['day'].initial=self.initial.get('day') or self.today
     def clean(self):
         data=super().clean()
+        data['category']=data.get('category') or 'general'
         second,value=data.get('second_method'),data.get('second_amount')
         if second or value:
             if not second:self.add_error('second_method','Escolha a segunda forma de pagamento.')
