@@ -193,7 +193,23 @@ def receive(*,user,unit,installment,amount,method,request_id):
 
 
 @transaction.atomic
-def expense(*,user,unit,description,amount,method,invoice,items,image,request_id,professional=None,day=None):
+def expense_split(*,second_method=None,second_amount=None,**data):
+    """Despesa paga em duas formas (ex.: parte em dinheiro, parte no Pix): duas despesas no mesmo caixa, cada uma
+    com a sua forma. A segunda usa um request_id derivado, então reenviar o formulário não duplica nada."""
+    if not second_method or not second_amount:
+        return [expense(**data)]
+    total=money(data['amount']);second_amount=money(second_amount)
+    if second_amount>=total:raise ValidationError('O valor da segunda forma precisa ser menor que o total da despesa.')
+    if second_method.pk==data['method'].pk:raise ValidationError('A segunda forma precisa ser diferente da primeira.')
+    import uuid as _uuid
+    first=expense(**{**data,'amount':total-second_amount})
+    second=expense(**{**data,'amount':second_amount,'method':second_method,'image':None,
+                      'request_id':_uuid.uuid5(data['request_id'],'segunda-forma')})
+    return [first,second]
+
+
+@transaction.atomic
+def expense(*,user,unit,description,amount,method,invoice,items,image,request_id,professional=None,day=None,category='general'):
     """Despesa paga, no caixa da clínica do dia escolhido (hoje ou um dia anterior). Com profissional, fica marcada
     para ele no fechamento. Dia anterior segue a permissão "dias_anteriores" da recepção."""
     from .reception_permissions import require
@@ -211,7 +227,7 @@ def expense(*,user,unit,description,amount,method,invoice,items,image,request_id
         if (existing.session.tenant_id!=tenant.pk or existing.recorded_by_id!=user.pk or existing.session.unit_id!=(unit.pk if unit else None)
             or tx.amount!=amount or tx.description!=description.strip() or existing.method_id!=method.pk
             or existing.invoice_number!=invoice or existing.items!=items
-            or existing.professional_id!=(professional.pk if professional else None)):
+            or existing.professional_id!=(professional.pk if professional else None) or existing.category!=category):
             raise ValidationError('Esta despesa já foi registrada com outros dados.')
         from cryptography.fernet import Fernet
         from django.conf import settings
@@ -229,7 +245,7 @@ def expense(*,user,unit,description,amount,method,invoice,items,image,request_id
         competence_at=day,idempotency_key=f'clinic-expense:{request_id}')
     encrypted,mime=image or (b'','')
     row=ClinicExpense.objects.create(session=session,transaction=tx,recorded_by=user,invoice_number=invoice,items=items,method=method,method_name=method.name,
-        receipt_encrypted=encrypted,receipt_mime=mime,request_id=request_id,professional=professional)
+        receipt_encrypted=encrypted,receipt_mime=mime,request_id=request_id,professional=professional,category=category)
     append_audit(tenant=tenant,user=user,action='clinic.expense.recorded',entity_type='ClinicExpense',entity_id=row.pk,after={'transaction_id':tx.pk,'amount':str(amount),'sheet':session.pk,'day':day.isoformat(),'late':session.status!='open','professional':professional.pk if professional else None})
     refresh_closed(session,user)
     return row
