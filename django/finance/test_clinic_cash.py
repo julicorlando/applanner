@@ -25,6 +25,20 @@ class ClinicCashSheetTests(TestCase):
         values.update(kw)
         return cash.add_entry(user=user or self.reception, session_id=self.session.pk, **values)
 
+    def test_cancelled_lines_hide_under_the_patient_valid_line(self):
+        wrong = self.entry(dentist_amount="0", clinic_amount="604")
+        right = self.entry(dentist_amount="0", clinic_amount="1500")
+        cash.cancel_entry(user=self.owner, entry_id=wrong.pk, reason="Lançado errado")
+        data = cash.report(self.session)
+        rows = [r for g in data["groups"] for f in g["forms"] for r in f["entries"]]
+        self.assertEqual([r.pk for r in rows], [right.pk])
+        self.assertEqual([v.pk for v in rows[0].voided], [wrong.pk])
+        self.assertEqual(data["orphan_voided"], [])
+        page = self.client.get(reverse("clinic-cash-sheet-detail", args=[self.session.pk]))
+        self.assertContains(page, f'data-voided="v{right.pk}"')
+        self.assertContains(page, f'data-voided-of="v{right.pk}" hidden')
+        self.assertNotContains(page, 'class="cancelled"')
+
     def test_sheet_totals_each_professional(self):
         self.entry()
         self.entry(method="pix", dentist_amount="10", clinic_amount="5")
