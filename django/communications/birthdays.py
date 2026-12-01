@@ -30,6 +30,41 @@ def is_birthday(birth,day):
     return (birth.month,birth.day)==(day.month,day.day) or (birth.month==2 and birth.day==29 and not isleap(day.year) and (day.month,day.day)==(2,28))
 
 
+VARIABLES=[
+    ('{nome}','Primeiro nome do paciente','Maria'),
+    ('{nome_completo}','Nome completo do paciente','Maria Souza Lima'),
+    ('{idade}','Idade que o paciente completa hoje','35'),
+    ('{empresa}','Nome da clínica','Duarte Odonto'),
+]
+
+
+def render_message(message,customer,tenant,day):
+    parts=(customer.name or '').split()
+    age=''
+    if customer.birth_date and customer.birth_date<=day:
+        age=str(day.year-customer.birth_date.year)
+    return (message.replace('{nome_completo}',customer.name or 'cliente').replace('{nome}',parts[0] if parts else 'cliente')
+            .replace('{idade}',age).replace('{empresa}',tenant.name))
+
+
+def _tenant(user):
+    if (not user.is_authenticated or not user.is_active or user.is_superuser or not user.tenant_id
+            or user.role not in {'owner','tenant-admin','manager','reception'} or not is_healthcare_tenant(user.tenant)
+            or user.tenant.archived_at or user.tenant.deleted_at):
+        raise PermissionDenied
+    return user.tenant
+
+
+def can_configure(user):
+    from finance.reception_permissions import allowed
+    return user.role in {'owner','tenant-admin','manager'} or (user.role=='reception' and allowed(user,'aniversarios'))
+
+
+def can_connect_whatsapp(user):
+    from finance.reception_permissions import allowed
+    return user.role in {'owner','tenant-admin','manager'} or (user.role=='reception' and allowed(user,'whatsapp'))
+
+
 def usable(config):
     tenant=config.tenant
     if (not config.enabled or tenant.archived_at or tenant.deleted_at or not is_healthcare_tenant(tenant)
@@ -56,7 +91,7 @@ def queue_tenant(tenant_id):
         if not is_birthday(customer.birth_date,day):continue
         target=destination(customer,config.channel)
         if not target or (config.channel=='whatsapp' and not 10<=len(target)<=15):continue
-        text=config.message.replace('{nome}',(customer.name.split()[0] if customer.name.split() else 'cliente')).replace('{empresa}',config.tenant.name)
+        text=render_message(config.message,customer,config.tenant,day)
         notice=Notification.objects.create(tenant_id=tenant_id,customer=customer,channel=config.channel,template_key='customer_birthday',
             destination=target,payload={'text':text,'subject':'Feliz aniversário!','birthday_date':day.isoformat()})
         BirthdayDelivery.objects.create(tenant_id=tenant_id,customer=customer,year=day.year,day=day,notification=notice)
@@ -94,7 +129,15 @@ class BirthdayForm(forms.ModelForm):
         model=BirthdaySettings
         fields=['enabled','channel','hour','message']
         labels={'enabled':'Ativar felicitações automáticas','channel':'Canal de envio','hour':'Hora inicial do envio (fuso da clínica)','message':'Mensagem'}
-        widgets={'message':forms.Textarea(attrs={'rows':3})}
+        help_texts={'message':'Use as variáveis abaixo; o sistema troca cada uma pelos dados do paciente na hora do envio.',
+                    'hour':'O sistema verifica a cada hora e envia a partir deste horário, até 20h59.'}
+        widgets={'message':forms.Textarea(attrs={'rows':4})}
+    def clean_message(self):
+        import re
+        value=self.cleaned_data['message']
+        unknown=sorted(set(re.findall(r'\{[^{}]*\}',value))-{v for v,_,_ in VARIABLES})
+        if unknown:raise forms.ValidationError('Variável desconhecida: '+', '.join(unknown)+'. Use '+', '.join(v for v,_,_ in VARIABLES)+'.')
+        return value
     def clean_hour(self):
         value=self.cleaned_data['hour']
         if not 8<=value<=20:raise forms.ValidationError('Escolha uma hora entre 8h e 20h.')
@@ -104,9 +147,8 @@ class BirthdayForm(forms.ModelForm):
 @login_required
 @never_cache
 def configuration(request):
-    from finance.clinic_services import access
-    tenant=access(request.user)
-    if request.user.role not in {'owner','tenant-admin','manager'}:raise PermissionDenied('A gestão configura as mensagens automáticas.')
+    tenant=_tenant(request.user)
+    if not can_configure(request.user):raise PermissionDenied('A gestão configura as mensagens automáticas (ou a recepção, se o gestor liberar).')
     config,_=BirthdaySettings.objects.get_or_create(tenant=tenant)
     form=BirthdayForm(request.POST or None,instance=config)
     if request.method=='POST' and form.is_valid():
@@ -115,4 +157,81 @@ def configuration(request):
         messages.success(request,'Automação de aniversário configurada.')
         return redirect('clinic-birthday-settings')
     rows=BirthdayDelivery.objects.filter(tenant=tenant).select_related('customer','notification').order_by('-day','-pk')[:100]
-    return render(request,'finance/clinic_birthdays.html',{'form':form,'rows':rows,'connected':TenantWhatsAppConnection.objects.filter(tenant=tenant,enabled=True).exists()})
+    from datetime import date
+    _d=local_now(tenant).date()
+    sample=Customer(name='Maria Souza Lima',birth_date=date(_d.year-35,_d.month,min(_d.day,28)))
+    return render(request,'finance/clinic_birthdays.html',{'form':form,'rows':rows,'variables':VARIABLES,
+        'preview':render_message(form['message'].value() or config.message,sample,tenant,local_now(tenant).date()),
+        'connected':TenantWhatsAppConnection.objects.filter(tenant=tenant,enabled=True).exists(),
+        'can_connect':can_connect_whatsapp(request.user)})
+
+
+def _next_check(now):
+    """Quando a verificação de hora em hora roda de novo (pela última execução registrada)."""
+    try:
+        from django_celery_beat.models import PeriodicTask
+        task=PeriodicTask.objects.filter(task='communications.tasks.queue_customer_birthdays',enabled=True).first()
+    except Exception:
+        task=None
+    if task and task.last_run_at:
+        from datetime import timedelta
+        nxt=timezone.localtime(task.last_run_at,now.tzinfo)+timedelta(hours=1)
+        while nxt<now:nxt+=timedelta(hours=1)
+        return nxt
+    return None
+
+
+@login_required
+@never_cache
+def today(request):
+    """Aniversariantes do dia: quem faz aniversário hoje, se a felicitação já saiu e a hora programada pelo sistema."""
+    tenant=_tenant(request.user)
+    if not (can_configure(request.user) or can_connect_whatsapp(request.user)):
+        raise PermissionDenied('O gestor não liberou os aniversariantes para a recepção.')
+    config,_=BirthdaySettings.objects.get_or_create(tenant=tenant)
+    now=local_now(tenant);day=now.date()
+    connected=TenantWhatsAppConnection.objects.filter(tenant=tenant,enabled=True).exists()
+    working=usable(config)
+    nxt=_next_check(now)
+    start=now.replace(hour=config.hour,minute=0,second=0,microsecond=0)
+    planned=max(start,nxt or now)
+    if planned.date()!=day or planned.hour>=21:planned=None
+    candidates=Customer.objects.filter(tenant=tenant,active=True,birth_date__isnull=False,
+        birth_date__month=day.month).order_by('name')
+    if day.month==2 and day.day==28 and not isleap(day.year):
+        candidates=candidates.filter(birth_date__day__in=[28,29])
+    else:
+        candidates=candidates.filter(birth_date__day=day.day)
+    deliveries={d.customer_id:d for d in BirthdayDelivery.objects.filter(tenant=tenant,year=day.year).select_related('notification')}
+    rows=[]
+    for customer in candidates:
+        if not is_birthday(customer.birth_date,day):continue
+        delivery=deliveries.get(customer.pk)
+        notice=delivery.notification if delivery else None
+        target=destination(customer,config.channel)
+        if notice and notice.status=='sent':
+            status,tone,when='Enviada','ok',notice.sent_at
+        elif notice and notice.status=='queued':
+            status,tone,when='Na fila de envio','wait',notice.scheduled_at
+        elif notice:
+            status,tone,when=f'Não enviada ({notice.get_status_display().lower()})','err',None
+            if notice.error_message:status+=f': {notice.error_message[:120]}'
+        elif not customer.consent_marketing:
+            status,tone,when='Sem autorização para mensagens no cadastro','err',None
+        elif not target or (config.channel=='whatsapp' and not 10<=len(target)<=15):
+            status,tone,when=('Sem WhatsApp válido no cadastro' if config.channel=='whatsapp' else 'Sem e-mail no cadastro'),'err',None
+        elif not config.enabled:
+            status,tone,when='Automação desligada','err',None
+        elif not working:
+            status,tone,when=('WhatsApp da clínica desconectado' if config.channel=='whatsapp' else 'Envio indisponível'),'err',None
+        elif now.hour>=21:
+            status,tone,when='Fora do horário de envio (até 20h59)','err',None
+        else:
+            status,tone,when='Programada','wait',planned
+        rows.append({'customer':customer,'age':day.year-customer.birth_date.year,'phone':customer.phone,
+                     'status':status,'tone':tone,'when':when,'text':render_message(config.message,customer,tenant,day)})
+    return render(request,'finance/clinic_birthdays_today.html',{
+        'rows':rows,'config':config,'day':day,'now':now,'connected':connected,'working':working,'next_check':nxt,
+        'planned':planned,'can_configure':can_configure(request.user),'can_connect':can_connect_whatsapp(request.user),
+        'sent':sum(1 for r in rows if r['tone']=='ok'),
+    })

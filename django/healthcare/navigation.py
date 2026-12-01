@@ -130,6 +130,10 @@ def shell_context(user, request=None):
         rows.insert(6,("Tratamentos",reverse("clinical-treatment-sales"),"tooth"))
     if dental and agenda and user.role not in {"professional", "healthcare"}:
         rows.insert(1, ("Recepção", reverse("reception-panel"), "users"))
+    if dental:
+        from communications.birthdays import can_configure, can_connect_whatsapp
+        if can_configure(user) or can_connect_whatsapp(user):
+            rows.insert(len(rows) - 1, ("Aniversariantes", reverse("clinic-birthdays-today"), "heart"))
     path = request.path if request else reverse("physio-assessments")
     name = (
         getattr(getattr(request, "resolver_match", None), "url_name", "")
@@ -167,6 +171,8 @@ def shell_context(user, request=None):
         active = "Tratamentos"
     elif name in {"operation-performance", "booking-funnel"}:
         active = "Relatórios"
+    elif name in {"clinic-birthdays-today", "clinic-birthday-settings"}:
+        active = "Aniversariantes"
     elif "/financeiro/" in path or name == "clinical-finance":
         active = "Financeiro"
     elif path.startswith("/app/clinica/") and name not in {"clinical-registration"}:

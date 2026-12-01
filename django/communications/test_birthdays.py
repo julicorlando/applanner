@@ -93,3 +93,49 @@ class BirthdayTests(TestCase):
         self.config.refresh_from_db();self.assertEqual(self.config.hour,10)
         from core.management.commands.seed_periodic_tasks import TASKS
         self.assertTrue(any(row[1]=='communications.tasks.queue_customer_birthdays' for row in TASKS))
+
+
+class BirthdayTodayTests(TestCase):
+    def setUp(self):
+        BirthdayTests.setUp(self)
+        self.owner=User.objects.create_user(email='bd-today-owner@example.invalid',tenant=self.tenant,role='owner')
+        self.reception=User.objects.create_user(email='bd-today-rec@example.invalid',tenant=self.tenant,role='reception')
+
+    def test_variables_are_rendered_and_unknown_ones_rejected(self):
+        from .birthdays import render_message
+        self.customer.name='Ana Paula Souza'
+        text=render_message('Oi {nome} ({nome_completo}), {idade} anos! {empresa}',self.customer,self.tenant,self.day)
+        self.assertEqual(text,f'Oi Ana (Ana Paula Souza), 30 anos! {self.tenant.name}')
+        self.client.force_login(self.owner)
+        page=self.client.get(reverse('clinic-birthday-settings'))
+        for code in ('{nome}','{nome_completo}','{idade}','{empresa}'):
+            self.assertContains(page,code)
+        bad=self.client.post(reverse('clinic-birthday-settings'),{'enabled':'on','channel':'email','hour':10,'message':'Oi {apelido}'})
+        self.assertContains(bad,'Variável desconhecida')
+
+    def test_today_page_lists_patients_with_status_and_buttons(self):
+        self.client.force_login(self.owner)
+        page=self.client.get(reverse('clinic-birthdays-today'))
+        self.assertEqual(page.status_code,200)
+        self.assertContains(page,'Paciente Teste')
+        self.assertContains(page,'Programada')
+        self.assertContains(page,'Personalizar mensagem de aniversário')
+        self.assertContains(page,'Conectar WhatsApp')
+        queue_tenant(self.tenant.pk);send_notification(Notification.objects.get().pk)
+        page=self.client.get(reverse('clinic-birthdays-today'))
+        self.assertContains(page,'Enviada às')
+        self.assertEqual(page.context['sent'],1)
+
+    def test_reception_needs_the_manager_permission(self):
+        from finance import reception_permissions as perms
+        self.client.force_login(self.reception)
+        self.assertEqual(self.client.get(reverse('clinic-birthdays-today')).status_code,403)
+        self.assertEqual(self.client.get(reverse('tenant-whatsapp-settings')).status_code,403)
+        values=perms.current(self.tenant);values.update(aniversarios=True,whatsapp=True)
+        perms.save(self.tenant,self.owner,values)
+        self.reception.refresh_from_db()
+        self.assertEqual(self.client.get(reverse('clinic-birthdays-today')).status_code,200)
+        self.assertEqual(self.client.get(reverse('clinic-birthday-settings')).status_code,200)
+        page=self.client.get(reverse('tenant-whatsapp-settings'))
+        self.assertEqual(page.status_code,200)
+        self.assertNotContains(page,'Configurar chatbot')

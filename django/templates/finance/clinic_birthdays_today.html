@@ -1,0 +1,23 @@
+{% extends 'base.html' %}{% load static %}{% block title %}Aniversariantes do dia{% endblock %}{% block content %}<link rel="stylesheet" href="{% static 'finance/cash-panel.css' %}">
+<main class="cp" aria-labelledby="bt-title">
+<header class="cp-head"><div><p class="cp-eyebrow">Pacientes · Aniversário</p><h1 id="bt-title">Aniversariantes do dia</h1>
+<p>{{ day|date:'l, d \d\e F \d\e Y' }} · {{ rows|length }} aniversariante(s) · {{ sent }} mensagem(ns) já enviada(s)</p></div>
+<div class="cp-actions">{% if can_connect %}<a class="cp-btn {% if not connected %}is-primary{% endif %}" href="{% url 'tenant-whatsapp-settings' %}">{% if connected %}WhatsApp conectado{% else %}Conectar WhatsApp{% endif %}</a>{% endif %}
+{% if can_configure %}<a class="cp-btn{% if connected %} is-primary{% endif %}" href="{% url 'clinic-birthday-settings' %}">Personalizar mensagem de aniversário</a>{% endif %}</div></header>
+
+<dl class="cp-kpis">
+<div class="cp-kpi is-lead"><dt>Aniversariantes hoje</dt><dd>{{ rows|length }}</dd><small>Pacientes ativos</small></div>
+<div class="cp-kpi is-ok"><dt>Mensagens enviadas</dt><dd>{{ sent }}</dd><small>Envio automático</small></div>
+<div class="cp-kpi"><dt>Envio automático</dt><dd>{% if config.enabled %}Ligado{% else %}Desligado{% endif %}</dd><small>{{ config.get_channel_display }} · a partir das {{ config.hour }}h</small></div>
+<div class="cp-kpi{% if not working %} is-warn{% endif %}"><dt>Próxima verificação</dt><dd>{% if next_check %}{{ next_check|date:'H:i' }}{% else %}A cada hora{% endif %}</dd><small>{% if working %}Sistema pronto para enviar{% elif config.enabled %}{% if config.channel == 'whatsapp' %}Conecte o WhatsApp{% else %}Envio indisponível{% endif %}{% else %}Ligue a automação{% endif %}</small></div>
+</dl>
+
+{% if not working %}<div class="cp-alert is-err" role="status"><span aria-hidden="true">⚠</span><div>{% if not config.enabled %}As felicitações automáticas estão desligadas.{% if can_configure %} Ligue em <a href="{% url 'clinic-birthday-settings' %}">Personalizar mensagem de aniversário</a>.{% endif %}{% elif config.channel == 'whatsapp' %}O WhatsApp da clínica não está conectado, então nada será enviado.{% if can_connect %} <a href="{% url 'tenant-whatsapp-settings' %}">Conectar agora</a>.{% endif %}{% else %}O envio não está disponível para esta clínica.{% endif %}</div></div>{% endif %}
+
+<section class="cp-panel" aria-labelledby="bt-list"><header><h2 id="bt-list">Pacientes de hoje</h2><span class="cp-hint" style="margin:0">Horário programado pelo sistema: a partir das {{ config.hour }}h, na verificação de hora em hora</span></header>
+{% if rows %}<div class="cp-table-wrap"><table class="cp-table"><thead><tr><th class="is-left">Paciente</th><th>Idade</th><th class="is-left">Telefone</th><th class="is-left">Mensagem automática</th><th>Horário</th></tr></thead><tbody>
+{% for r in rows %}<tr><td class="is-left"><a href="{% url 'customer-history' r.customer.pk %}">{{ r.customer.name }}</a><br><small class="cp-hint bt-text" title="{{ r.text }}">{{ r.text|truncatechars:90 }}</small></td><td>{{ r.age }} anos</td><td class="is-left">{{ r.phone|default:'—' }}</td>
+<td class="is-left"><span class="cp-badge {% if r.tone == 'ok' %}s-open{% elif r.tone == 'wait' %}s-closed{% else %}s-overdue{% endif %}">{{ r.status }}</span></td>
+<td>{% if r.when %}{% if r.tone == 'ok' %}Enviada às {{ r.when|date:'H:i' }}{% else %}Programada ≈ {{ r.when|date:'H:i' }}{% endif %}{% else %}—{% endif %}</td></tr>{% endfor %}
+</tbody></table></div>{% else %}<div class="cp-empty"><strong>Nenhum aniversariante hoje</strong>Pacientes com data de nascimento no cadastro aparecem aqui no dia do aniversário.</div>{% endif %}</section>
+</main><style>.bt-text{display:block;max-width:520px;white-space:normal;margin:2px 0 0}</style>{% endblock %}

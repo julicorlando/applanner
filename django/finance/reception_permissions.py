@@ -19,6 +19,8 @@ PERMISSIONS = [
     ("abrir_fechar", "Abrir e fechar caixas", True),
     ("dias_anteriores", "Lançar e corrigir em dias anteriores e em caixas já fechados", True),
     ("apagar_lancamento", "Apagar lançamento do caixa sem pedir ao gestor", False),
+    ("whatsapp", "Conectar o WhatsApp da clínica (ler o QR code) e desconectar", False),
+    ("aniversarios", "Configurar e acompanhar as mensagens automáticas de aniversário", False),
 ]
 LABELS = {key: label for key, label, _ in PERMISSIONS}
 

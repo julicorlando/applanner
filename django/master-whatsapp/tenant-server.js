@@ -1,7 +1,8 @@
 import http from 'node:http';
 import fs from 'node:fs/promises';
 import crypto from 'node:crypto';
-import makeWASocket, { DisconnectReason, useMultiFileAuthState } from '@whiskeysockets/baileys';
+import makeWASocket, * as Baileys from '@whiskeysockets/baileys';
+const { DisconnectReason, useMultiFileAuthState } = Baileys;
 import pino from 'pino';
 import { loggerOptions } from './logging.js';
 import QRCode from 'qrcode';
@@ -32,28 +33,59 @@ async function flush(session){
 async function getSession(id){
   if(!sessions.has(id)){
     let pending=[];try{pending=JSON.parse(await fs.readFile(fileOf(id),'utf8'));if(!Array.isArray(pending))pending=[];}catch{}
-    sessions.set(id,{id,pending,state:'disconnected',qr:null,socket:null,timer:null,flushing:false,error:''});
+    sessions.set(id,{id,pending,state:'disconnected',qr:null,socket:null,timer:null,flushing:false,error:'',lastError:'',failures:0,qrCount:0});
   }
   return sessions.get(id);
 }
+// O WhatsApp recusa (erro 405) sessões que anunciam uma versão antiga do WhatsApp Web, e aí o QR nunca aparece.
+// Busca a versão atual (com cache de 6 h) e usa um navegador conhecido.
+let waVersion=null,waVersionAt=0;
+async function currentVersion(){
+  if(waVersion&&Date.now()-waVersionAt<6*3600e3)return waVersion;
+  for(const fetcher of [Baileys.fetchLatestWaWebVersion,Baileys.fetchLatestBaileysVersion]){
+    if(typeof fetcher!=='function')continue;
+    try{const {version}=await fetcher({});if(Array.isArray(version)&&version.length===3){waVersion=version;waVersionAt=Date.now();return version;}}
+    catch(error){logger.warn({error},'Could not fetch WhatsApp Web version');}
+  }
+  return waVersion||undefined;
+}
+const REASONS={401:'A sessão foi encerrada no celular. Gere um novo QR.',403:'O WhatsApp bloqueou esta conexão.',405:'O WhatsApp recusou a conexão (versão). Tente gerar o QR de novo.',
+  408:'O QR expirou sem leitura. Gere um novo QR.',411:'Este número já está conectado em outro aparelho.',428:'Conexão encerrada pelo WhatsApp.',
+  440:'Este WhatsApp foi conectado em outro lugar.',500:'Erro no WhatsApp. Gerando nova conexão.',503:'WhatsApp indisponível no momento.',515:'Reiniciando a conexão.'};
 async function connect(session){
   if(!secret || session.socket || session.state==='connecting')return;
   clearTimeout(session.timer);session.state='connecting';session.qr=null;
   const authDir=`${root}/${session.id}/auth`;
   await fs.mkdir(authDir,{recursive:true});
   const {state,saveCreds}=await useMultiFileAuthState(authDir);
-  const socket=makeWASocket({auth:state,logger,printQRInTerminal:false,syncFullHistory:false});
+  const version=await currentVersion();
+  const browser=Baileys.Browsers?.ubuntu?Baileys.Browsers.ubuntu('Chrome'):['ApPlanner','Chrome','22.0'];
+  const socket=makeWASocket({auth:state,logger,printQRInTerminal:false,syncFullHistory:false,markOnlineOnConnect:false,browser,...(version?{version}:{})});
   session.socket=socket;
   socket.ev.on('creds.update',saveCreds);
   socket.ev.on('connection.update',async update=>{
     if(session.socket!==socket)return;
-    if(update.qr){session.qr=await QRCode.toDataURL(update.qr,{margin:2,width:320});session.state='qr';}
-    if(update.connection==='open'){session.state='connected';session.qr=null;}
+    if(update.qr){session.qr=await QRCode.toDataURL(update.qr,{margin:2,width:320});session.state='qr';session.lastError='';session.qrCount=(session.qrCount||0)+1;}
+    if(update.connection==='open'){session.state='connected';session.qr=null;session.failures=0;session.qrCount=0;session.lastError='';}
     if(update.connection==='close'){
       session.socket=null;session.qr=null;session.state='disconnected';
       const reason=update.lastDisconnect?.error?.output?.statusCode;
-      if(reason===DisconnectReason.loggedOut)await fs.rm(authDir,{recursive:true,force:true});
-      else session.timer=setTimeout(()=>connect(session).catch(error=>logger.warn({error},'Reconnect failed')),3000);
+      session.lastError=REASONS[reason]||(reason?`Conexão encerrada (código ${reason}).`:'Conexão encerrada.');
+      logger.warn({id:session.id,reason},'Tenant WhatsApp connection closed');
+      const registered=Boolean(state.creds?.registered);
+      if(reason===DisconnectReason.loggedOut||reason===403){
+        await fs.rm(authDir,{recursive:true,force:true});return;
+      }
+      if(reason===405){waVersion=null;}
+      session.failures=(session.failures||0)+1;
+      // Sem leitura do QR por muito tempo, ou falhas seguidas antes de conectar: para e espera um novo "Conectar".
+      if(!registered&&((session.qrCount||0)>=6||session.failures>=5)){
+        await fs.rm(authDir,{recursive:true,force:true});session.failures=0;session.qrCount=0;
+        session.lastError=session.lastError+' Clique em "Conectar / gerar QR" para tentar de novo.';return;
+      }
+      const wait=reason===DisconnectReason.restartRequired?200:Math.min(30000,3000*session.failures);
+      session.state='reconnecting';
+      session.timer=setTimeout(()=>connect(session).catch(error=>{session.state='disconnected';logger.warn({error},'Reconnect failed');}),wait);
     }
   });
   socket.ev.on('messages.upsert',async({messages,type})=>{
@@ -81,8 +113,13 @@ http.createServer(async(req,res)=>{
   if(!match)return reply(res,404,{error:'Rota não encontrada.'});
   const session=await getSession(match[1]);
   try{
-    if(req.method==='GET'&&match[2]==='status')return reply(res,200,{state:session.state,qr:session.qr,pending:session.pending.length,callbackError:session.error});
-    if(req.method==='POST'&&match[2]==='connect'){await connect(session);return reply(res,200,{state:session.state});}
+    if(req.method==='GET'&&match[2]==='status')return reply(res,200,{state:session.state,qr:session.qr,pending:session.pending.length,callbackError:session.error,lastError:session.lastError});
+    if(req.method==='POST'&&match[2]==='connect'){
+      // "Conectar" de novo com uma sessão travada (sem QR e sem conexão) recomeça do zero.
+      if(session.socket&&session.state!=='connected'&&!session.qr){try{session.socket.end?.(undefined);}catch{} session.socket=null;session.state='disconnected';}
+      clearTimeout(session.timer);session.failures=0;session.qrCount=0;
+      await connect(session);return reply(res,200,{state:session.state});
+    }
     if(req.method==='POST'&&match[2]==='disconnect'){
       clearTimeout(session.timer);const active=session.socket;session.socket=null;session.state='disconnected';session.qr=null;
       if(active)await active.logout().catch(()=>{});
