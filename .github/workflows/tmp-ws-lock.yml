@@ -18,6 +18,7 @@ jobs:
           npm audit fix --package-lock-only --omit=dev || true
           npm audit --omit=dev || true
           node -e "const l=require('./package-lock.json');console.log('ws',l.packages['node_modules/ws'].version)"
+          echo LOCKDIFF-START; git diff -U0 package-lock.json; echo LOCKDIFF-END
       - uses: actions/upload-artifact@v4
         with:
           name: lock
