@@ -1,0 +1,24 @@
+name: tmp-ws-lock
+on:
+  push:
+    branches: [tmp-ws-lock]
+permissions:
+  contents: read
+jobs:
+  lock:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: npm audit fix
+        working-directory: django/master-whatsapp
+        run: |
+          npm audit fix --package-lock-only --omit=dev || true
+          npm audit --omit=dev || true
+          node -e "const l=require('./package-lock.json');console.log('ws',l.packages['node_modules/ws'].version)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lock
+          path: django/master-whatsapp/package-lock.json
