@@ -682,6 +682,17 @@ def cash_sheet(request, pk=None):
                 convert_expense(user=request.user, expense_id=int(request.POST["expense"]), reason=request.POST.get("reason", ""))
                 messages.success(request, "Despesa convertida em retirada de caixa. A gaveta esperada não mudou.")
                 return redirect(reverse("clinic-cash-sheet-detail", args=[session.pk]))
+            elif action == "cancel-expense" and request.POST.get("expense", "").isdigit():
+                if not ClinicExpense.objects.filter(pk=int(request.POST["expense"]), session=session).exists():
+                    raise PermissionDenied
+                _require_closed_confirmation(request, session)
+                cancel_expense(user=request.user, expense_id=int(request.POST["expense"]), reason=request.POST.get("reason", ""))
+                messages.success(request, "Despesa cancelada. Ela saiu das despesas e da gaveta esperada, e ficou na auditoria.")
+                return redirect(reverse("clinic-cash-sheet-detail", args=[session.pk]))
+            elif action == "reopen-sheet":
+                reopen_sheet(user=request.user, session_id=session.pk, reason=request.POST.get("reason", ""))
+                messages.success(request, "Caixa reaberto. Lance o que faltar e depois confira e feche de novo.")
+                return redirect(reverse("clinic-cash-sheet-detail", args=[session.pk]))
             elif action == "cancel-withdrawal" and request.POST.get("withdrawal", "").isdigit():
                 if not ClinicCashWithdrawal.objects.filter(pk=int(request.POST["withdrawal"]), session=session).exists():
                     raise PermissionDenied
@@ -915,6 +926,63 @@ def convert_expense(*, user, expense_id, reason):
                  after={"withdrawal": row.pk, "reason": reason, "session": session.pk})
     refresh_closed(session, user)
     return row
+
+
+@transaction.atomic
+def cancel_expense(*, user, expense_id, reason):
+    """Gestor cancela uma despesa lançada por engano: ela sai das despesas, do resultado e da gaveta esperada.
+    Em caixa fechado a conferência é recalculada. Fica na auditoria com o motivo."""
+    from .reception_permissions import is_manager as manager
+    if not manager(user):
+        raise PermissionDenied("Só o gestor cancela despesa.")
+    tenant = lock_company(user)
+    expense = ClinicExpense.objects.select_for_update().select_related("transaction").get(pk=expense_id, session__tenant=tenant)
+    session = _lock_session(tenant, expense.session_id)
+    reason = " ".join((reason or "").split())[:300]
+    if len(reason) < 3:
+        raise ValidationError("Informe o motivo do cancelamento.")
+    tx = FinancialTransaction.objects.select_for_update().get(pk=expense.transaction_id, tenant=tenant)
+    if tx.status == "cancelled":
+        raise ValidationError("Esta despesa já está cancelada.")
+    tx.status = "cancelled"
+    tx.save(update_fields=["status", "updated_at"])
+    append_audit(tenant=tenant, user=user, action="clinic.expense.cancelled", entity_type="ClinicExpense", entity_id=expense.pk,
+                 before={"amount": str(tx.amount), "description": tx.description, "session": session.pk, "status": "paid"},
+                 after={"status": "cancelled", "reason": reason})
+    refresh_closed(session, user)
+    return expense
+
+
+@transaction.atomic
+def reopen_sheet(*, user, session_id, reason):
+    """Gestor reabre um caixa fechado (ex.: fechado antes da hora). O fechamento anterior fica na auditoria;
+    o caixa volta a receber lançamentos e precisa ser conferido e fechado de novo."""
+    from .reception_permissions import is_manager as manager
+    if not manager(user):
+        raise PermissionDenied("Só o gestor reabre um caixa.")
+    tenant = lock_company(user)
+    session = _lock_session(tenant, session_id)
+    if session.deleted_at:
+        raise ValidationError("Este caixa foi apagado.")
+    if session.status != CashSession.Status.CLOSED:
+        raise ValidationError("Este caixa já está aberto.")
+    reason = " ".join((reason or "").split())[:300]
+    if len(reason) < 3:
+        raise ValidationError("Informe o motivo para reabrir o caixa.")
+    before = {"closed_at": session.closed_at.isoformat() if session.closed_at else None,
+              "closed_by": session.closed_by_id, "closing_amount": str(session.closing_amount),
+              "expected_amount": str(session.expected_amount), "difference_amount": str(session.difference_amount)}
+    closing = ClinicCashClosing.objects.filter(session=session).first()
+    if closing:
+        before["summary"] = closing.summary
+        closing.delete()
+    session.status = CashSession.Status.OPEN
+    session.closed_at = session.closed_by = None
+    session.closing_amount = session.expected_amount = session.difference_amount = None
+    session.save()
+    append_audit(tenant=tenant, user=user, action="clinic.cash.reopened", entity_type="CashSession", entity_id=session.pk,
+                 before=before, after={"status": "open", "reason": reason})
+    return session
 
 
 def _day_totals(sessions):
