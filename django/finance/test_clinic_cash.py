@@ -40,6 +40,38 @@ class ClinicCashSheetTests(TestCase):
         self.assertContains(page, f'data-voided-of="v{right.pk}" hidden')
         self.assertNotContains(page, 'class="cancelled"')
 
+    def test_manager_cancels_expense_reopens_and_deletes_a_mistaken_sheet(self):
+        from core.models import AuditLog
+        from .clinic_models import ClinicExpense
+        expense = s.expense(user=self.reception, unit=self.unit, description="Almoço", amount="20", method=self.cash,
+                            invoice="", items="", image=None, request_id=uuid.uuid4())
+        expected = cash.expected_cash(self.session)
+        s.close_clinic_cash(user=self.owner, unit=self.unit, amount=str(expected), session_id=self.session.pk)
+        url = reverse("clinic-cash-sheet-detail", args=[self.session.pk])
+        with self.assertRaises(PermissionDenied):
+            cash.cancel_expense(user=self.reception, expense_id=expense.pk, reason="Errado")
+        with self.assertRaises(PermissionDenied):
+            cash.reopen_sheet(user=self.reception, session_id=self.session.pk, reason="Cedo")
+        self.client.force_login(self.owner)
+        page = self.client.get(url)
+        self.assertContains(page, 'value="cancel-expense"')
+        self.assertContains(page, 'value="reopen-sheet"')
+        self.client.post(url, {"action": "cancel-expense", "expense": expense.pk, "reason": "Lançada por engano",
+                               "confirm_closed": "1"})
+        expense.transaction.refresh_from_db()
+        self.session.refresh_from_db()
+        self.assertEqual(expense.transaction.status, "cancelled")
+        self.assertEqual(cash.expected_cash(self.session), expected + Decimal("20"))
+        self.assertEqual(self.session.difference_amount, Decimal("-20"))
+        self.client.post(url, {"action": "reopen-sheet", "reason": "Fechado antes da hora"})
+        self.session.refresh_from_db()
+        self.assertEqual((self.session.status, self.session.closing_amount, self.session.closed_at), ("open", None, None))
+        self.assertTrue(AuditLog.objects.filter(action="clinic.cash.reopened").exists())
+        self.assertFalse(ClinicExpense.objects.filter(session=self.session).exclude(transaction__status="cancelled").exists())
+        cash.delete_sheet(user=self.owner, session_id=self.session.pk, reason="Aberto por engano")
+        self.session.refresh_from_db()
+        self.assertIsNotNone(self.session.deleted_at)
+
     def test_sheet_numbers_follow_display_order_one_per_patient(self):
         from scheduling.models import Customer
         other = Customer.objects.create(tenant=self.tenant, name="Outro Paciente")
