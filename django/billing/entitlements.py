@@ -152,14 +152,14 @@ def validate_professional_capacity(professional):
         if active>=allowed:
             raise ValidationError(
                 f"O plano odontológico inclui 1 profissional. Limite atual: {allowed}. "
-                "Solicite profissionais adicionais e aguarde aprovação e ativação pelo Master."
+                "O gestor pode adicionar +1 profissional em Assinatura › Profissionais do plano; o valor entra na mensalidade."
             )
         return
     capacity=professional_capacity(professional.tenant)
     if capacity["limit"] is not None and capacity["used"]>=capacity["limit"]:
         raise ValidationError(
             f"Limite de {capacity['limit']} profissionais ativos atingido. "
-            "Desative um profissional ou solicite ao Master a ampliação do limite."
+            "Desative um profissional ou, como gestor, adicione +1 profissional em Assinatura › Profissionais do plano."
         )
 
 

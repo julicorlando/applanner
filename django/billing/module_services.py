@@ -153,7 +153,8 @@ def _gateway_for(subscription):
 
 
 @transaction.atomic
-def activate_module_request(*,module_request,user,financial_payment=None,waiver_reason=""):
+def activate_module_request(*,module_request,user,financial_payment=None,waiver_reason="",self_service=False):
+    """self_service: o gestor contratou +1 profissional; o valor entra direto na mensalidade, sem Master."""
     row=ModuleRequest.objects.select_for_update().select_related("tenant","module").get(pk=module_request.pk)
     allowed={ModuleRequest.Status.APPROVED,ModuleRequest.Status.PAYMENT_FAILED}
     if row.module.slug=="dental-professional-extra":allowed.add(ModuleRequest.Status.AWAITING_PAYMENT)
@@ -187,7 +188,7 @@ def activate_module_request(*,module_request,user,financial_payment=None,waiver_
     quantity=row.quantity if row.module.slug=="dental-professional-extra" else 1
     unit_quote=quoted
     quoted=quoted*quantity
-    if row.module.slug == "dental-professional-extra":
+    if row.module.slug == "dental-professional-extra" and not self_service:
         from django.core.exceptions import PermissionDenied
         if not user.is_active or not user.is_superuser:
             raise PermissionDenied("Somente o Master pode ativar vagas odontológicas.")
@@ -324,8 +325,9 @@ def activate_module_request(*,module_request,user,financial_payment=None,waiver_
 def cancel_module_addon(*,addon,user):
     addon=TenantModuleAddon.objects.select_for_update().select_related("tenant","module").get(pk=addon.pk)
     if addon.module.slug=="dental-professional-extra" and not user.is_superuser:
-        from .dental_seats import owner_access
-        owner_access(addon,user)
+        from django.core.exceptions import PermissionDenied
+        if not user.is_active or user.tenant_id!=addon.tenant_id or user.role not in {"owner","tenant-admin","manager"}:
+            raise PermissionDenied("Somente o gestor desta clínica pode remover vagas.")
     if addon.status!=TenantModuleAddon.Status.ACTIVE:
         raise ValidationError("Módulo adicional não está ativo.")
     subscription=_subscription(addon.tenant)
