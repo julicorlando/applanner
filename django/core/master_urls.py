@@ -18,7 +18,10 @@ from operations.master_support import ticket_detail as support_ticket
 
 from operations.monitoring import dashboard as runtime_monitor
 
+from contenthub.help_views import master_questions as help_questions
+
 urlpatterns=[
+    path("ajuda-perguntas/",help_questions,name="master-help-questions"),
     path("empresas/<int:pk>/backup-clinico/",clinical_drive_configuration,name="master-clinical-drive"),
     path("backup-clinico/google/retorno/",clinical_drive_callback,name="master-clinical-drive-callback"),
     path("importar-clientes/", customer_import_views.upload, name="master-customer-import"),

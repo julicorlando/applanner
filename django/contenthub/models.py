@@ -78,3 +78,61 @@ class FAQItem(TimeStampedModel):
 
     def __str__(self):
         return self.question
+
+
+class HelpArticle(TimeStampedModel):
+    """Tutorial curto da central de ajuda, mostrado no popup "Ajuda"."""
+    class Audience(models.TextChoices):
+        ALL="all","Todas as empresas"
+        CLINIC="clinic","Clínicas (saúde)"
+        DENTAL="dental","Clínicas odontológicas"
+
+    slug=models.SlugField(max_length=120,unique=True)
+    title=models.CharField("Pergunta / título",max_length=160)
+    summary=models.CharField("Resumo",max_length=260)
+    keywords=models.TextField("Palavras-chave e sinônimos",blank=True,help_text="Separe por vírgula. Ex.: sangria, retirada, tirar dinheiro")
+    steps=models.TextField("Passo a passo",help_text="Um passo por linha.")
+    tip=models.CharField("Dica",max_length=300,blank=True)
+    url_name=models.CharField("Tela (nome da rota)",max_length=80,blank=True,help_text="Rota sem parâmetros, ex.: clinic-cash-panel")
+    url_label=models.CharField("Texto do botão",max_length=60,blank=True)
+    contexts=models.TextField("Telas onde sugerir",blank=True,help_text="Um início de endereço por linha, ex.: /app/clinica/financeiro/")
+    audience=models.CharField("Público",max_length=12,choices=Audience.choices,default=Audience.ALL)
+    managers_only=models.BooleanField("Somente gestor",default=False)
+    sort_order=models.PositiveSmallIntegerField("Ordem",default=100)
+    active=models.BooleanField("Ativo",default=True)
+    views=models.PositiveIntegerField("Visualizações",default=0)
+    helpful_yes=models.PositiveIntegerField("Resolveu",default=0)
+    helpful_no=models.PositiveIntegerField("Não resolveu",default=0)
+
+    class Meta:
+        ordering=["sort_order","title"]
+
+    def __str__(self):
+        return self.title
+
+    def step_list(self):
+        return [line.strip().lstrip("-•").strip() for line in self.steps.splitlines() if line.strip()]
+
+
+class HelpQuestion(models.Model):
+    """Pergunta digitada no botão Ajuda, para o Master melhorar os tutoriais."""
+    class Source(models.TextChoices):
+        SEARCH="search","Busca"
+        AI="ai","IA escolheu o tutorial"
+        NONE="none","Sem resposta"
+
+    tenant=models.ForeignKey("tenants.Tenant",on_delete=models.CASCADE,null=True,blank=True,related_name="help_questions")
+    user=models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.SET_NULL,null=True,blank=True,related_name="help_questions")
+    question=models.CharField("Pergunta",max_length=300)
+    path=models.CharField("Tela",max_length=255,blank=True)
+    article=models.ForeignKey(HelpArticle,on_delete=models.SET_NULL,null=True,blank=True,related_name="questions")
+    source=models.CharField("Origem",max_length=8,choices=Source.choices,default=Source.SEARCH)
+    helpful=models.BooleanField("Resolveu",null=True,blank=True)
+    created_at=models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering=["-created_at"]
+        indexes=[models.Index(fields=["source","created_at"],name="content_helpq_source_idx")]
+
+    def __str__(self):
+        return self.question

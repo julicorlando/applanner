@@ -120,6 +120,7 @@
     </nav>
     <span>© {% now "Y" %} ApPlanner</span>
   </footer>{% endblock %}
+  {% block help_widget %}{% if request.user.is_authenticated and request.path|slice:":5" == "/app/" %}{% if request.user.tenant_id or request.user.is_superuser %}{% include "help_widget.html" %}{% endif %}{% endif %}{% endblock %}
   {% include "healthcare/room_picker.html" %}
   {% include "mobile_workspace_nav.html" %}
   {% if request.user.is_authenticated %}<aside class="app-install-strip" data-app-install-strip hidden aria-label="Instalar o aplicativo">
