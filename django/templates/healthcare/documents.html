@@ -25,7 +25,7 @@
       <div class="doc-field"><label for="{{ form.body.id_for_label }}">{{ form.body.label }}</label>{{ form.body }}{{ form.body.errors }}</div>
       <p class="doc-tips">Dicas: <code>Rótulo: valor</code> sai com o rótulo em negrito. Comece a linha com <code>##</code> para um subtítulo.</p>
       <div class="doc-actions"><button class="doc-btn is-primary" type="submit">Preparar para revisão</button></div>
-      {% if not reception %}<div class="doc-links"><a href="{% url 'clinical-document-templates' %}">Modelos de texto</a><a href="{% url 'clinical-signature' %}">Minha assinatura</a></div>{% endif %}
+      {% if not reception %}<div class="doc-links"><a href="{% url 'clinical-document-templates' %}">Modelos de texto</a><a href="{% url 'clinical-signature' %}">Minha assinatura</a>{% if request.user.role == 'owner' or request.user.role == 'tenant-admin' or request.user.role == 'manager' %}<a href="{% url 'clinical-document-design' %}">Design dos documentos</a>{% endif %}</div>{% endif %}
     </form>
     <aside class="doc-side" aria-label="Prévia">{% include 'healthcare/_document_preview.html' %}</aside>
   </div>

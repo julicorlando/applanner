@@ -34,12 +34,12 @@ def long_date(city, when):
     return f"{city}, {text}" if city else text
 
 
-def _image(raw, max_px):
+def _image(raw, max_px, max_pixels=4_000_000):
     if not raw:
         return None
     try:
         with Image.open(BytesIO(raw)) as source:
-            if source.width * source.height > 4_000_000:
+            if source.width * source.height > max_pixels:
                 return None
             picture = source.convert("RGBA")
     except (OSError, ValueError, UnidentifiedImageError, Image.DecompressionBombError):
@@ -62,16 +62,22 @@ def _faded(picture, opacity):
     return faded
 
 
-def _styles(primary):
+FONTS = {"sans": ("ClinicalVera", "ClinicalVera-Bold"), "serif": ("Times-Roman", "Times-Bold")}
+DEFAULT_DESIGN = {"header": "center", "footer": "contacts", "header_banner": b"", "footer_banner": b"",
+                  "footer_text": "", "font": "sans", "watermark": True, "color_bars": True}
+
+
+def _styles(primary, font="sans"):
     base = clinical_pdf_styles()["Normal"]
-    common = {"fontName": "ClinicalVera", "fontSize": 11, "leading": 16, "textColor": colors.HexColor("#1f2937")}
+    regular, bold = FONTS.get(font, FONTS["sans"])
+    common = {"fontName": regular, "fontSize": 11, "leading": 16, "textColor": colors.HexColor("#1f2937")}
     return {
-        "title": ParagraphStyle("DocTitle", parent=base, fontName="ClinicalVera-Bold", fontSize=13, leading=18,
+        "title": ParagraphStyle("DocTitle", parent=base, fontName=bold, fontSize=13, leading=18,
                                 alignment=TA_CENTER, textColor=colors.black, spaceAfter=18),
         "body": ParagraphStyle("DocBody", parent=base, alignment=TA_LEFT, **common),
         "justify": ParagraphStyle("DocJustify", parent=base, alignment=TA_JUSTIFY, firstLineIndent=36, **common),
         "center": ParagraphStyle("DocCenter", parent=base, alignment=TA_CENTER, **common),
-        "brand": ParagraphStyle("DocBrand", parent=base, fontName="ClinicalVera-Bold", fontSize=18, leading=22,
+        "brand": ParagraphStyle("DocBrand", parent=base, fontName=bold, fontSize=18, leading=22,
                                 alignment=TA_CENTER, textColor=primary),
         "small": ParagraphStyle("DocSmall", parent=base, fontSize=7, leading=9, textColor=colors.HexColor("#6b7280")),
     }
@@ -93,24 +99,80 @@ def render_document(*, kind, title, body, clinic, patient, professional, issued_
     """clinic: name, logo(bytes), primary_color, city, phone, whatsapp, instagram, email, address.
     patient: name, cpf, phone, address, birth_date (str). professional: name, council, number, jurisdiction."""
     primary = colors.HexColor(clinic.get("primary_color")) if re.fullmatch(r"#[0-9a-fA-F]{6}", clinic.get("primary_color") or "") else colors.HexColor("#1f2937")
-    styles = _styles(primary)
+    design = {**DEFAULT_DESIGN, **(clinic.get("design") or {})}
+    regular, bold = FONTS.get(design["font"], FONTS["sans"])
+    styles = _styles(primary, design["font"])
     logo = _image(clinic.get("logo"), (900, 300))
-    watermark = _faded(logo, 0.09) if logo else None
+    watermark = _faded(logo, 0.09) if logo and design["watermark"] else None
     signature = _image(signature_png, (900, 300))
+    header_banner = _image(design["header_banner"], (2480, 900), 12_000_000) if design["header"] == "banner" else None
+    footer_banner = _image(design["footer_banner"], (2480, 700), 12_000_000) if design["footer"] in {"banner", "banner_contacts"} else None
+    contacts_in_footer = design["footer"] != "banner" or not footer_banner
     footer_contacts = " · ".join(v for v in (
         clinic.get("whatsapp") or clinic.get("phone"),
         ("@" + clinic["instagram"].lstrip("@")) if clinic.get("instagram") else "",
     ) if v)  # E-mail stays out: it is often the professional's personal address.
     footer_address = clinic.get("address") or ""
+    footer_text = (design.get("footer_text") or "").strip()
     qr_size = 74
+
+    def banner_box(picture, max_height):
+        """Full page width; tall images keep their proportion, centred."""
+        width, height = PAGE_W, PAGE_W * picture.height / picture.width
+        if height > max_height:
+            height, width = max_height, max_height * picture.width / picture.height
+        return (PAGE_W - width) / 2, width, height
+
+    header_height = banner_box(header_banner, 150)[2] if header_banner else 0
+    footer_base = banner_box(footer_banner, 120)[2] if footer_banner else 0
+    lines_y = []  # bottom to top, above the footer banner
+    if contacts_in_footer:
+        lines_y = [("address", footer_address), ("contacts", footer_contacts)]
+    if footer_text:
+        lines_y.append(("text", footer_text))
+    lines_y = [(kind_, text) for kind_, text in lines_y if text]
+    separator_y = footer_base + 22 + 13 * len(lines_y) + (0 if lines_y else -8)
+    qr_y = separator_y + 6
+    bottom_margin = max(qr_y + qr_size + 12 if verification_url else separator_y + 24, 60)
+    top_margin = max(header_height + 30, 96) if header_banner else 112
 
     def decorate(canvas, doc):
         canvas.saveState()
         canvas.setStrokeColor(primary)
         canvas.setLineWidth(3)
-        canvas.line(0, PAGE_H - 6, PAGE_W, PAGE_H - 6)
-        canvas.line(0, 6, PAGE_W, 6)
-        if logo:
+        if design["color_bars"] and not header_banner:
+            canvas.line(0, PAGE_H - 6, PAGE_W, PAGE_H - 6)
+        if design["color_bars"] and not footer_banner:
+            canvas.line(0, 6, PAGE_W, 6)
+        if watermark:
+            width = PAGE_W * 0.72
+            height = width * watermark.height / watermark.width
+            canvas.drawImage(ImageReader(_png(watermark)), (PAGE_W - width) / 2, (PAGE_H - height) / 2 - 10,
+                             width, height, mask="auto")
+        if header_banner:
+            x, width, height = banner_box(header_banner, 150)
+            canvas.drawImage(ImageReader(_png(header_banner)), x, PAGE_H - height, width, height, mask="auto")
+        elif design["header"] == "left":
+            x = 56
+            if logo:
+                width = 150
+                height = width * logo.height / logo.width
+                if height > 60:
+                    height, width = 60, 60 * logo.width / logo.height
+                canvas.drawImage(ImageReader(_png(logo)), x, PAGE_H - 30 - height, width, height, mask="auto")
+            canvas.setFillColor(primary)
+            canvas.setFont(bold, 14)
+            canvas.drawRightString(PAGE_W - 56, PAGE_H - 48, clinic.get("name", "")[:50])
+            canvas.setFillColor(colors.HexColor("#4b5563"))
+            canvas.setFont(regular, 8.5)
+            if footer_contacts:
+                canvas.drawRightString(PAGE_W - 56, PAGE_H - 62, footer_contacts[:70])
+            if clinic.get("email"):
+                canvas.drawRightString(PAGE_W - 56, PAGE_H - 74, clinic["email"][:70])
+            canvas.setStrokeColor(primary)
+            canvas.setLineWidth(1)
+            canvas.line(56, PAGE_H - 96, PAGE_W - 56, PAGE_H - 96)
+        elif logo and design["header"] == "center":
             width = 190
             height = width * logo.height / logo.width
             if height > 62:
@@ -118,47 +180,49 @@ def render_document(*, kind, title, body, clinic, patient, professional, issued_
             canvas.drawImage(ImageReader(_png(logo)), (PAGE_W - width) / 2, PAGE_H - 34 - height,
                              width, height, mask="auto")
         else:
-            canvas.setFont("ClinicalVera-Bold", 18)
+            canvas.setFont(bold, 18)
             canvas.setFillColor(primary)
             canvas.drawCentredString(PAGE_W / 2, PAGE_H - 70, clinic.get("name", "")[:60])
-        if watermark:
-            width = PAGE_W * 0.72
-            height = width * watermark.height / watermark.width
-            canvas.drawImage(ImageReader(_png(watermark)), (PAGE_W - width) / 2, (PAGE_H - height) / 2 - 10,
-                             width, height, mask="auto")
-        canvas.setStrokeColor(colors.HexColor("#d1d5db"))
-        canvas.setLineWidth(0.6)
-        canvas.line(56, 58, PAGE_W - 56, 58)
+        if footer_banner:
+            x, width, height = banner_box(footer_banner, 120)
+            canvas.drawImage(ImageReader(_png(footer_banner)), x, 0, width, height, mask="auto")
+        if lines_y:
+            canvas.setStrokeColor(colors.HexColor("#d1d5db"))
+            canvas.setLineWidth(0.6)
+            canvas.line(56, separator_y, PAGE_W - 56, separator_y)
         canvas.setFillColor(colors.HexColor("#374151"))
-        canvas.setFont("ClinicalVera", 9)
-        if footer_contacts:
-            canvas.drawCentredString(PAGE_W / 2, 42, footer_contacts[:110])
-        if footer_address:
-            canvas.drawCentredString(PAGE_W / 2, 29, footer_address[:120])
+        y = footer_base + 16
+        for kind_, text in lines_y:
+            canvas.setFont(regular, 8 if kind_ == "text" else 9)
+            canvas.drawCentredString(PAGE_W / 2, y, text[:120])
+            y += 13
+        canvas.setFont(regular, 9)
         if verification_url:
             widget = QrCodeWidget(verification_url, barLevel="M")
             x0, y0, x1, y1 = widget.getBounds()
             drawing = Drawing(qr_size, qr_size, transform=[qr_size / (x1 - x0), 0, 0, qr_size / (y1 - y0), 0, 0])
             drawing.add(widget)
-            renderPDF.draw(drawing, canvas, PAGE_W - 56 - qr_size, 64)
-            canvas.setFont("ClinicalVera", 6.5)
+            renderPDF.draw(drawing, canvas, PAGE_W - 56 - qr_size, qr_y)
+            canvas.setFont(regular, 6.5)
             canvas.setFillColor(colors.HexColor("#4b5563"))
-            lines = ["Documento emitido eletronicamente pelo ApPlanner.",
-                     "Confira a autenticidade lendo o QR code ou acessando:",
-                     verification_url[:95],
-                     f"Código de validação: {verification_code}" if verification_code else "",
-                     "A imagem da assinatura não substitui certificado digital ICP-Brasil."]
-            y = 64 + qr_size - 10
-            for text in lines:
+            info = ["Documento emitido eletronicamente pelo ApPlanner.",
+                    "Confira a autenticidade lendo o QR code ou acessando:",
+                    verification_url[:95],
+                    f"Código de validação: {verification_code}" if verification_code else "",
+                    "A imagem da assinatura não substitui certificado digital ICP-Brasil."]
+            y = qr_y + qr_size - 10
+            for text in info:
                 if text:
                     canvas.drawRightString(PAGE_W - 64 - qr_size, y, text)
                 y -= 9
-        canvas.drawRightString(PAGE_W - 56, 14, f"Página {doc.page}")
+        canvas.setFont(regular, 7.5)
+        canvas.setFillColor(colors.HexColor("#6b7280"))
+        canvas.drawRightString(PAGE_W - 20, footer_base + 4, f"Página {doc.page}")
         canvas.restoreState()
 
     buffer = BytesIO()
     doc = BaseDocTemplate(buffer, pagesize=A4, title=title, author=professional.get("name", ""),
-                          leftMargin=62, rightMargin=62, topMargin=112, bottomMargin=150)
+                          leftMargin=62, rightMargin=62, topMargin=top_margin, bottomMargin=bottom_margin)
     frame = Frame(doc.leftMargin, doc.bottomMargin, doc.width, doc.height, id="body")
     doc.addPageTemplates([PageTemplate(id="letterhead", frames=[frame], onPage=decorate)])
 

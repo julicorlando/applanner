@@ -125,3 +125,32 @@ class PatientNote(models.Model):
 
     def delete(self,*args,**kwargs):
         raise ValidationError('Observações do prontuário ficam no histórico.')
+
+
+def _design_upload(instance, filename):
+    import os
+    return f'documentos/{instance.tenant_id}/{uuid.uuid4().hex}{os.path.splitext(filename)[1].lower()[:6]}'
+
+
+class DocumentDesign(models.Model):
+    """Visual layout the clinic manager chooses for issued documents (PDF)."""
+    HEADERS=[('center','Logo centralizada'),('left','Logo à esquerda com nome e contatos'),
+             ('banner','Banner (imagem) no cabeçalho'),('name','Só o nome da clínica')]
+    FOOTERS=[('contacts','Contatos e endereço'),('banner_contacts','Banner + contatos e endereço'),
+             ('banner','Só o banner (imagem)')]
+    FONTS=[('sans','Moderna (sem serifa)'),('serif','Clássica (com serifa)')]
+    tenant=models.OneToOneField('tenants.Tenant',on_delete=models.CASCADE,related_name='document_design')
+    color=models.CharField('Cor principal',max_length=7,blank=True)
+    header_layout=models.CharField('Cabeçalho',max_length=12,choices=HEADERS,default='center')
+    header_banner=models.ImageField('Banner do cabeçalho',upload_to=_design_upload,blank=True)
+    footer_layout=models.CharField('Rodapé',max_length=16,choices=FOOTERS,default='contacts')
+    footer_banner=models.ImageField('Banner do rodapé',upload_to=_design_upload,blank=True)
+    footer_text=models.CharField('Texto extra no rodapé',max_length=160,blank=True)
+    font=models.CharField('Letra',max_length=8,choices=FONTS,default='sans')
+    watermark=models.BooleanField("Logo de fundo (marca d'água)",default=True)
+    color_bars=models.BooleanField('Faixas coloridas no topo e na base',default=True)
+    updated_by=models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.SET_NULL,null=True,blank=True)
+    updated_at=models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f'Design dos documentos · {self.tenant_id}'
