@@ -1,7 +1,7 @@
 from django.urls import path
 from . import clinic_views as views
 from . import assessment_views as assessments
-from . import waiting_room, offline, rooms, document_views
+from . import waiting_room, offline, rooms, document_views, document_design
 from finance import clinic_views as finance
 from finance import clinic_admin, clinic_cash, cash_panel_views
 from . import treatment_sales
@@ -10,6 +10,8 @@ urlpatterns=[
     path("financeiro/tratamentos/",treatment_sales.treatment_sales,name="clinical-treatment-sales"),
     path("financeiro/profissional/",finance.professional_report,name="clinic-professional-finance"),
     path('documentos/',document_views.documents,name='clinical-documents'),
+    path('documentos/design/',document_design.design,name='clinical-document-design'),
+    path('documentos/design/exemplo.pdf',document_design.sample,name='clinical-document-design-sample'),
     path('documentos/modelos/',document_views.templates,name='clinical-document-templates'),
     path('documentos/<int:pk>/',document_views.detail,name='clinical-document-detail'),
     path('documentos/<int:pk>/pdf/',document_views.pdf,name='clinical-document-pdf'),

@@ -64,8 +64,27 @@
     paper.style.setProperty('--doc-color', data.clinic.color);
 
     var head = paper.querySelector('[data-paper-head]');
+    var design = data.design || {};
     head.textContent = '';
-    if (data.clinic.logo) {
+    head.className = 'doc-head' + (design.header === 'left' ? ' is-left' : '');
+    var mark0 = paper.querySelector('[data-paper-watermark]');
+    if (mark0 && !mark0.src && data.clinic.logo) mark0.src = data.clinic.logo;
+    if (design.header === 'banner' && design.header_banner) {
+      var banner = el('img', 'doc-head-banner');
+      banner.src = design.header_banner; banner.alt = data.clinic.name;
+      var pad = function () { paper.style.paddingTop = Math.max(96, banner.offsetHeight + 30) + 'px'; fit(); };
+      banner.addEventListener('load', pad);
+      head.appendChild(banner);
+      if (banner.complete) pad();
+    } else if (design.header === 'left') {
+      if (data.clinic.logo) { var small = el('img', 'doc-logo'); small.src = data.clinic.logo; small.alt = data.clinic.name; head.appendChild(small); }
+      var side = el('div', 'doc-head-side');
+      side.appendChild(el('strong', 'doc-brand', data.clinic.name));
+      if (data.clinic.contacts) side.appendChild(el('span', '', data.clinic.contacts));
+      head.appendChild(side);
+    } else if (design.header === 'name' || !data.clinic.logo) {
+      head.appendChild(el('strong', 'doc-brand', data.clinic.name));
+    } else if (data.clinic.logo) {
       var logo = el('img', 'doc-logo');
       logo.src = data.clinic.logo; logo.alt = data.clinic.name;
       head.appendChild(logo);
@@ -147,6 +166,11 @@
       input.dispatchEvent(new Event('change', { bubbles: true }));
     });
   });
+  var footBanner = paper.querySelector('.doc-foot-banner');
+  if (footBanner) {
+    var footPad = function () { paper.style.setProperty('--foot-banner', footBanner.offsetHeight + 'px'); paper.style.paddingBottom = (footBanner.offsetHeight + 160) + 'px'; fit(); };
+    if (footBanner.complete) footPad(); else footBanner.addEventListener('load', footPad);
+  }
   render();
   fit();
   if (window.ResizeObserver) new ResizeObserver(fit).observe(paper.parentElement);

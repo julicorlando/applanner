@@ -87,13 +87,40 @@ def _read_image(field):
         return b''
     try:
         with field.open('rb') as stream:
-            return stream.read(3*1024*1024)
+            return stream.read(5*1024*1024)
     except (OSError,ValueError):
         return b''
 
 
-def clinic_letterhead(tenant):
+def _field_bytes(field, limit=5*1024*1024):
+    """Bytes of a saved image or of one just uploaded in an unsaved form."""
+    if not field:
+        return b''
+    if not getattr(field, '_committed', True):
+        stream = field.file
+        stream.seek(0)
+        data = stream.read(limit + 1)
+        stream.seek(0)
+        return b'' if len(data) > limit else data
+    return _read_image(field)
+
+
+def design_values(design):
+    if design is None:
+        return {}
+    return {
+        'header': design.header_layout, 'footer': design.footer_layout,
+        'header_banner': _field_bytes(design.header_banner) if design.header_layout == 'banner' else b'',
+        'footer_banner': _field_bytes(design.footer_banner) if design.footer_layout in {'banner', 'banner_contacts'} else b'',
+        'footer_text': design.footer_text, 'font': design.font, 'watermark': design.watermark, 'color_bars': design.color_bars,
+    }
+
+
+def clinic_letterhead(tenant, design=None):
     """Plain branding values for the PDF; read only validated local files."""
+    from .document_models import DocumentDesign
+    if design is None:
+        design = DocumentDesign.objects.filter(tenant=tenant).first()
     unit=tenant.units.filter(active=True).order_by('-is_primary','name').first()
     address=''
     if unit:
@@ -102,7 +129,8 @@ def clinic_letterhead(tenant):
         city=f"{unit.city} ({unit.state})" if unit.city and unit.state else (unit.city or '')
         address=' · '.join(v for v in [place,city] if v)
     return {
-        'name':tenant.name,'primary_color':getattr(tenant,'primary_color','') or '',
+        'name':tenant.name,'primary_color':(design.color if design and design.color else '') or getattr(tenant,'primary_color','') or '',
+        'design':design_values(design),
         'logo':_read_image(unit.logo if unit and unit.logo else None) or _read_image(tenant.logo),
         'city':(unit.city if unit else '') or '',
         'phone':(unit.phone if unit else '') or tenant.phone,
@@ -311,6 +339,36 @@ def _logo_data_uri(raw):
     return 'data:image/png;base64,' + base64.b64encode(out.getvalue()).decode()
 
 
+def _banner_data_uri(raw):
+    import base64
+    if not raw:
+        return ''
+    try:
+        with Image.open(BytesIO(raw)) as source:
+            if source.width * source.height > 12_000_000:
+                return ''
+            picture = source.convert('RGB')
+    except (OSError, ValueError, UnidentifiedImageError, Image.DecompressionBombError):
+        return ''
+    picture.thumbnail((1200, 450))
+    out = BytesIO()
+    picture.save(out, 'JPEG', quality=80)
+    return 'data:image/jpeg;base64,' + base64.b64encode(out.getvalue()).decode()
+
+
+def _preview_design(design):
+    footer = design.get('footer', 'contacts')
+    header_banner = _banner_data_uri(design.get('header_banner')) if design.get('header') == 'banner' else ''
+    footer_banner = _banner_data_uri(design.get('footer_banner')) if footer in {'banner', 'banner_contacts'} else ''
+    return {
+        'show_contacts': footer != 'banner' or not footer_banner,
+        'header': design.get('header', 'center'), 'footer': design.get('footer', 'contacts'),
+        'header_banner': header_banner, 'footer_banner': footer_banner,
+        'footer_text': design.get('footer_text', ''), 'font': design.get('font', 'sans'),
+        'watermark': design.get('watermark', True), 'color_bars': design.get('color_bars', True),
+    }
+
+
 def preview_data(*, tenant, user, patient=None, professional=None, kind=''):
     """Plain values the editor uses to draw a faithful preview of the issued PDF."""
     from django.urls import reverse
@@ -323,6 +381,7 @@ def preview_data(*, tenant, user, patient=None, professional=None, kind=''):
     council = snapshot.get('council', '')
     color = clinic.get('primary_color') or ''
     return {
+        'design': _preview_design(clinic.get('design') or {}),
         'clinic': {'name': clinic.get('name', ''), 'logo': _logo_data_uri(clinic.get('logo')),
                    'color': color if len(color) == 7 and color.startswith('#') else '#1f2937',
                    'contacts': contacts, 'address': clinic.get('address', '')},

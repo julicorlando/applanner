@@ -249,6 +249,19 @@ ARTICLES = [
         "url_name": "clinical-documents", "url_label": "Abrir Documentos", "contexts": "/app/odontologia/\n/app/clinica/documentos/",
     },
     {
+        "slug": "design-documentos", "sort_order": 53, "audience": "clinic", "managers_only": True,
+        "title": "Como mudar o visual dos documentos (cabeçalho, rodapé e banners)",
+        "summary": "O gestor escolhe cor, letra, cabeçalho e rodapé dos PDFs, e pode colocar banners de imagem.",
+        "keywords": "design, layout, visual, timbre, papel timbrado, banner, cabeçalho, rodapé, logo, cor do documento, personalizar documento, atestado bonito",
+        "steps": "Abra Documentos e clique em \"Design dos documentos\" (somente gestor).\n"
+                 "Em Cabeçalho, escolha logo centralizada, logo à esquerda, só o nome ou \"Banner (imagem) no cabeçalho\" e envie a imagem.\n"
+                 "Em Rodapé, escolha contatos e endereço ou um banner (com ou sem os contatos) e envie a imagem.\n"
+                 "Ajuste a cor principal, a letra, as faixas coloridas e a logo de fundo.\n"
+                 "Confira a prévia do PDF ao lado e clique em \"Salvar design\".",
+        "tip": "Use imagens largas: cerca de 2480 × 400 px no cabeçalho e 2480 × 250 px no rodapé. Documentos já emitidos não mudam.",
+        "url_name": "clinical-document-design", "url_label": "Abrir Design dos documentos", "contexts": "/app/clinica/documentos/",
+    },
+    {
         "slug": "inativar-paciente", "sort_order": 54, "audience": "clinic",
         "title": "Como inativar ou reativar um paciente",
         "summary": "No cadastro do paciente há o botão \"Inativar\"; inativos podem ser reativados.",
