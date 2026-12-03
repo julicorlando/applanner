@@ -1,7 +1,7 @@
 {{ preview|json_script:"doc-preview-data" }}
 <div class="doc-preview-head"><h2>Como vai ficar</h2><span>Prévia do PDF em folha A4</span></div>
 <div class="doc-frame">
-  <article class="doc-paper{% if not preview.design.color_bars %} no-bars{% endif %}{% if preview.design.font == 'serif' %} is-serif{% endif %}{% if preview.design.header == 'banner' and preview.design.header_banner %} has-head-banner{% endif %}{% if preview.design.footer_banner and preview.design.footer != 'contacts' %} has-foot-banner{% endif %}" data-paper aria-label="Prévia do documento">
+  <article class="doc-paper{% if not preview.design.color_bars %} no-bars{% endif %}{% if preview.design.font == 'serif' %} is-serif{% endif %}{% if preview.design.header_banner %} has-head-banner{% endif %}{% if preview.design.footer_banner %} has-foot-banner{% endif %}" data-paper aria-label="Prévia do documento">
     {% if preview.design.watermark is not False %}<img class="doc-watermark" data-paper-watermark alt="">{% endif %}
     <header class="doc-head" data-paper-head></header>
     <div class="doc-content" data-paper-body></div>
@@ -11,11 +11,11 @@
         <div class="doc-qr-text"><span>Documento emitido eletronicamente pelo ApPlanner.</span><span>Confira a autenticidade lendo o QR code.</span><span>Código de validação gerado na emissão.</span><span>A imagem da assinatura não substitui certificado digital ICP-Brasil.</span></div>
         <div class="doc-qr" aria-hidden="true"></div>
       </div>
-      {% with banner_only=preview.design.footer == 'banner' %}{% if preview.design.footer_text or not banner_only or not preview.design.footer_banner %}<div class="doc-foot-line"></div>{% endif %}
+      {% if preview.design.footer_text or preview.design.show_contacts %}<div class="doc-foot-line"></div>{% endif %}
       {% if preview.design.footer_text %}<p class="doc-foot-text">{{ preview.design.footer_text }}</p>{% endif %}
-      {% if not banner_only or not preview.design.footer_banner %}{% if preview.clinic.contacts %}<p>{{ preview.clinic.contacts }}</p>{% endif %}
-      {% if preview.clinic.address %}<p>{{ preview.clinic.address }}</p>{% endif %}{% endif %}{% endwith %}
+      {% if preview.design.show_contacts %}{% if preview.clinic.contacts %}<p>{{ preview.clinic.contacts }}</p>{% endif %}
+      {% if preview.clinic.address %}<p>{{ preview.clinic.address }}</p>{% endif %}{% endif %}
     </footer>
-    {% if preview.design.footer_banner and preview.design.footer != 'contacts' %}<img class="doc-foot-banner" src="{{ preview.design.footer_banner }}" alt="">{% endif %}
+    {% if preview.design.footer_banner %}<img class="doc-foot-banner" src="{{ preview.design.footer_banner }}" alt="">{% endif %}
   </article>
 </div>

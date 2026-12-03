@@ -357,9 +357,13 @@ def _banner_data_uri(raw):
 
 
 def _preview_design(design):
+    footer = design.get('footer', 'contacts')
+    header_banner = _banner_data_uri(design.get('header_banner')) if design.get('header') == 'banner' else ''
+    footer_banner = _banner_data_uri(design.get('footer_banner')) if footer in {'banner', 'banner_contacts'} else ''
     return {
+        'show_contacts': footer != 'banner' or not footer_banner,
         'header': design.get('header', 'center'), 'footer': design.get('footer', 'contacts'),
-        'header_banner': _banner_data_uri(design.get('header_banner')), 'footer_banner': _banner_data_uri(design.get('footer_banner')),
+        'header_banner': header_banner, 'footer_banner': footer_banner,
         'footer_text': design.get('footer_text', ''), 'font': design.get('font', 'sans'),
         'watermark': design.get('watermark', True), 'color_bars': design.get('color_bars', True),
     }

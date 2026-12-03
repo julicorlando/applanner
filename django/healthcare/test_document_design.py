@@ -18,6 +18,9 @@ def banner(color=(124, 58, 237), size=(1240, 200)):
 
 
 class DocumentDesignTests(TestCase):
+    def create(self, **kwargs):
+        return fixtures.ClinicalSecurityTests.create(self, **kwargs)
+
     def setUp(self):
         fixtures.ClinicalSecurityTests.setUp(self)
         self.tenant.category = 'odontologia'
