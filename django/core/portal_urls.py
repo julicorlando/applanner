@@ -19,7 +19,14 @@ from .global_search import search
 from .work_notes import notes,photo
 from .professional_materials import materials
 
+from contenthub import help_views
+
 urlpatterns = [
+    path("ajuda/",help_views.center,name="help-center"),
+    path("ajuda/sugestoes/",help_views.suggestions,name="help-suggestions"),
+    path("ajuda/buscar/",help_views.search,name="help-search"),
+    path("ajuda/retorno/",help_views.feedback,name="help-feedback"),
+    path("ajuda/abriu/<slug:slug>/",help_views.opened,name="help-opened"),
     path("odontologia/dashboard/",physio_workspace.dashboard,name="dental-dashboard"),
     path("odontologia/configuracoes/",physio_workspace.settings,name="dental-settings"),
     path("odontologia/implantacao/",physio_workspace.implementation,name="dental-implementation"),
