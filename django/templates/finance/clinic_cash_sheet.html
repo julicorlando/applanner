@@ -51,8 +51,8 @@
 .cash-sheet .paper .sh-del{display:inline-block;margin-left:8px}
 .cash-sheet .paper .sh-del summary{cursor:pointer;color:var(--cp-err);font-size:12px;list-style:none;display:inline}
 .cash-sheet .paper .sh-del summary::-webkit-details-marker{display:none}
-.cash-sheet .paper .sh-del form{display:flex;gap:4px;margin-top:4px}
-.cash-sheet .paper .sh-del input{width:150px;min-height:30px;padding:3px 8px;border:1px solid var(--cp-line);border-radius:8px;background:var(--cp-surface);color:inherit;font-size:12px}
+.cash-sheet .paper .sh-del form{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;white-space:normal}.sh-del[open]{display:block;margin:4px 0 0}
+.cash-sheet .paper .sh-del input{width:min(150px,100%);min-height:30px;padding:3px 8px;border:1px solid var(--cp-line);border-radius:8px;background:var(--cp-surface);color:inherit;font-size:12px}
 .cash-sheet .paper .sh-del button{min-height:30px;padding:3px 10px;border:1px solid var(--cp-err);border-radius:8px;background:none;color:var(--cp-err);font-size:12px;cursor:pointer}
 @media print{.cash-sheet .paper{border:0;padding:0;background:#fff!important;color:#111!important}
   .cash-sheet .paper :is(th,td,h1,h2,p,span,small,b,strong){color:#111!important;background:#fff!important}

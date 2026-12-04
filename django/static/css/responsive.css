@@ -9,7 +9,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 :where(h1,h2,h3,h4,p,li,dd,dt,label,small,strong,td,th,a){overflow-wrap:break-word}
 
 /* Itens de grade/flex podem encolher abaixo do conteúdo (evita colunas que empurram a tela). */
-:where(main) :where(*){min-width:0}
+:where(main :is(section,article,div,aside,fieldset,header,footer,nav,ul,ol,li,dl,label,p):not(table *)){min-width:0}
 :where(main) :where(svg,img,input[type=checkbox],input[type=radio],.button,button,.cp-btn){flex-shrink:0}
 
 /* Tabelas largas rolam dentro do próprio quadro (o JS envolve as que precisam). */
