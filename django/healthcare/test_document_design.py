@@ -82,3 +82,12 @@ class DocumentDesignTests(TestCase):
                     clinic = {'name': 'Clínica', 'design': {'header': header, 'footer': footer, 'font': font, 'footer_text': 'Extra',
                                                             'header_banner': raw, 'footer_banner': raw}}
                     self.assertTrue(render_document(clinic=clinic, **base).startswith(b'%PDF'))
+
+
+class InstagramHandleTests(TestCase):
+    def test_link_becomes_profile_name(self):
+        from .document_pdf import instagram_handle
+        self.assertEqual(instagram_handle('https://www.instagram.com/duarteodonto.saude.estetica/'), 'duarteodonto.saude.estetica')
+        self.assertEqual(instagram_handle('@julicorlando'), 'julicorlando')
+        self.assertEqual(instagram_handle('instagram.com/perfil?hl=pt-br'), 'perfil')
+        self.assertEqual(instagram_handle(''), '')
