@@ -122,7 +122,6 @@ def _signature_png(data_url):
 def consent_pdf(*, tenant, title, text, patient, signer_name, signature, signed_at, ip, digest):
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.styles import ParagraphStyle
-    from reportlab.lib.utils import ImageReader
     from reportlab.platypus import Image as PDFImage, Paragraph, SimpleDocTemplate, Spacer
     from healthcare.pdf_styles import clinical_pdf_styles
     base = clinical_pdf_styles()["Normal"]
@@ -142,7 +141,7 @@ def consent_pdf(*, tenant, title, text, patient, signer_name, signature, signed_
     png = BytesIO()
     picture.save(png, "PNG")
     png.seek(0)
-    story += [Spacer(1, 18), PDFImage(ImageReader(png), width=width, height=height), Paragraph("_" * 48, body),
+    story += [Spacer(1, 18), PDFImage(png, width=width, height=height), Paragraph("_" * 48, body),
               Paragraph(f"<b>{escape(signer_name)}</b>" + (f" · CPF {escape(patient.cpf)}" if patient.cpf else ""), body),
               Spacer(1, 10),
               Paragraph(escape(f"Assinado eletronicamente na tela em {timezone.localtime(signed_at):%d/%m/%Y às %H:%M}"
