@@ -51,6 +51,29 @@ class BillingReminderTests(TestCase):
         with patch("billing.reminders.timezone.now",return_value=self.now):
             self.assertNotContains(self.client.get("/planos/"),"Sua assinatura vence em 3 dias")
 
+    def test_popup_for_management_and_reception_seven_days_before(self):
+        from django.test import RequestFactory
+        from billing.reminders import payment_reminder
+        reception=User.objects.create_user(email="rec@example.com",tenant=self.tenant,role="reception")
+        professional=User.objects.get(email="staff@example.com")
+        request=RequestFactory().get("/app/")
+        moment=self.now-timedelta(days=4)  # vence em 7 dias
+        with patch("billing.reminders.timezone.now",return_value=moment):
+            request.user=self.owner
+            context=payment_reminder(request)
+            self.assertTrue(context["billing_due_popup"]["manager"])
+            self.assertNotIn("billing_due_notice",context)
+            request.user=reception
+            popup=payment_reminder(request)["billing_due_popup"]
+            self.assertFalse(popup["manager"])
+            self.assertIn("Avise o gestor",popup["message"])
+            self.assertIn("A assinatura da clínica",popup["title"])
+            request.user=professional
+            self.assertEqual(payment_reminder(request),{})
+        with patch("billing.reminders.timezone.now",return_value=self.now-timedelta(days=6)):
+            request.user=self.owner
+            self.assertEqual(payment_reminder(request),{})
+
     def test_overdue_is_not_sent_hourly_and_cancelled_never_notifies(self):
         self.assertEqual(queue_subscription_reminder(self.subscription.pk,self.now+timedelta(days=4)),1)
         self.assertEqual(queue_subscription_reminder(self.subscription.pk,self.now+timedelta(days=10)),0)
