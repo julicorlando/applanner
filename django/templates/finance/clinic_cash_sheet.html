@@ -155,4 +155,4 @@
 {% if gestor %}<details class="no-print" style="margin:18px 0;border:1px solid #fca5a5;border-radius:10px;padding:10px 14px"><summary style="color:#b91c1c;font-weight:650">Apagar este caixa (somente gestor)</summary><p>Todos os lançamentos deste caixa serão cancelados e ele sai das listas. Fica registrado na auditoria. Caixas com recebimentos de parcelas ou despesas precisam ter esses itens estornados antes.</p><form method="post">{% csrf_token %}<input type="hidden" name="action" value="delete-sheet"><label>Motivo<input name="reason" required minlength="3" maxlength="300" size="40"></label> <button style="color:#b91c1c">Apagar caixa</button></form></details>{% endif %}
 </main>
 <script>document.addEventListener('click',e=>{const b=e.target.closest('.sh-num[data-voided]');if(!b)return;const open=b.getAttribute('aria-expanded')!=='true';b.setAttribute('aria-expanded',open);document.querySelectorAll('[data-voided-of="'+b.dataset.voided+'"]').forEach(r=>r.hidden=!open)})</script>
-{% endblock %}
+{% load clinicextras %}{% repasse_script %}{% endblock %}

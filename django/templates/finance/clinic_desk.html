@@ -12,7 +12,7 @@
     <a class="cp-btn is-quiet" href="{% url 'clinic-cash-days' %}">Caixas por data</a>
     {% if is_gestor %}<a class="cp-btn is-quiet" href="{% url 'clinic-reception-permissions' %}">Permissões da recepção</a>{% endif %}
   </div>
-</header>
+</header>{% load clinicextras %}{% bills_alert %}
 
 <nav class="cp-daynav" aria-label="Escolher o dia">
   <a href="?day={{ prev_day|date:'Y-m-d' }}" aria-label="Dia anterior" title="Dia anterior">‹</a>

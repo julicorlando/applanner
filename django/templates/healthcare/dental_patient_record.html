@@ -29,7 +29,7 @@
 <div class="dpr-evo-buttons"><button class="pa-button" type="submit">Adicionar ao atendimento</button><button class="pa-primary" type="submit" name="finish" value="1">Salvar e finalizar atendimento</button></div>
 <p class="dpr-hint">Rascunhos podem ser editados ou excluídos durante o atendimento. Ao finalizar — ou {{ draft_hours }} h após o lançamento — o registro fica imutável e só pode ser retificado.</p>
 </form></section>{% endif %}
-{% if receive_form %}<section class="pa-card dpr-receive" id="receber"><h2>Receber pagamento</h2>
+{% if receive_form %}{% load clinicextras %}{% feature_enabled "cobranca_link" as pix_on %}<section class="pa-card dpr-receive" id="receber"><h2>Receber pagamento</h2>{% if pix_on %}<p><a class="pa-button dpr-small" href="{% url 'extras-payment-links' %}?paciente={{ patient.pk }}">Cobrar por link Pix</a></p>{% endif %}
 <p>O valor entra no caixa de hoje do profissional escolhido como <strong>pago</strong>, ligado a este paciente, e aparece no dia abaixo. Pode ser R$ 0 (avaliação ou reparo).</p>
 <form method="post">{% csrf_token %}<input type="hidden" name="action" value="receive">{{ receive_form.request_id }}{{ receive_form.non_field_errors }}
 <div class="da-two"><label>{{ receive_form.professional.label }}{{ receive_form.professional }}</label><label>{{ receive_form.professional_name.label }}{{ receive_form.professional_name }}{{ receive_form.professional_name.errors }}</label></div>
@@ -207,4 +207,4 @@ sum();})();</script>
 @media(max-width:900px){.dpr-columns,.dpr-grid{grid-template-columns:1fr}.dpr-three{grid-template-columns:1fr}.dpr-evo-row{grid-template-columns:1fr 1fr}.dpr-evo-row label:last-child{grid-column:1/-1}.dpr-draft-item{flex-direction:column}}
 @media(prefers-color-scheme:dark){.dpr-chip.is-draft{color:#fbbf24}.dpr-chip.is-final{color:#4ade80}.dpr-chip.is-rectified,.dpr-rectified-note,.dpr-link-danger,.dpr-req{color:#f87171}.dpr-chip.is-fix,.dpr-link{color:#60a5fa}.dpr-dialog{background:var(--pa-card-bg,#1e293b)}}
 </style>
-{% endblock %}
+{% load clinicextras %}{% repasse_script %}{% endblock %}
