@@ -589,7 +589,7 @@ def request_account_deletion(request):
 
 @login_required
 def subscription_pix(request):
-    if not request.user.tenant_id or request.user.role not in {"owner","manager"}:
+    if not request.user.tenant_id or request.user.role not in {"owner","manager","tenant-admin","reception"}:
         from django.core.exceptions import PermissionDenied
         raise PermissionDenied("Somente o responsável pode iniciar o pagamento da assinatura.")
     subscription=Subscription.objects.filter(tenant=request.user.tenant).order_by("-started_at","-pk").first()
@@ -617,7 +617,7 @@ def subscription_pix(request):
 @login_required
 @require_POST
 def subscription_pix_refresh(request):
-    if not request.user.tenant_id or request.user.role not in {"owner","manager"}:
+    if not request.user.tenant_id or request.user.role not in {"owner","manager","tenant-admin","reception"}:
         from django.core.exceptions import PermissionDenied
         raise PermissionDenied("Somente o responsável pode verificar o pagamento da assinatura.")
     subscription=Subscription.objects.filter(tenant_id=request.user.tenant_id).order_by("-started_at","-pk").first()

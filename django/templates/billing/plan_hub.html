@@ -1,0 +1,61 @@
+{% extends "base.html" %}{% load display_pt %}
+{% block title %}Plano ApPlanner{% endblock %}
+{% block content %}
+<section class="shell portal-page hub-page">
+  <div class="portal-heading"><div><span class="eyebrow">ASSINATURA</span><h1>Plano ApPlanner</h1>
+    <p>Pague a mensalidade, mude de plano e contrate profissionais, tudo aqui.</p></div></div>
+  {% if not subscription %}<article class="panel"><p>Nenhuma assinatura encontrada. Fale com o suporte.</p></article>{% else %}
+  <div class="hub-grid">
+    <article class="panel hub-card{% if notice.overdue %} is-alert{% endif %}" id="pagamento">
+      <header><span class="hub-icon" aria-hidden="true">💳</span><h2>Mensalidade</h2></header>
+      <p class="hub-plan">{{ subscription.plan.name }} · {{ subscription.get_status_display }}</p>
+      <p class="hub-value">R$ {{ breakdown.total|money_pt }}<small> por ciclo {{ subscription.get_billing_cycle_display|lower }}</small></p>
+      {% if notice %}<p class="hub-due">{{ notice.title }}</p>{% endif %}
+      <div class="hub-actions">
+        {% if pending_pix %}<a class="button primary" href="{% url 'billing-subscription-pix' %}">Ver o Pix para pagar</a>
+        {% elif can_pay %}<form method="post" action="{% url 'billing-subscription-pix' %}">{% csrf_token %}<button class="button primary">Pagar com Pix</button></form>
+        {% else %}<span class="hub-ok">Nenhum pagamento pendente agora.</span>{% endif %}
+        {% if manager %}<a class="button" href="{% url 'billing-subscription-status' %}">Detalhes, cartão e notas fiscais</a>{% endif %}
+      </div>
+    </article>
+
+    <article class="panel hub-card" id="upgrade">
+      <header><span class="hub-icon" aria-hidden="true">⬆️</span><h2>Upgrade de plano</h2></header>
+      {% if upgrades %}
+        {% for option in upgrades %}<div class="hub-option"><div><strong>{{ option.plan.name }}</strong>{% if option.plan.description %}<small>{{ option.plan.description }}</small>{% endif %}
+          <small>+ R$ {{ option.difference|money_pt }} · nova mensalidade R$ {{ option.new_total|money_pt }}</small></div>
+          {% if manager %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="upgrade"><input type="hidden" name="plan" value="{{ option.plan.pk }}">
+            <label class="hub-confirm"><input type="checkbox" name="confirm" value="yes" required> Confirmo R$ {{ option.new_total|money_pt }}</label><button class="button primary">Mudar para este plano</button></form>{% endif %}</div>{% endfor %}
+      {% else %}<p>Você já está no plano mais completo do seu segmento. Recursos extras ficam nos módulos adicionais.</p>{% endif %}
+      {% if manager %}<div class="hub-actions"><a class="button" href="{% url 'billing-subscription-modules' %}">Módulos adicionais</a></div>
+      {% else %}<p class="hub-note">Somente o gestor muda o plano. Avise-o se precisar de mais recursos.</p>{% endif %}
+    </article>
+
+    <article class="panel hub-card" id="profissionais">
+      <header><span class="hub-icon" aria-hidden="true">👥</span><h2>Novos profissionais</h2></header>
+      {% with cap=seats.capacity %}<p class="hub-value">{{ cap.used }}{% if cap.limit %}<small> de {{ cap.limit }} vagas em uso</small>{% else %}<small> profissionais ativos</small>{% endif %}</p>{% endwith %}
+      {% if seats.price %}<p>Cada profissional adicional: <strong>R$ {{ seats.price|money_pt }}/mês</strong>, somado à mensalidade.</p>{% endif %}
+      {% if manager %}<div class="hub-actions"><a class="button primary" href="{% url 'billing-professional-seats' %}">+ Adicionar profissional</a></div>
+      {% else %}<p class="hub-note">Somente o gestor contrata novos profissionais.</p>{% endif %}
+    </article>
+  </div>
+  {% endif %}
+</section>
+<style>
+.hub-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;align-items:start}
+.hub-card{display:grid;gap:10px}
+.hub-card.is-alert{border-color:#dc2626}
+.hub-card header{display:flex;align-items:center;gap:10px}.hub-card h2{margin:0;font-size:18px}
+.hub-icon{font-size:22px}
+.hub-plan{margin:0;color:var(--muted,#64748b)}
+.hub-value{margin:0;font-size:26px;font-weight:800}.hub-value small{font-size:14px;font-weight:500;color:var(--muted,#64748b)}
+.hub-due{margin:0;padding:8px 12px;border-radius:10px;background:#fef3c7;color:#92400e;font-weight:650}
+.hub-card.is-alert .hub-due{background:#fee2e2;color:#b91c1c}
+.hub-actions{display:flex;flex-wrap:wrap;gap:8px}.hub-actions form{margin:0}
+.hub-ok,.hub-note{color:var(--muted,#64748b)}
+.hub-option{display:grid;gap:8px;padding:10px 12px;border:1px solid var(--line,#e2e8f0);border-radius:12px}
+.hub-option>div{display:grid;gap:2px}.hub-option small{color:var(--muted,#64748b)}
+.hub-option form{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0}
+.hub-confirm{display:flex;gap:6px;align-items:center;font-size:14px}
+</style>
+{% endblock %}

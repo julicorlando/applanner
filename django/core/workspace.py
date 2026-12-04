@@ -187,7 +187,7 @@ def navigation(request):
                 ]})
             if user.is_superuser or user.role == 'owner':
                 groups[-1]['items'].extend([
-                    link('Meu plano e pagamento', reverse('billing-subscription-status'), 'card'),
+                    link('Plano ApPlanner', reverse('billing-plan-hub'), 'card'),
                     link('Recebimentos', reverse('tenant-payment-gateway'), 'card'),
                     link('Avaliações da equipe', reverse('tenant-ratings'), 'users'),
                     link('WhatsApp da empresa', reverse('tenant-whatsapp-settings'), 'chat'),

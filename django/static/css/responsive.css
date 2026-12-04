@@ -13,6 +13,9 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 :where(main) :where(svg,img,input[type=checkbox],input[type=radio],.button,button,.cp-btn){flex-shrink:0}
 
 /* Tabelas largas rolam dentro do próprio quadro (o JS envolve as que precisam). */
+/* Elementos absolutos (ex.: textos só para leitor de tela) ficam presos ao quadro com rolagem;
+   sem isso eles alargam a página inteira no celular e empurram botões fixos para fora da tela. */
+:where(.rsp-scroll,.cp-table-wrap,.table-card,.doc-table-wrap,main table){position:relative}
 .rsp-scroll{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
 .rsp-scroll>table{margin:0}
 :where(.cp-table-wrap,.table-card,.doc-table-wrap){max-width:100%;overflow-x:auto}
