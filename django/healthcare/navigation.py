@@ -134,6 +134,9 @@ def shell_context(user, request=None):
         from communications.birthdays import can_configure, can_connect_whatsapp
         if can_configure(user) or can_connect_whatsapp(user):
             rows.insert(len(rows) - 1, ("Aniversariantes", reverse("clinic-birthdays-today"), "heart"))
+    if user.tenant_id and user.role in {"owner", "tenant-admin", "manager", "reception"}:
+        # Um só botão: pagar a mensalidade, upgrade de plano e novos profissionais.
+        rows.insert(len(rows) - 1, ("Plano ApPlanner", reverse("billing-plan-hub"), "plan"))
     path = request.path if request else reverse("physio-assessments")
     name = (
         getattr(getattr(request, "resolver_match", None), "url_name", "")
@@ -173,6 +176,8 @@ def shell_context(user, request=None):
         active = "Relatórios"
     elif name in {"clinic-birthdays-today", "clinic-birthday-settings"}:
         active = "Aniversariantes"
+    elif name in {"billing-plan-hub", "billing-professional-seats", "billing-subscription-status", "billing-subscription-modules", "billing-subscription-pix"}:
+        active = "Plano ApPlanner"
     elif "/financeiro/" in path or name == "clinical-finance":
         active = "Financeiro"
     elif path.startswith("/app/clinica/") and name not in {"clinical-registration"}:
@@ -188,6 +193,8 @@ def shell_context(user, request=None):
             url = (
                 reverse("billing-subscription-status")
                 if title == "Financeiro"
+                else reverse("billing-plan-hub")
+                if title == "Plano ApPlanner"
                 else "/account/2fa/setup/"
                 if title == "Configurações"
                 else None
