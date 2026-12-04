@@ -199,6 +199,8 @@ def finalize(evolutions, *, user=None, automatic=False, request=None):
                action="clinical.dental.evolution.auto_finalized" if automatic else "clinical.dental.evolution.finalized",
                entity=evolution, before=before, after=audit_state(evolution))
         done.append(evolution)
+        from clinicextras.stock import consume_for_evolution
+        transaction.on_commit(lambda e=evolution, u=user: consume_for_evolution(e, u))
     return done
 
 

@@ -1,0 +1,25 @@
+{% extends "base.html" %}{% load display_pt %}
+{% block title %}Convênios{% endblock %}
+{% block content %}
+<section class="shell portal-page cx-page">
+  <div class="portal-heading"><div><a class="back-link" href="{% url 'extras-hub' %}">← Mais recursos</a><h1>Convênios odontológicos</h1>
+    <p>Cadastre os convênios e a tabela de valores, lance as guias dos atendimentos e acompanhe envio, pagamento e glosas.</p></div></div>
+  <div class="cx-grid">
+    <article class="cx-card"><span class="cx-muted">A receber dos convênios (guias enviadas)</span><span class="cx-stat">R$ {{ receivable|money_pt }}</span></article>
+    <article class="cx-card"><h2>Convênios</h2>{% for p in plans %}<div class="cx-row"><strong>{{ p.name }}</strong>{% if not p.active %}<span class="cx-badge">inativo</span>{% endif %}<span class="cx-muted">paga em {{ p.payment_days }} dias</span>{% if manager %}<a href="{% url 'extras-insurance-plan' p.pk %}">Tabela e dados</a>{% endif %}</div>{% empty %}<p class="cx-muted">Nenhum convênio cadastrado.</p>{% endfor %}
+      {% if manager %}<details class="cx-inline"{% if form.errors %} open{% endif %}><summary>+ Novo convênio</summary><form method="post" class="cx-form">{% csrf_token %}<input type="hidden" name="action" value="plan">{{ form.as_p }}<button class="button primary">Cadastrar convênio</button></form></details>{% endif %}</article>
+  </div>
+  {% if plans %}<article class="cx-card"><h2>Nova guia</h2>
+    <form method="post" class="cx-form">{% csrf_token %}<input type="hidden" name="action" value="guide">
+      <div class="cx-grid"><label>Convênio<select name="plan" required>{% for p in plans %}{% if p.active %}<option value="{{ p.pk }}">{{ p.name }}</option>{% endif %}{% endfor %}</select></label>
+      <label>Paciente<select name="customer" required><option value="">Escolha o paciente</option>{% for c in patients %}<option value="{{ c.pk }}"{% if preselect == c.pk|stringformat:'s' %} selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></label>
+      <label>Data do atendimento<input type="date" name="issued_on" value="{{ today|date:'Y-m-d' }}" max="{{ today|date:'Y-m-d' }}"></label>
+      <label>Carteirinha (opcional)<input name="card_number" maxlength="40"></label><label>Número da guia (opcional)<input name="number" maxlength="40"></label></div>
+      <div class="cx-row"><button class="button primary">Criar guia e incluir procedimentos</button></div></form></article>{% endif %}
+  <nav class="cx-tabs"><a href="?" class="{% if not status %}is-active{% endif %}">Todas</a>{% for v, l in statuses %}<a href="?situacao={{ v }}" class="{% if status == v %}is-active{% endif %}">{{ l }}</a>{% endfor %}</nav>
+  <div class="table-card"><table class="cx-table"><thead><tr><th>Atendimento</th><th>Paciente</th><th>Convênio</th><th>Valor</th><th>Glosa</th><th>Situação</th><th></th></tr></thead><tbody>
+  {% for g in guides %}<tr><td>{{ g.issued_on|date:'d/m/Y' }}</td><td>{{ g.customer.name }}</td><td>{{ g.plan.name }}{% if g.number %}<br><small class="cx-muted">Guia {{ g.number }}</small>{% endif %}</td><td>R$ {{ g.total|money_pt }}</td><td>{% if g.glosa %}R$ {{ g.glosa|money_pt }}{% else %}—{% endif %}</td>
+    <td><span class="cx-badge{% if g.status == 'paid' %} is-ok{% elif g.status == 'denied' or g.status == 'partial' %} is-late{% elif g.status == 'sent' %} is-soon{% endif %}">{{ g.get_status_display }}</span></td><td><a href="{% url 'extras-insurance-guide' g.pk %}">Abrir</a></td></tr>
+  {% empty %}<tr><td colspan="7" class="cx-muted">Nenhuma guia.</td></tr>{% endfor %}</tbody></table></div>
+</section>
+{% endblock %}

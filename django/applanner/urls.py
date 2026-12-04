@@ -13,6 +13,7 @@ from tenants.onboarding import onboarding
 from communications.views import marketing_click, marketing_open, marketing_unsubscribe, whatsapp_webhook
 from communications.tenant_whatsapp import tenant_whatsapp_receive
 from communications.master_whatsapp import public_master_whatsapp_chat
+from clinicextras.views import pix_public as clinic_pix_public
 from contenthub.views import blog_post, landing, public_directory, public_directory_page
 from engagement.referrals import referral_redirect
 from scheduling.public_views import appointment_page
@@ -75,6 +76,7 @@ urlpatterns = [
     path("imagens/profissional/<int:pk>/",public_professional_image,name="public-professional-image"),
     path("imagens/noticia/<int:pk>/",public_blog_image,name="public-blog-image"),
     path("atendimento/chat/", public_master_whatsapp_chat, name="public-master-whatsapp-chat"),
+    path("pix/<str:token>/", clinic_pix_public, name="extras-pix-public"),
     path("", home, name="home"),
     path("admin", admin.site.index),
     path("admin/", admin.site.urls),
@@ -82,6 +84,7 @@ urlpatterns = [
     path("", include("billing.urls")),
     path("legal/", include("legal.urls")),
     path("app/odontologia/", include("healthcare.urls")),
+    path("app/clinica/recursos/", include("clinicextras.urls")),
     path("app/clinica/", include("healthcare.clinic_urls")),
     path("app/barbearia/", include("barber.urls")),
     path("app/auto/", include("auto.urls")),

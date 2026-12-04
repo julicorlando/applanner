@@ -134,6 +134,10 @@ def shell_context(user, request=None):
         from communications.birthdays import can_configure, can_connect_whatsapp
         if can_configure(user) or can_connect_whatsapp(user):
             rows.insert(len(rows) - 1, ("Aniversariantes", reverse("clinic-birthdays-today"), "heart"))
+    if user.tenant_id:
+        from clinicextras.features import enabled_links, is_manager
+        if is_manager(user) or enabled_links(user.tenant):
+            rows.insert(len(rows) - 1, ("Mais recursos", reverse("extras-hub"), "target"))
     if user.tenant_id and user.role in {"owner", "tenant-admin", "manager", "reception"}:
         # Um só botão: pagar a mensalidade, upgrade de plano e novos profissionais.
         rows.insert(len(rows) - 1, ("Plano ApPlanner", reverse("billing-plan-hub"), "plan"))
@@ -176,6 +180,8 @@ def shell_context(user, request=None):
         active = "Relatórios"
     elif name in {"clinic-birthdays-today", "clinic-birthday-settings"}:
         active = "Aniversariantes"
+    elif (name or "").startswith("extras-"):
+        active = "Mais recursos"
     elif name in {"billing-plan-hub", "billing-professional-seats", "billing-subscription-status", "billing-subscription-modules", "billing-subscription-pix"}:
         active = "Plano ApPlanner"
     elif "/financeiro/" in path or name == "clinical-finance":
