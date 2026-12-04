@@ -666,6 +666,39 @@ def patient_record(request, pk):
                     how = " + ".join(r.method_name for r in rows)
                     messages.success(request, f"Pagamento de R$ {total} ({how}) recebido e lançado no caixa da clínica de {data['paid_on']:%d/%m/%Y}, para {rows[0].professional_name}.")
                     return redirect(self_url)
+        elif action == "files-upload":
+            from .patient_files import save_files
+            from .file_models import PatientFile
+            require(request.user, "prontuarios")
+            kind = request.POST.get("kind") or PatientFile.Kind.PHOTO
+            taken = request.POST.get("taken_on") or ""
+            try:
+                from datetime import date as _date
+                taken_on = _date.fromisoformat(taken) if taken else None
+                if taken_on and taken_on > timezone.localdate():
+                    raise ValidationError("A data do exame não pode ser futura.")
+                rows = save_files(tenant=tenant, patient=patient, user=request.user, uploads=request.FILES.getlist("files"),
+                                  kind=kind, title=request.POST.get("title", ""), taken_on=taken_on, request=request)
+            except ValueError:
+                messages.error(request, "Data do exame inválida.")
+            except ValidationError as exc:
+                messages.error(request, " ".join(exc.messages))
+            else:
+                before = sum(r.original_size for r in rows)
+                after = sum(r.size for r in rows)
+                messages.success(request, f"{len(rows)} arquivo(s) salvo(s) no prontuário. Tamanho: {_human(before)} → {_human(after)}.")
+            return redirect(self_url + "#arquivos")
+        elif action == "file-remove":
+            from .patient_files import remove_file
+            from .file_models import PatientFile
+            file_id = request.POST.get("file") or ""
+            row = get_object_or_404(PatientFile, pk=file_id if file_id.isdigit() else 0, tenant=tenant, customer=patient)
+            try:
+                remove_file(row=row, user=request.user, reason=request.POST.get("reason", ""), request=request)
+                messages.success(request, "Arquivo removido do prontuário.")
+            except ValidationError as exc:
+                messages.error(request, " ".join(exc.messages))
+            return redirect(self_url + "#arquivos")
         elif action in {"deactivate", "reactivate"}:
             if not (request.user.role in {"owner", "tenant-admin", "manager"} or allowed(request.user, "cadastro")):
                 raise PermissionDenied("Seu perfil não altera o cadastro de pacientes.")
@@ -758,7 +791,69 @@ def patient_record(request, pk):
         "plan_professional": plan["professional"] or _default_professional(request.user, patient, clinical),
         "plan_versions": plan_versions(tenant, patient, user=request.user),
         "reasons": RECTIFY_REASONS,
+        **_files_context(request.user, tenant, patient),
     })
+
+
+def _human(size):
+    if size >= 1024 * 1024:
+        return f"{size / 1024 / 1024:.1f} MB".replace(".", ",")
+    return f"{max(1, round(size / 1024))} KB"
+
+
+def _files_context(user, tenant, patient):
+    from .file_models import PatientFile
+    from .patient_files import can_upload, MANAGERS
+    rows = list(PatientFile.objects.filter(tenant=tenant, customer=patient, removed_at__isnull=True)
+                .select_related("uploaded_by")[:200])
+    for row in rows:
+        row.human_size = _human(row.size)
+        row.human_original = _human(row.original_size)
+        row.can_remove = user.role in MANAGERS or row.uploaded_by_id == user.pk
+    return {"patient_files": rows, "can_upload_files": patient.active and can_upload(user),
+            "file_kinds": PatientFile.Kind.choices, "today_iso": timezone.localdate().isoformat()}
+
+
+def _file_for(request, pk, file_id):
+    from finance.reception_permissions import require
+    from .file_models import PatientFile
+    tenant, _ = access(request.user)
+    require(request.user, "prontuarios")
+    patient = get_object_or_404(shared_patients(request.user), pk=pk, tenant=tenant)
+    return get_object_or_404(PatientFile, pk=file_id, tenant=tenant, customer=patient, removed_at__isnull=True)
+
+
+@login_required
+@never_cache
+def patient_file(request, pk, file_id):
+    from django.http import HttpResponse
+    from .patient_files import content
+    row = _file_for(request, pk, file_id)
+    append_audit(tenant=row.tenant, user=request.user, request=request, action="clinical.patient_file.viewed",
+                 entity_type="PatientFile", entity_id=row.pk)
+    download = request.GET.get("baixar") == "1"
+    response = HttpResponse(content(row), content_type=row.mime_type)
+    response["Content-Disposition"] = f'{"attachment" if download else "inline"}; filename="{row.filename}"'
+    response["X-Content-Type-Options"] = "nosniff"
+    response["Cache-Control"] = "private, no-store"
+    if row.mime_type != "application/pdf":
+        response["Content-Security-Policy"] = "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox"
+    return response
+
+
+@login_required
+@never_cache
+def patient_file_thumb(request, pk, file_id):
+    from django.http import HttpResponse, Http404
+    from .patient_files import content
+    row = _file_for(request, pk, file_id)
+    data = content(row, thumbnail=True)
+    if not data:
+        raise Http404
+    response = HttpResponse(data, content_type="image/webp")
+    response["X-Content-Type-Options"] = "nosniff"
+    response["Cache-Control"] = "private, max-age=3600"
+    return response
 
 
 RECTIFY_REASONS = ("Erro de digitação", "Dente incorreto", "Procedimento incorreto", "Data incorreta")

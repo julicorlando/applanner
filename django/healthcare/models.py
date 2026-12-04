@@ -359,6 +359,7 @@ class DentalAssessmentDocument(models.Model):
 # Kept separate to make operational/offline records distinct from the clinical ledger.
 from .operation_models import WaitingRoomDisplay, WaitingRoomMedia, WaitingRoomCall, OfflineOperation, ClinicRoom, DailyRoomSelection  # noqa: F401,E402
 from .document_models import ProfessionalSignature, ClinicalDocumentTemplate, ClinicalIssuedDocument, ClinicalDocumentValidation, PatientNote, DocumentDesign  # noqa: F401,E402
+from .file_models import PatientFile  # noqa: F401,E402
 from .drive_models import ClinicalDriveConfiguration, PatientDriveBackup  # noqa: F401,E402
 from .implementation_models import ClinicalImplementationPeriod  # noqa: F401,E402
 from .evolution_models import DentalPlanItem, DentalEvolution, PatientNoteRectification  # noqa: F401,E402
