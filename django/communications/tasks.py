@@ -271,4 +271,12 @@ def recover_beauty_vacancy(appointment_id):
 def queue_customer_birthdays():
     from .birthday_models import BirthdaySettings
     from .birthdays import queue_tenant
-    return sum(queue_tenant(pk) for pk in BirthdaySettings.objects.filter(enabled=True).values_list('tenant_id',flat=True))
+    total=sum(queue_tenant(pk) for pk in BirthdaySettings.objects.filter(enabled=True).values_list('tenant_id',flat=True))
+    try:
+        # Retorno automático (recurso opcional das clínicas) roda na mesma rotina de hora em hora.
+        from clinicextras.recall import run_all
+        run_all()
+    except Exception:
+        import logging
+        logging.getLogger(__name__).exception("Falha no retorno automático das clínicas")
+    return total

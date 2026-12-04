@@ -72,3 +72,111 @@ class PaymentLink(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+
+
+class InsurancePlan(models.Model):
+    tenant = models.ForeignKey("tenants.Tenant", on_delete=models.CASCADE, related_name="insurance_plans")
+    name = models.CharField("Nome do convênio", max_length=120)
+    ans_code = models.CharField("Registro ANS (opcional)", max_length=20, blank=True)
+    payment_days = models.PositiveSmallIntegerField("Prazo de pagamento (dias)", default=30)
+    contact = models.CharField("Contato / portal", max_length=200, blank=True)
+    active = models.BooleanField("Ativo", default=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+
+class InsuranceProcedure(models.Model):
+    plan = models.ForeignKey(InsurancePlan, on_delete=models.CASCADE, related_name="procedures")
+    code = models.CharField("Código (TUSS)", max_length=20, blank=True)
+    name = models.CharField("Procedimento", max_length=160)
+    price = models.DecimalField("Valor pago pelo convênio (R$)", max_digits=10, decimal_places=2)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self):
+        return f"{self.code + ' · ' if self.code else ''}{self.name}"
+
+
+class InsuranceGuide(models.Model):
+    class Status(models.TextChoices):
+        OPEN = "open", "Em preparação"
+        SENT = "sent", "Enviada ao convênio"
+        PAID = "paid", "Paga"
+        PARTIAL = "partial", "Paga com glosa"
+        DENIED = "denied", "Glosada"
+
+    tenant = models.ForeignKey("tenants.Tenant", on_delete=models.CASCADE, related_name="insurance_guides")
+    plan = models.ForeignKey(InsurancePlan, on_delete=models.PROTECT, related_name="guides")
+    customer = models.ForeignKey("scheduling.Customer", on_delete=models.PROTECT, related_name="insurance_guides")
+    professional = models.ForeignKey("scheduling.Professional", on_delete=models.PROTECT, null=True, blank=True, related_name="+")
+    number = models.CharField("Número da guia", max_length=40, blank=True)
+    card_number = models.CharField("Carteirinha do paciente", max_length=40, blank=True)
+    issued_on = models.DateField("Data do atendimento")
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.OPEN, db_index=True)
+    sent_on = models.DateField(null=True, blank=True)
+    paid_on = models.DateField(null=True, blank=True)
+    paid_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    notes = models.CharField("Observação", max_length=300, blank=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-issued_on", "-pk"]
+
+    @property
+    def total(self):
+        return sum((i.amount for i in self.items.all()), 0)
+
+    @property
+    def glosa(self):
+        return sum((i.glosa_amount for i in self.items.all()), 0)
+
+
+class InsuranceGuideItem(models.Model):
+    guide = models.ForeignKey(InsuranceGuide, on_delete=models.CASCADE, related_name="items")
+    procedure = models.CharField(max_length=180)
+    tooth = models.CharField("Dente/região", max_length=20, blank=True)
+    amount = models.DecimalField(max_digits=10, decimal_places=2)
+    glosa_amount = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    glosa_reason = models.CharField(max_length=200, blank=True)
+
+
+class ProcedureMaterial(models.Model):
+    """Baixa automática: procedimento (texto contido) consome X do material."""
+    tenant = models.ForeignKey("tenants.Tenant", on_delete=models.CASCADE, related_name="procedure_materials")
+    procedure = models.CharField("Procedimento contém", max_length=120)
+    product = models.ForeignKey("finance.Product", on_delete=models.CASCADE, related_name="procedure_rules")
+    quantity = models.DecimalField("Quantidade por procedimento", max_digits=10, decimal_places=3)
+
+    class Meta:
+        ordering = ["procedure"]
+
+
+class StockConsumption(models.Model):
+    tenant = models.ForeignKey("tenants.Tenant", on_delete=models.CASCADE, related_name="+")
+    rule = models.ForeignKey(ProcedureMaterial, on_delete=models.SET_NULL, null=True, related_name="consumptions")
+    product = models.ForeignKey("finance.Product", on_delete=models.CASCADE, related_name="+")
+    evolution_id = models.PositiveBigIntegerField()
+    quantity = models.DecimalField(max_digits=10, decimal_places=3)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["rule", "evolution_id"], name="cx_consumption_once")]
+
+
+class RecallDelivery(models.Model):
+    tenant = models.ForeignKey("tenants.Tenant", on_delete=models.CASCADE, related_name="+")
+    customer = models.ForeignKey("scheduling.Customer", on_delete=models.CASCADE, related_name="recall_deliveries")
+    last_visit = models.DateField()
+    status = models.CharField(max_length=12, default="queued")
+    manual = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [models.UniqueConstraint(fields=["tenant", "customer", "last_visit"], name="cx_recall_once")]
