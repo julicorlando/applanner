@@ -58,6 +58,57 @@
 <p class="dpr-hint">O documento abre já com os dados de {{ patient.name }} e o texto padrão da clínica. Revise, assine e emita{% if not clinical %} — o profissional escolhido revisa e emite{% endif %}.</p>
 <nav class="dpr-doc-grid" aria-label="Tipos de documento">{% for value, label in document_kinds %}<a class="dpr-doc" href="{% url 'clinical-documents' %}?customer={{ patient.pk }}&amp;kind={{ value }}"><span class="dpr-doc-icon" aria-hidden="true">{% if value == "prescription" %}℞{% elif value == "certificate" %}✚{% elif value == "declaration" %}✎{% elif value == "report" %}☰{% elif value == "referral" %}➜{% elif value == "exam_request" %}◎{% else %}${% endif %}</span><span>{{ label }}</span></a>{% endfor %}</nav></section>{% endif %}
 
+<section class="pa-card dpr-files" id="arquivos" aria-labelledby="files-title"><header class="dpr-card-head"><h2 id="files-title">Imagens e exames</h2><span class="dpr-muted">{{ patient_files|length }} arquivo{{ patient_files|length|pluralize }}</span></header>
+{% if can_upload_files %}<form method="post" enctype="multipart/form-data" class="dpr-files-form">{% csrf_token %}<input type="hidden" name="action" value="files-upload">
+<label class="dpr-files-drop" data-files-drop><input type="file" name="files" multiple required accept="image/*,application/pdf" data-files-input><span data-files-label><strong>Escolher fotos, radiografias ou PDFs</strong><small>Pode tirar foto pelo celular. O sistema converte antes de salvar: boa qualidade com arquivo pequeno.</small></span></label>
+<div class="da-two"><label>Tipo<select name="kind">{% for value, label in file_kinds %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label><label>Data do exame<input type="date" name="taken_on" value="{{ today_iso }}" max="{{ today_iso }}"></label></div>
+<label>Descrição (opcional)<input name="title" maxlength="120" placeholder="Ex.: Panorâmica inicial, foto do sorriso"></label>
+<button class="pa-button" type="submit" data-files-submit>Salvar no prontuário</button></form>{% endif %}
+{% if patient_files %}<ul class="dpr-gallery">{% for f in patient_files %}<li class="dpr-file">
+<a class="dpr-file-open" href="{% url 'dental-patient-file' patient.pk f.pk %}" {% if f.is_image %}data-file-view data-title="{{ f.title|default:f.get_kind_display }} · {{ f.taken_on|date:'d/m/Y' }}"{% else %}target="_blank" rel="noopener"{% endif %}>
+{% if f.is_image %}<img src="{% url 'dental-patient-file-thumb' patient.pk f.pk %}" alt="{{ f.get_kind_display }} de {{ f.taken_on|date:'d/m/Y' }}" loading="lazy" width="180" height="135">{% else %}<span class="dpr-file-pdf" aria-hidden="true">PDF</span>{% endif %}</a>
+<div class="dpr-file-meta"><strong>{{ f.title|default:f.get_kind_display }}</strong><small>{{ f.get_kind_display }} · {{ f.taken_on|date:'d/m/Y' }} · {{ f.human_size }}{% if f.original_size > f.size %} (era {{ f.human_original }}){% endif %}</small>
+<span class="dpr-file-actions"><a href="{% url 'dental-patient-file' patient.pk f.pk %}?baixar=1">Baixar</a>{% if f.can_remove %}<details><summary>Remover</summary><form method="post">{% csrf_token %}<input type="hidden" name="action" value="file-remove"><input type="hidden" name="file" value="{{ f.pk }}"><input name="reason" required minlength="3" maxlength="300" placeholder="Motivo (ex.: enviado no paciente errado)"><button class="pa-button dpr-small dpr-danger" type="submit">Remover</button></form></details>{% endif %}</span></div></li>{% endfor %}</ul>
+{% else %}<p class="dpr-hint">Nenhuma imagem ou exame ainda.</p>{% endif %}
+</section>
+<dialog class="dpr-dialog dpr-viewer" id="file-viewer" aria-label="Visualizar imagem"><header><h2 data-viewer-title>Imagem</h2><a data-viewer-download href="#">Baixar</a><button type="button" class="dpr-dialog-close" data-viewer-close aria-label="Fechar">×</button></header><img data-viewer-img alt=""></dialog>
+<style>
+.dpr-files-form{display:grid;gap:10px;margin-bottom:14px}
+.dpr-files-drop{display:block;position:relative;border:2px dashed var(--line,#cbd5e1);border-radius:12px;padding:16px;text-align:center;cursor:pointer}
+.dpr-files-drop:focus-within,.dpr-files-drop.is-over{border-color:var(--action,#1678ff)}
+.dpr-files-drop input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
+.dpr-files-drop span{display:grid;gap:4px}.dpr-files-drop small{color:var(--muted,#64748b)}
+.dpr-gallery{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,170px),1fr));gap:12px}
+.dpr-file{display:grid;gap:6px;border:1px solid var(--line,#e2e8f0);border-radius:12px;padding:8px;min-width:0}
+.dpr-file-open{display:grid;place-items:center;aspect-ratio:4/3;border-radius:8px;overflow:hidden;background:#0f172a}
+.dpr-file-open img{width:100%;height:100%;object-fit:cover}
+.dpr-file-pdf{font-weight:800;font-size:22px;color:#fff}
+.dpr-file-meta{display:grid;gap:2px;font-size:13px;min-width:0}.dpr-file-meta small{color:var(--muted,#64748b)}
+.dpr-file-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.dpr-file-actions details form{display:grid;gap:6px;margin-top:6px}
+.dpr-viewer{width:min(1100px,calc(100vw - 16px));max-height:calc(100vh - 16px);padding:0}
+.dpr-viewer header{display:flex;gap:12px;align-items:center;padding:10px 14px}
+.dpr-viewer header h2{flex:1;font-size:16px;margin:0}
+.dpr-viewer img{display:block;max-width:100%;max-height:calc(100vh - 90px);margin:0 auto;background:#000}
+</style>
+<script>
+(function(){
+  var viewer=document.getElementById('file-viewer');if(!viewer)return;
+  var img=viewer.querySelector('[data-viewer-img]');
+  document.querySelectorAll('[data-file-view]').forEach(function(a){a.addEventListener('click',function(e){
+    if(typeof viewer.showModal!=='function')return;e.preventDefault();
+    img.src=a.href;img.alt=a.dataset.title;viewer.querySelector('[data-viewer-title]').textContent=a.dataset.title;
+    viewer.querySelector('[data-viewer-download]').href=a.href+'?baixar=1';viewer.showModal();});});
+  viewer.querySelector('[data-viewer-close]').addEventListener('click',function(){viewer.close();});
+  viewer.addEventListener('click',function(e){if(e.target===viewer)viewer.close();});
+  var input=document.querySelector('[data-files-input]');if(!input)return;
+  var label=document.querySelector('[data-files-label] strong'),drop=document.querySelector('[data-files-drop]');
+  input.addEventListener('change',function(){var n=input.files.length;label.textContent=n?n+' arquivo(s) escolhido(s)':'Escolher fotos, radiografias ou PDFs';});
+  ['dragenter','dragover'].forEach(function(t){drop.addEventListener(t,function(){drop.classList.add('is-over');});});
+  ['dragleave','drop'].forEach(function(t){drop.addEventListener(t,function(){drop.classList.remove('is-over');});});
+  input.form.addEventListener('submit',function(){var b=input.form.querySelector('[data-files-submit]');b.disabled=true;b.textContent='Convertendo e salvando…';});
+})();
+</script>
 <div class="dpr-history-head"><h2 class="dpr-history-title">Histórico do paciente</h2>
 <form method="get" class="dpr-audit" data-audit-toggle><label class="dpr-switch"><input type="checkbox" name="auditoria" value="1"{% if audit %} checked{% endif %}><span>Exibir registros retificados (Auditoria){% if hidden_rectified %} · {{ hidden_rectified }}{% endif %}</span></label><noscript><button class="pa-button dpr-small" type="submit">Aplicar</button></noscript></form></div>
 {% if audit %}<p class="dpr-audit-banner">Modo auditoria: registros retificados aparecem riscados, com motivo, autor e data. Esta consulta fica registrada.</p>{% endif %}
