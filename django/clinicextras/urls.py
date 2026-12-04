@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import clinical, ops_views, views
+from . import clinical, fiscal_views, ops_views, views
 
 urlpatterns = [
     path("", views.hub, name="extras-hub"),
@@ -17,4 +17,7 @@ urlpatterns = [
     path("termos/assinar/<int:pk>/", clinical.consent_sign, name="extras-consent-sign"),
     path("periograma/<int:pk>/", clinical.perio, name="extras-perio"),
     path("ortodontia/<int:pk>/", clinical.ortho, name="extras-ortho"),
+    path("assinatura-digital/", fiscal_views.icp, name="extras-icp"),
+    path("nota-fiscal/", fiscal_views.nfse, name="extras-nfse"),
+    path("nota-fiscal/<int:pk>/<str:kind>/", fiscal_views.nfse_file, name="extras-nfse-file"),
 ]

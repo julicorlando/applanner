@@ -239,3 +239,67 @@ class OrthoVisit(models.Model):
 
     class Meta:
         ordering = ["-visit_date", "-pk"]
+
+
+class ProfessionalCertificate(models.Model):
+    """Certificado ICP-Brasil A1 do dentista, criptografado, para assinar os documentos emitidos."""
+    tenant = models.ForeignKey("tenants.Tenant", on_delete=models.CASCADE, related_name="+")
+    professional = models.OneToOneField("scheduling.Professional", on_delete=models.CASCADE, related_name="icp_certificate")
+    pfx_encrypted = models.TextField()
+    password_encrypted = models.TextField()
+    subject = models.CharField(max_length=255)
+    issuer = models.CharField(max_length=255)
+    valid_until = models.DateTimeField()
+    active = models.BooleanField(default=True)
+    uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    uploaded_at = models.DateTimeField(auto_now=True)
+
+
+class ClinicFiscalSettings(models.Model):
+    class Regime(models.IntegerChoices):
+        NOT_SIMPLES = 1, "Não optante do Simples Nacional"
+        MEI = 2, "MEI"
+        SIMPLES = 3, "Simples Nacional (ME/EPP)"
+
+    tenant = models.OneToOneField("tenants.Tenant", on_delete=models.CASCADE, related_name="clinic_fiscal")
+    environment = models.CharField("Ambiente", max_length=16, choices=[("homologation", "Homologação — teste, sem validade fiscal"), ("production", "Produção")], default="homologation")
+    document = models.CharField("CNPJ da clínica", max_length=14)
+    legal_name = models.CharField("Razão social", max_length=150)
+    municipality_code = models.CharField("Código IBGE do município", max_length=7)
+    regime = models.PositiveSmallIntegerField("Regime tributário", choices=Regime.choices, default=Regime.SIMPLES)
+    service_code = models.CharField("Código de tributação nacional (cTribNac)", max_length=6)
+    municipal_service_code = models.CharField("Código municipal (opcional)", max_length=3, blank=True)
+    service_description = models.CharField("Descrição padrão do serviço", max_length=600, default="Serviços odontológicos")
+    series = models.PositiveIntegerField("Série da DPS", default=1)
+    certificate_encrypted = models.TextField(blank=True)
+    certificate_password_encrypted = models.TextField(blank=True)
+    certificate_expires_at = models.DateTimeField(null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+
+class ClinicInvoice(models.Model):
+    class Status(models.TextChoices):
+        PENDING = "pending", "Aguardando emissão"
+        AUTHORIZED = "authorized", "Autorizada"
+        ERROR = "error", "Com erro"
+
+    tenant = models.ForeignKey("tenants.Tenant", on_delete=models.PROTECT, related_name="clinic_invoices")
+    customer = models.ForeignKey("scheduling.Customer", on_delete=models.PROTECT, null=True, blank=True, related_name="clinic_invoices")
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    description = models.CharField(max_length=600)
+    service_date = models.DateField()
+    environment = models.CharField(max_length=16)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDING, db_index=True)
+    dps_id = models.CharField(max_length=60, blank=True)
+    signed_dps_encrypted = models.TextField(blank=True)
+    issuer_document = models.CharField(max_length=14, blank=True)
+    access_key = models.CharField(max_length=50, blank=True)
+    number = models.CharField(max_length=80, blank=True)
+    xml_encrypted = models.BinaryField(default=bytes, blank=True)
+    pdf_encrypted = models.BinaryField(default=bytes, blank=True)
+    error = models.CharField(max_length=500, blank=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]

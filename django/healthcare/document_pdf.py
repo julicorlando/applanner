@@ -127,7 +127,7 @@ def _line(text, styles, justify):
 
 
 def render_document(*, kind, title, body, clinic, patient, professional, issued_at,
-                    signature_png=b"", verification_url="", verification_code=""):
+                    signature_png=b"", verification_url="", verification_code="", icp=False):
     """clinic: name, logo(bytes), primary_color, city, phone, whatsapp, instagram, email, address.
     patient: name, cpf, phone, address, birth_date (str). professional: name, council, number, jurisdiction."""
     primary = colors.HexColor(clinic.get("primary_color")) if re.fullmatch(r"#[0-9a-fA-F]{6}", clinic.get("primary_color") or "") else colors.HexColor("#1f2937")
@@ -245,7 +245,8 @@ def render_document(*, kind, title, body, clinic, patient, professional, issued_
                     "Confira a autenticidade lendo o QR code ou acessando:",
                     verification_url[:95],
                     f"Código de validação: {verification_code}" if verification_code else "",
-                    "A imagem da assinatura não substitui certificado digital ICP-Brasil."]
+                    ("Assinado digitalmente com certificado ICP-Brasil (veja as assinaturas do PDF)." if icp else
+                     "A imagem da assinatura não substitui certificado digital ICP-Brasil.")]
             y = qr_y + qr_size - 10
             for text in info:
                 if text:

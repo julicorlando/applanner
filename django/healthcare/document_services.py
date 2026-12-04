@@ -158,12 +158,12 @@ def verification_url(code,base_url=''):
 
 
 def document_pdf(*,tenant,patient,title,body,professional,signature_image=b'',issued_at=None,kind='declaration',
-                 verification_code='',base_url=''):
+                 verification_code='',base_url='',icp=False):
     from .document_pdf import render_document
     return render_document(kind=kind,title=title,body=body,clinic=clinic_letterhead(tenant),patient=patient_header(patient),
         professional=professional,issued_at=timezone.localtime(issued_at) if issued_at else timezone.localtime(),
         signature_png=signature_image,verification_url=verification_url(verification_code,base_url) if verification_code else '',
-        verification_code='-'.join(verification_code[:12].upper()[i:i+4] for i in range(0,12,4)) if verification_code else '')
+        verification_code='-'.join(verification_code[:12].upper()[i:i+4] for i in range(0,12,4)) if verification_code else '',icp=icp)
 
 
 @transaction.atomic
@@ -196,8 +196,11 @@ def finalize_document(*,user,document,body,title,version,confirmed,base_url=''):
     raw=Fernet(settings.FIELD_ENCRYPTION_KEY.encode()).decrypt(bytes(signature.image_encrypted))
     import secrets
     code=secrets.token_urlsafe(24)
+    from clinicextras.icp import certificate_for,sign_document_pdf
+    icp=bool(certificate_for(user.tenant,profile))
     now=timezone.localtime();pdf=document_pdf(tenant=user.tenant,patient=row.customer,title=title,body=body,professional=snapshot,
-        signature_image=raw,issued_at=now,kind=row.kind,verification_code=code,base_url=base_url)
+        signature_image=raw,issued_at=now,kind=row.kind,verification_code=code,base_url=base_url,icp=icp)
+    if icp:pdf=sign_document_pdf(user.tenant,profile,pdf)
     row.verification_code=code
     row.body_encrypted=encrypt_text(body);row.title=title;row.sha256=hashlib.sha256(pdf).hexdigest()
     row.pdf_encrypted=Fernet(settings.FIELD_ENCRYPTION_KEY.encode()).encrypt(pdf)
