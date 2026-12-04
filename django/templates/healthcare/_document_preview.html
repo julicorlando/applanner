@@ -13,7 +13,7 @@
       </div>
       {% if preview.design.footer_text or preview.design.show_contacts %}<div class="doc-foot-line"></div>{% endif %}
       {% if preview.design.footer_text %}<p class="doc-foot-text">{{ preview.design.footer_text }}</p>{% endif %}
-      {% if preview.design.show_contacts %}{% if preview.clinic.contacts %}<p>{{ preview.clinic.contacts }}</p>{% endif %}
+      {% if preview.design.show_contacts %}{% if preview.clinic.contacts %}<p>{{ preview.clinic.phone }}{% if preview.clinic.phone and preview.clinic.instagram %} · {% endif %}{% if preview.clinic.instagram %}<svg class="doc-ig" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="5.5"/><circle cx="12" cy="12" r="4.6"/><circle cx="17.6" cy="6.4" r="1.1" class="dot"/></svg>@{{ preview.clinic.instagram }}{% endif %}</p>{% endif %}
       {% if preview.clinic.address %}<p>{{ preview.clinic.address }}</p>{% endif %}{% endif %}
     </footer>
     {% if preview.design.footer_banner %}<img class="doc-foot-banner" src="{{ preview.design.footer_banner }}" alt="">{% endif %}

@@ -374,8 +374,10 @@ def preview_data(*, tenant, user, patient=None, professional=None, kind=''):
     from django.urls import reverse
     from .document_pdf import TITLES, ROLE_BY_COUNCIL, long_date
     clinic = clinic_letterhead(tenant)
-    contacts = ' · '.join(v for v in (clinic.get('whatsapp') or clinic.get('phone'),
-                                      ('@' + clinic['instagram'].lstrip('@')) if clinic.get('instagram') else '') if v)
+    from .document_pdf import instagram_handle
+    phone = clinic.get('whatsapp') or clinic.get('phone') or ''
+    handle = instagram_handle(clinic.get('instagram'))
+    contacts = ' · '.join(v for v in (phone, '@' + handle if handle else '') if v)
     registration = getattr(professional, 'clinical_registration', None) if professional else None
     snapshot = registration.snapshot() if registration else {}
     council = snapshot.get('council', '')
@@ -384,7 +386,7 @@ def preview_data(*, tenant, user, patient=None, professional=None, kind=''):
         'design': _preview_design(clinic.get('design') or {}),
         'clinic': {'name': clinic.get('name', ''), 'logo': _logo_data_uri(clinic.get('logo')),
                    'color': color if len(color) == 7 and color.startswith('#') else '#1f2937',
-                   'contacts': contacts, 'address': clinic.get('address', '')},
+                   'contacts': contacts, 'phone': phone, 'instagram': handle, 'address': clinic.get('address', '')},
         'patient': patient_header(patient) if patient else {},
         'professional': {
             'name': snapshot.get('name') or (professional.name if professional else ''),

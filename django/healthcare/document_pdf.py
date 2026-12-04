@@ -29,6 +29,38 @@ LABEL_LINE = re.compile(r"^([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ /().º°-]{1,38}):(\s.*|)$
 PAGE_W, PAGE_H = A4
 
 
+def instagram_handle(value):
+    """'https://www.instagram.com/perfil/?hl=pt' or '@perfil' -> 'perfil'."""
+    text = (value or "").strip()
+    text = re.sub(r"^(https?://)?(www\.)?(instagram\.com|instagr\.am)/", "", text, flags=re.I)
+    text = text.split("?")[0].split("#")[0].strip("/ ").lstrip("@")
+    return text.split("/")[0][:40]
+
+
+def _draw_contacts(canvas, x, y, phone, handle, font, size, align="center"):
+    """Phone · [Instagram icon] @perfil, as one centred (or right-aligned) line."""
+    gap = " · " if phone and handle else ""
+    icon = size * 0.95 if handle else 0
+    label = f"@{handle}" if handle else ""
+    width = (canvas.stringWidth(phone + gap, font, size) + (icon + 3 if handle else 0)
+             + canvas.stringWidth(label, font, size))
+    start = x - width / 2 if align == "center" else x - width
+    canvas.setFont(font, size)
+    canvas.drawString(start, y, phone + gap)
+    if handle:
+        left = start + canvas.stringWidth(phone + gap, font, size)
+        bottom = y - size * 0.12
+        canvas.saveState()
+        canvas.setLineWidth(max(0.6, size * 0.09))
+        canvas.setStrokeColor(canvas._fillColorObj)
+        canvas.roundRect(left, bottom, icon, icon, icon * 0.3, stroke=1, fill=0)
+        canvas.circle(left + icon / 2, bottom + icon / 2, icon * 0.24, stroke=1, fill=0)
+        canvas.circle(left + icon * 0.76, bottom + icon * 0.76, icon * 0.06, stroke=0, fill=1)
+        canvas.restoreState()
+        canvas.setFont(font, size)
+        canvas.drawString(left + icon + 3, y, label)
+
+
 def long_date(city, when):
     text = f"{when.day:02d} de {MONTHS[when.month - 1]} de {when.year}"
     return f"{city}, {text}" if city else text
@@ -108,10 +140,10 @@ def render_document(*, kind, title, body, clinic, patient, professional, issued_
     header_banner = _image(design["header_banner"], (2480, 900), 12_000_000) if design["header"] == "banner" else None
     footer_banner = _image(design["footer_banner"], (2480, 700), 12_000_000) if design["footer"] in {"banner", "banner_contacts"} else None
     contacts_in_footer = design["footer"] != "banner" or not footer_banner
-    footer_contacts = " · ".join(v for v in (
-        clinic.get("whatsapp") or clinic.get("phone"),
-        ("@" + clinic["instagram"].lstrip("@")) if clinic.get("instagram") else "",
-    ) if v)  # E-mail stays out: it is often the professional's personal address.
+    # E-mail stays out: it is often the professional's personal address.
+    footer_phone = (clinic.get("whatsapp") or clinic.get("phone") or "").strip()
+    footer_handle = instagram_handle(clinic.get("instagram"))
+    footer_contacts = " · ".join(v for v in (footer_phone, "@" + footer_handle if footer_handle else "") if v)
     footer_address = clinic.get("address") or ""
     footer_text = (design.get("footer_text") or "").strip()
     qr_size = 74
@@ -166,7 +198,8 @@ def render_document(*, kind, title, body, clinic, patient, professional, issued_
             canvas.setFillColor(colors.HexColor("#4b5563"))
             canvas.setFont(regular, 8.5)
             if footer_contacts:
-                canvas.drawRightString(PAGE_W - 56, PAGE_H - 62, footer_contacts[:70])
+                _draw_contacts(canvas, PAGE_W - 56, PAGE_H - 62, footer_phone[:30], footer_handle, regular, 8.5, align="right")
+                canvas.setFont(regular, 8.5)
             if clinic.get("email"):
                 canvas.drawRightString(PAGE_W - 56, PAGE_H - 74, clinic["email"][:70])
             canvas.setStrokeColor(primary)
@@ -194,7 +227,10 @@ def render_document(*, kind, title, body, clinic, patient, professional, issued_
         y = footer_base + 16
         for kind_, text in lines_y:
             canvas.setFont(regular, 8 if kind_ == "text" else 9)
-            canvas.drawCentredString(PAGE_W / 2, y, text[:120])
+            if kind_ == "contacts":
+                _draw_contacts(canvas, PAGE_W / 2, y, footer_phone[:30], footer_handle, regular, 9)
+            else:
+                canvas.drawCentredString(PAGE_W / 2, y, text[:120])
             y += 13
         canvas.setFont(regular, 9)
         if verification_url:

@@ -98,3 +98,4 @@
 .has-foot-banner .doc-foot{bottom:calc(var(--foot-banner,60px) + 8px)}
 .doc-foot-banner{position:absolute;left:0;bottom:0;width:100%;max-height:120px;object-fit:contain;display:block}
 .doc-frame .doc-foot .doc-foot-text{font-size:8px}
+.doc-ig{width:9px;height:9px;vertical-align:-1px;margin-right:3px;fill:none;stroke:currentColor;stroke-width:2.2}.doc-ig .dot{fill:currentColor;stroke:none}
