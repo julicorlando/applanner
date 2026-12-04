@@ -193,6 +193,8 @@ def shell_context(user, request=None):
             url = (
                 reverse("billing-subscription-status")
                 if title == "Financeiro"
+                else reverse("billing-plan-hub")
+                if title == "Plano ApPlanner"
                 else "/account/2fa/setup/"
                 if title == "Configurações"
                 else None
