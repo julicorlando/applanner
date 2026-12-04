@@ -37,6 +37,8 @@ def _reception_mutation_allowed(path):
         return True
     if path.startswith("/app/clinica/financeiro/"):
         return True  # Scoped clinical finance views enforce administrative permissions.
+    if path.startswith("/app/clinica/recursos/"):
+        return True  # Recursos opcionais: cada tela confere recurso ligado e permissão da recepção.
     if path in {"/app/clinica/operacao/sincronizar/", "/app/clinica/tv/chamar/", "/app/clinica/tv/sala/"}:
         return True  # Views still enforce module, tenant and clinical/financial permissions per operation.
     return bool(re.fullmatch(r"/app/barbearia/comandas/[0-9]+/vale/",path)) or any(path.startswith(prefix) for prefix in RECEPTION_MUTATION_PREFIXES)
