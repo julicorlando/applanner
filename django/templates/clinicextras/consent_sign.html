@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Assinar termo · {{ patient.name }}{% endblock %}
+{% block content %}
+<section class="shell portal-page cx-page cx-sign">
+  <div class="portal-heading"><div><a class="back-link" href="{% url 'dental-patient-record' patient.pk %}#termos">← Prontuário de {{ patient.name }}</a><h1>{{ template.title }}</h1>
+    <p>Entregue o aparelho ao paciente para ler e assinar.</p></div></div>
+  <article class="cx-card cx-sign-text">{{ text|linebreaks }}</article>
+  <form method="post" class="cx-card cx-form" data-sign-form>{% csrf_token %}<input type="hidden" name="template" value="{{ template.pk }}"><input type="hidden" name="text_sha256" value="{{ text_sha256 }}"><input type="hidden" name="signature" data-sign-value>
+    <label>Nome de quem assina<input name="signer_name" maxlength="160" value="{{ patient.name }}"><span class="helptext">Se for o responsável legal, escreva o nome dele.</span></label>
+    <div><strong>Assine aqui com o dedo ou a caneta</strong><canvas class="cx-pad" data-sign-pad width="900" height="300" aria-label="Quadro de assinatura"></canvas><button type="button" class="button" data-sign-clear>Limpar assinatura</button></div>
+    <label class="cx-toggle"><input type="checkbox" name="agree" required><span><strong>Li e concordo com o termo acima</strong></span></label>
+    <button class="button primary">Assinar e guardar no prontuário</button>
+  </form>
+</section>
+<style>.cx-sign-text{font-size:16px;line-height:1.6;max-width:820px}.cx-pad{display:block;width:100%;max-width:900px;aspect-ratio:3/1;height:auto;background:#fff;border:2px dashed #94a3b8;border-radius:12px;touch-action:none;margin:8px 0}</style>
+<script>
+(function(){
+  var pad=document.querySelector('[data-sign-pad]'),ctx=pad.getContext('2d'),drawing=false,inked=false,last=null;
+  ctx.lineWidth=3.2;ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle='#0f172a';
+  function pos(e){var r=pad.getBoundingClientRect();return {x:(e.clientX-r.left)*pad.width/r.width,y:(e.clientY-r.top)*pad.height/r.height};}
+  pad.addEventListener('pointerdown',function(e){drawing=true;last=pos(e);pad.setPointerCapture(e.pointerId);});
+  pad.addEventListener('pointermove',function(e){if(!drawing)return;var p=pos(e);ctx.beginPath();ctx.moveTo(last.x,last.y);ctx.lineTo(p.x,p.y);ctx.stroke();last=p;inked=true;});
+  ['pointerup','pointercancel','pointerleave'].forEach(function(t){pad.addEventListener(t,function(){drawing=false;});});
+  document.querySelector('[data-sign-clear]').addEventListener('click',function(){ctx.clearRect(0,0,pad.width,pad.height);inked=false;});
+  document.querySelector('[data-sign-form]').addEventListener('submit',function(e){
+    if(!inked){e.preventDefault();alert('Peça para o paciente assinar no quadro.');return;}
+    document.querySelector('[data-sign-value]').value=pad.toDataURL('image/png');});
+})();
+</script>
+{% endblock %}

@@ -180,3 +180,62 @@ class RecallDelivery(models.Model):
     class Meta:
         ordering = ["-created_at"]
         constraints = [models.UniqueConstraint(fields=["tenant", "customer", "last_visit"], name="cx_recall_once")]
+
+
+class ConsentTemplate(models.Model):
+    tenant = models.ForeignKey("tenants.Tenant", on_delete=models.CASCADE, related_name="consent_templates")
+    title = models.CharField("Título", max_length=120)
+    text = models.TextField("Texto do termo")
+    active = models.BooleanField("Ativo", default=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["title"]
+
+
+class SignedConsent(models.Model):
+    tenant = models.ForeignKey("tenants.Tenant", on_delete=models.PROTECT, related_name="+")
+    customer = models.ForeignKey("scheduling.Customer", on_delete=models.PROTECT, related_name="signed_consents")
+    template = models.ForeignKey(ConsentTemplate, on_delete=models.SET_NULL, null=True, related_name="+")
+    title = models.CharField(max_length=120)
+    signer_name = models.CharField(max_length=160)
+    file = models.OneToOneField("healthcare.PatientFile", on_delete=models.PROTECT, related_name="consent")
+    text_sha256 = models.CharField(max_length=64)
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+    collected_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    signed_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-signed_at"]
+
+
+class PerioChart(models.Model):
+    tenant = models.ForeignKey("tenants.Tenant", on_delete=models.PROTECT, related_name="+")
+    customer = models.ForeignKey("scheduling.Customer", on_delete=models.PROTECT, related_name="perio_charts")
+    professional = models.ForeignKey("scheduling.Professional", on_delete=models.PROTECT, null=True, blank=True, related_name="+")
+    exam_date = models.DateField()
+    data = models.JSONField(default=dict)
+    notes = models.TextField(blank=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-exam_date", "-pk"]
+
+
+class OrthoVisit(models.Model):
+    tenant = models.ForeignKey("tenants.Tenant", on_delete=models.PROTECT, related_name="+")
+    customer = models.ForeignKey("scheduling.Customer", on_delete=models.PROTECT, related_name="ortho_visits")
+    professional = models.ForeignKey("scheduling.Professional", on_delete=models.PROTECT, null=True, blank=True, related_name="+")
+    visit_date = models.DateField("Data")
+    upper_arch = models.CharField("Arco superior", max_length=80, blank=True)
+    lower_arch = models.CharField("Arco inferior", max_length=80, blank=True)
+    elastics = models.CharField("Elásticos", max_length=120, blank=True)
+    brackets = models.CharField("Braquetes / colagens", max_length=160, blank=True)
+    next_step = models.CharField("Próximo passo", max_length=200, blank=True)
+    notes = models.TextField("Observações", blank=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-visit_date", "-pk"]

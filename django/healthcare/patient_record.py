@@ -792,7 +792,13 @@ def patient_record(request, pk):
         "plan_versions": plan_versions(tenant, patient, user=request.user),
         "reasons": RECTIFY_REASONS,
         **_files_context(request.user, tenant, patient),
+        **_extras_context(request.user, tenant, patient),
     })
+
+
+def _extras_context(user, tenant, patient):
+    from clinicextras.clinical import record_context
+    return record_context(user, tenant, patient)
 
 
 def _human(size):
