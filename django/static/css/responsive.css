@@ -1,0 +1,29 @@
+/* Responsividade global: nenhuma tela do sistema deve "vazar" para o lado.
+   Carregado por último no base.html; usa :where() (especificidade zero) para
+   que regras específicas das telas continuem valendo. */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+:where(img,video,canvas,iframe,embed,object){max-width:100%}
+:where(select,input:not([type=checkbox]):not([type=radio]),textarea){max-width:100%}
+:where(code,pre,kbd,samp){overflow-wrap:anywhere;word-break:break-word}
+:where(pre){white-space:pre-wrap}
+:where(h1,h2,h3,h4,p,li,dd,dt,label,small,strong,td,th,a){overflow-wrap:break-word}
+
+/* Itens de grade/flex podem encolher abaixo do conteúdo (evita colunas que empurram a tela). */
+:where(main) :where(*){min-width:0}
+:where(main) :where(svg,img,input[type=checkbox],input[type=radio],.button,button,.cp-btn){flex-shrink:0}
+
+/* Tabelas largas rolam dentro do próprio quadro (o JS envolve as que precisam). */
+.rsp-scroll{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+.rsp-scroll>table{margin:0}
+:where(.cp-table-wrap,.table-card,.doc-table-wrap){max-width:100%;overflow-x:auto}
+.doc-hidden{width:1px!important;max-width:1px!important}
+
+@media (max-width:760px){
+  :where(.portal-heading,.doc-topbar,.cp-head,.panel-head,.form-actions,.actions,.module-row,.doc-links){flex-wrap:wrap}
+  :where(main) :where(table){font-size:13px}
+  :where(dialog){max-width:calc(100vw - 16px)}
+}
+@media (max-width:420px){
+  :where(main) :where(h1){font-size:clamp(1.3rem,6vw,1.75rem)}
+}
+@media print{.rsp-scroll,:where(.cp-table-wrap,.table-card){overflow:visible!important}}
