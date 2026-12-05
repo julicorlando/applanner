@@ -267,8 +267,8 @@ def dental_assessment(tenant, patient, pro, doctor, visit):
     plan = [
         {"text": "Restauração em resina", "tooth": "46", "amount": "250.00", "status": "pending"},
         {"text": "Restauração em resina", "tooth": "26", "amount": "250.00", "status": "pending"},
-        {"text": "Extração do terceiro molar", "tooth": "18", "amount": "380.00", "status": "pending"},
-        {"text": "Limpeza e profilaxia", "tooth": "", "amount": "180.00", "status": "done"},
+        {"text": "Extração do terceiro molar", "tooth": "18", "amount": "380.00", "status": "approved"},
+        {"text": "Limpeza e profilaxia", "tooth": "", "amount": "180.00", "status": "completed"},
     ]
     data = dict(submission_key=str(uuid.uuid4()), customer=patient.pk, professional=pro.pk,
                 evaluation_date=visit.starts_at.date().isoformat(), version=0,
