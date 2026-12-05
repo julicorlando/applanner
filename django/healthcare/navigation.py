@@ -130,6 +130,13 @@ def shell_context(user, request=None):
         rows.insert(6,("Tratamentos",reverse("clinical-treatment-sales"),"tooth"))
     if dental and agenda and user.role not in {"professional", "healthcare"}:
         rows.insert(1, ("Recepção", reverse("reception-panel"), "users"))
+    if dental and clinical_url == reverse("dental-assessments"):
+        # Uma só entrada para pacientes: a lista do prontuário já busca, cadastra e agenda.
+        rows = [("Pacientes e prontuário", url, icon) if title == "Prontuário" else (title, url, icon)
+                for title, url, icon in rows if title != "Pacientes"]
+    if dental and any(title == "Recepção" for title, *_ in rows):
+        # O painel da recepção já mostra os atendimentos do dia; o link completo fica dentro dele.
+        rows = [row for row in rows if row[0] != "Atendimentos"]
     if dental:
         from communications.birthdays import can_configure, can_connect_whatsapp
         if can_configure(user) or can_connect_whatsapp(user):
@@ -192,6 +199,11 @@ def shell_context(user, request=None):
         active = "Configurações"
     if dental and (active == "Fisioterapia" or (path.startswith("/app/odontologia/") and name not in {"dental-dashboard", "dental-settings", "dental-implementation"})):
         active = "Prontuário"
+    present = {row[0] for row in rows}
+    if active in {"Prontuário", "Pacientes"} and "Pacientes e prontuário" in present:
+        active = "Pacientes e prontuário"
+    if active == "Atendimentos" and "Atendimentos" not in present:
+        active = "Agenda" if "/agenda/agendamentos/" in path else "Recepção"
     locked = bool(request and getattr(request, "billing_locked", False))
     menu = []
     for title, url, icon in rows:

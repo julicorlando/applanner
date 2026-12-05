@@ -1,8 +1,9 @@
 from django.urls import path
-from . import views, dental_assessment_views as assessments, patient_registration, patient_record, record_import
+from . import views, dental_assessment_views as assessments, patient_registration, patient_record, record_import, patient_suggest
 
 urlpatterns = [
     path("prontuarios/", assessments.assessment_list, name="dental-assessments"),
+    path("pacientes/sugestoes/", patient_suggest.patient_suggestions, name="patient-suggestions"),
     path("prontuarios/novo/", assessments.assessment_editor, name="dental-assessment-create"),
     path("prontuarios/<int:pk>/", assessments.assessment_editor, name="dental-assessment-detail"),
     path("prontuarios/paciente/novo/", patient_registration.patient_form, name="dental-patient-create"),

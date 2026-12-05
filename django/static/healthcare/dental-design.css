@@ -205,3 +205,4 @@
 .dental-workspace .dd-quick a{display:flex;align-items:center;gap:10px;padding:14px 16px;border-radius:14px;border:1px solid var(--dd-line);background:var(--dd-card);color:var(--dd-text);font-weight:650;font-size:14px;text-decoration:none}
 .dental-workspace .dd-quick a:hover{border-color:var(--dd-primary);color:var(--dd-primary)}
 .dental-workspace .dd-quick svg{width:22px;height:22px;flex:none;fill:none;stroke:var(--dd-primary);stroke-width:1.8}
+.dental-workspace .dd-patient-card .dd-card-action+.dd-card-action{margin-left:12px}

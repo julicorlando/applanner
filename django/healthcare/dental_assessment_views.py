@@ -50,6 +50,12 @@ def _documents(row):
     ]
 
 
+def _can_schedule(user):
+    from accounts.permissions import has_capability
+    from core.portal import _role_resource_write
+    return has_capability(user, "agenda.manage") and _role_resource_write(user, "agenda", "agendamentos")
+
+
 def _roster(request):
     """Every patient of the clinic (shared dental record), optionally filtered by name or phone."""
     from django.db.models import Q
@@ -109,6 +115,7 @@ def assessment_list(request):
             "document_kinds": DOCUMENT_KINDS,
             "patient_roster": Paginator(_roster(request) if not patient else patients_for(request.user).filter(pk=patient.pk).order_by("pk"), 50).get_page(request.GET.get("page")),
             "roster_query": (request.GET.get("q") or "").strip(),
+            "can_schedule": _can_schedule(request.user),
             **shell_context(request.user, request),
         },
     )
@@ -409,4 +416,4 @@ def reception_list(request):
     visits=visits.select_related('customer','professional__clinical_registration','professional__user').annotate(record_status=Subquery(status_rows.values('status')[:1]),has_record=Exists(entries),has_patient_assessment=Exists(DentalAssessment.objects.filter(tenant_id=user.tenant_id,customer_id=OuterRef('customer_id'))),has_patient_entry=Exists(MedicalRecordEntry.objects.filter(tenant_id=user.tenant_id,customer_id=OuterRef('customer_id')))).order_by('starts_at','pk')
     append_audit(tenant=user.tenant,user=user,request=request,action='clinical.dental.reception_list',entity_type='Appointment')
     return render(request,'healthcare/dental_assessment_list.html',{'reception_list':True,'scheduled_patients':Paginator(visits,50).get_page(request.GET.get('page')),'selected_day':day,
-        'patient_roster':Paginator(_roster(request),50).get_page(request.GET.get('patients_page')),'roster_query':(request.GET.get('q') or '').strip(),**shell_context(user,request)})
+        'patient_roster':Paginator(_roster(request),50).get_page(request.GET.get('patients_page')),'roster_query':(request.GET.get('q') or '').strip(),'can_schedule':_can_schedule(user),**shell_context(user,request)})
