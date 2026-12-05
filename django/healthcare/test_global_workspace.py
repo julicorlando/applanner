@@ -198,7 +198,7 @@ class GlobalPhysioWorkspaceTests(TestCase):
         self.client.force_login(self.owner)
         response = self.client.get(reverse("physio-settings"))
         for text in (
-            "Plano e assinatura",
+            "Plano ApPlanner: mensalidade, upgrade e profissionais",
             "Acesso da recepção",
             "Segurança da conta",
             "Sair da conta",
