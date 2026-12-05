@@ -81,9 +81,16 @@
 <a class="dpr-file-open" href="{% url 'dental-patient-file' patient.pk f.pk %}" {% if f.is_image %}data-file-view data-title="{{ f.title|default:f.get_kind_display }} · {{ f.taken_on|date:'d/m/Y' }}"{% else %}target="_blank" rel="noopener"{% endif %}>
 {% if f.is_image %}<img src="{% url 'dental-patient-file-thumb' patient.pk f.pk %}" alt="{{ f.get_kind_display }} de {{ f.taken_on|date:'d/m/Y' }}" loading="lazy" width="180" height="135">{% else %}<span class="dpr-file-pdf" aria-hidden="true">PDF</span>{% endif %}</a>
 <div class="dpr-file-meta"><strong>{{ f.title|default:f.get_kind_display }}</strong><small>{{ f.get_kind_display }} · {{ f.taken_on|date:'d/m/Y' }} · {{ f.human_size }}{% if f.original_size > f.size %} (era {{ f.human_original }}){% endif %}</small>
-<span class="dpr-file-actions"><a href="{% url 'dental-patient-file' patient.pk f.pk %}?baixar=1">Baixar</a>{% if f.can_remove %}<details><summary>Remover</summary><form method="post">{% csrf_token %}<input type="hidden" name="action" value="file-remove"><input type="hidden" name="file" value="{{ f.pk }}"><input name="reason" required minlength="3" maxlength="300" placeholder="Motivo (ex.: enviado no paciente errado)"><button class="pa-button dpr-small dpr-danger" type="submit">Remover</button></form></details>{% endif %}</span></div></li>{% endfor %}</ul>
+<span class="dpr-file-actions">{% if f.is_image %}<label class="dpr-compare-pick"><input type="checkbox" data-compare value="{% url 'dental-patient-file' patient.pk f.pk %}" data-label="{{ f.title|default:f.get_kind_display }} · {{ f.taken_on|date:'d/m/Y' }}" data-date="{{ f.taken_on|date:'Y-m-d' }}"> Comparar</label>{% endif %}<a href="{% url 'dental-patient-file' patient.pk f.pk %}?baixar=1">Baixar</a>{% if f.can_remove %}<details><summary>Remover</summary><form method="post">{% csrf_token %}<input type="hidden" name="action" value="file-remove"><input type="hidden" name="file" value="{{ f.pk }}"><input name="reason" required minlength="3" maxlength="300" placeholder="Motivo (ex.: enviado no paciente errado)"><button class="pa-button dpr-small dpr-danger" type="submit">Remover</button></form></details>{% endif %}</span></div></li>{% endfor %}</ul>
 {% else %}<p class="dpr-hint">Nenhuma imagem ou exame ainda.</p>{% endif %}
 </section>
+<div class="dpr-compare-bar" data-compare-bar hidden><span data-compare-count></span><button type="button" class="pa-button dpr-small" data-compare-open>Comparar antes e depois</button></div>
+<dialog class="dpr-dialog dpr-viewer dpr-compare" id="file-compare" aria-label="Comparar imagens"><header><h2>Antes e depois</h2>
+<div class="dpr-compare-modes" role="group" aria-label="Modo"><button type="button" class="pa-button dpr-small" data-mode="side" aria-pressed="true">Lado a lado</button><button type="button" class="pa-button dpr-small" data-mode="slide" aria-pressed="false">Sobrepor com régua</button></div>
+<button type="button" class="dpr-dialog-close" data-compare-close aria-label="Fechar">×</button></header>
+<div class="dpr-compare-side" data-side><figure><img data-a alt=""><figcaption data-a-label></figcaption></figure><figure><img data-b alt=""><figcaption data-b-label></figcaption></figure></div>
+<div class="dpr-compare-slide" data-slide hidden><div class="dpr-slide-box"><img data-sa alt=""><div class="dpr-slide-top" data-top><img data-sb alt=""></div><span class="dpr-slide-line" data-line></span></div>
+<input type="range" min="0" max="100" value="50" data-range aria-label="Posição da régua"><p class="dpr-hint"><span data-sa-label></span> ← arraste → <span data-sb-label></span></p></div></dialog>
 <dialog class="dpr-dialog dpr-viewer" id="file-viewer" aria-label="Visualizar imagem"><header><h2 data-viewer-title>Imagem</h2><a data-viewer-download href="#">Baixar</a><button type="button" class="dpr-dialog-close" data-viewer-close aria-label="Fechar">×</button></header><img data-viewer-img alt=""></dialog>
 <style>
 .dpr-files-form{display:grid;gap:10px;margin-bottom:14px}
@@ -103,6 +110,21 @@
 .dpr-viewer header{display:flex;gap:12px;align-items:center;padding:10px 14px}
 .dpr-viewer header h2{flex:1;font-size:16px;margin:0}
 .dpr-viewer img{display:block;max-width:100%;max-height:calc(100vh - 90px);margin:0 auto;background:#000}
+.dpr-compare-pick{display:inline-flex;gap:4px;align-items:center;font-size:13px;cursor:pointer}
+.dpr-compare-bar{position:sticky;bottom:12px;z-index:5;display:flex;gap:10px;align-items:center;justify-content:space-between;margin-top:10px;padding:8px 12px;border-radius:12px;background:var(--paper,#fff);border:1px solid var(--line,#e2e8f0);box-shadow:0 8px 20px rgb(0 0 0/15%)}
+.dpr-compare-bar[hidden]{display:none}
+.dpr-compare header{flex-wrap:wrap}.dpr-compare-modes{display:flex;gap:6px}.dpr-compare-modes [aria-pressed=true]{outline:2px solid var(--action,#1678ff)}
+.dpr-compare-side{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 10px 10px}
+.dpr-compare-side figure{margin:0;display:grid;gap:4px}.dpr-compare-side img{width:100%;max-height:calc(100vh - 150px);object-fit:contain;background:#000}
+.dpr-compare-side figcaption{text-align:center;font-size:13px}
+.dpr-compare-slide{padding:0 10px 10px}.dpr-compare-slide[hidden],.dpr-compare-side[hidden]{display:none}
+.dpr-slide-box{position:relative;max-width:100%;width:fit-content;margin:0 auto;background:#000}
+.dpr-slide-box>img{display:block;max-width:100%;max-height:calc(100vh - 190px)}
+.dpr-slide-top{position:absolute;inset:0;overflow:hidden;clip-path:inset(0 50% 0 0)}
+.dpr-slide-top img{width:100%;height:100%;object-fit:fill;display:block}
+.dpr-slide-line{position:absolute;top:0;bottom:0;left:50%;width:2px;background:#fff;box-shadow:0 0 4px #000;pointer-events:none}
+.dpr-compare-slide input[type=range]{width:100%}
+@media(max-width:640px){.dpr-compare-side{grid-template-columns:1fr}}
 </style>
 <script>
 (function(){
@@ -114,6 +136,26 @@
     viewer.querySelector('[data-viewer-download]').href=a.href+'?baixar=1';viewer.showModal();});});
   viewer.querySelector('[data-viewer-close]').addEventListener('click',function(){viewer.close();});
   viewer.addEventListener('click',function(e){if(e.target===viewer)viewer.close();});
+  var picks=[].slice.call(document.querySelectorAll('[data-compare]')),bar=document.querySelector('[data-compare-bar]'),cmp=document.getElementById('file-compare');
+  function chosen(){return picks.filter(function(p){return p.checked;});}
+  picks.forEach(function(p){p.addEventListener('change',function(){var c=chosen();if(c.length>2){p.checked=false;c=chosen();}
+    bar.hidden=c.length<1;bar.querySelector('[data-compare-count]').textContent=c.length===2?'2 imagens escolhidas':'Escolha mais 1 imagem para comparar';
+    bar.querySelector('[data-compare-open]').disabled=c.length!==2;});});
+  function mode(m){cmp.querySelector('[data-side]').hidden=m!=='side';cmp.querySelector('[data-slide]').hidden=m!=='slide';
+    cmp.querySelectorAll('[data-mode]').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.mode===m));});}
+  if(cmp){
+    cmp.querySelectorAll('[data-mode]').forEach(function(b){b.addEventListener('click',function(){mode(b.dataset.mode);});});
+    cmp.querySelector('[data-compare-close]').addEventListener('click',function(){cmp.close();});
+    var range=cmp.querySelector('[data-range]');
+    range.addEventListener('input',function(){var v=range.value;cmp.querySelector('[data-top]').style.clipPath='inset(0 '+(100-v)+'% 0 0)';cmp.querySelector('[data-line]').style.left=v+'%';});
+    bar.querySelector('[data-compare-open]').addEventListener('click',function(){
+      var c=chosen().sort(function(x,y){return x.dataset.date<y.dataset.date?-1:1;});if(c.length!==2)return;
+      cmp.querySelector('[data-a]').src=c[0].value;cmp.querySelector('[data-b]').src=c[1].value;
+      cmp.querySelector('[data-a-label]').textContent='Antes · '+c[0].dataset.label;cmp.querySelector('[data-b-label]').textContent='Depois · '+c[1].dataset.label;
+      cmp.querySelector('[data-sa]').src=c[1].value;cmp.querySelector('[data-sb]').src=c[0].value;
+      cmp.querySelector('[data-sa-label]').textContent='Antes';cmp.querySelector('[data-sb-label]').textContent='Depois';
+      mode('side');if(typeof cmp.showModal==='function')cmp.showModal();});
+  }
   var input=document.querySelector('[data-files-input]');if(!input)return;
   var label=document.querySelector('[data-files-label] strong'),drop=document.querySelector('[data-files-drop]');
   input.addEventListener('change',function(){var n=input.files.length;label.textContent=n?n+' arquivo(s) escolhido(s)':'Escolher fotos, radiografias ou PDFs';});

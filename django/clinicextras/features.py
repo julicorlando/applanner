@@ -12,6 +12,7 @@ FEATURES = [
     ("cobranca_link", "Cobrança por link Pix", "Gere um link com QR Code Pix para o paciente pagar e envie pelo WhatsApp.", "Financeiro", "extras-payment-links"),
     ("convenios", "Convênios odontológicos", "Cadastro de convênios, tabela de procedimentos e controle de guias, pagamentos e glosas.", "Financeiro", "extras-insurance"),
     ("estoque", "Estoque de materiais", "Materiais com estoque mínimo, entradas e baixa automática por procedimento.", "Operação", "extras-stock"),
+    ("confirmacao_whatsapp", "Confirmação de consulta pelo WhatsApp", "O lembrete pede para o paciente responder 1 para confirmar ou 2 para remarcar; a resposta aparece na recepção.", "Operação", ""),
     ("recall", "Retorno automático (recall)", "Chama o paciente de volta pelo WhatsApp depois de X meses sem atendimento.", "Operação", "extras-recall"),
     ("termos", "Termo de consentimento assinado", "O paciente lê e assina na tela do celular/tablet; o PDF assinado vai para o prontuário.", "Prontuário", "extras-consent-templates"),
     ("periograma", "Periograma", "Profundidade de sondagem, sangramento e recessão por dente, salvos no prontuário.", "Prontuário", ""),

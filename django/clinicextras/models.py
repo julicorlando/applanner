@@ -303,3 +303,55 @@ class ClinicInvoice(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+
+
+class Supplier(models.Model):
+    tenant = models.ForeignKey("tenants.Tenant", on_delete=models.CASCADE, related_name="suppliers")
+    name = models.CharField("Nome", max_length=120)
+    phone = models.CharField("WhatsApp/telefone", max_length=30, blank=True)
+    email = models.EmailField("E-mail", blank=True)
+    notes = models.CharField("Observação", max_length=300, blank=True)
+    active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+
+class PurchaseOrder(models.Model):
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Em montagem"
+        SENT = "sent", "Pedido feito"
+        RECEIVED = "received", "Recebido"
+        CANCELLED = "cancelled", "Cancelado"
+
+    tenant = models.ForeignKey("tenants.Tenant", on_delete=models.CASCADE, related_name="purchase_orders")
+    supplier = models.ForeignKey(Supplier, on_delete=models.PROTECT, related_name="orders")
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.DRAFT, db_index=True)
+    expected_date = models.DateField("Previsão de entrega", null=True, blank=True)
+    notes = models.CharField("Observação", max_length=300, blank=True)
+    sent_at = models.DateTimeField(null=True, blank=True)
+    received_at = models.DateTimeField(null=True, blank=True)
+    bill = models.ForeignKey(Bill, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    @property
+    def total(self):
+        return sum((i.quantity * i.unit_cost for i in self.items.all()), 0)
+
+
+class PurchaseOrderItem(models.Model):
+    order = models.ForeignKey(PurchaseOrder, on_delete=models.CASCADE, related_name="items")
+    product = models.ForeignKey("finance.Product", on_delete=models.PROTECT, related_name="+")
+    quantity = models.DecimalField(max_digits=10, decimal_places=3)
+    unit_cost = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+
+    @property
+    def subtotal(self):
+        return self.quantity * self.unit_cost

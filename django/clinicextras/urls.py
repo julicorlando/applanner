@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import clinical, fiscal_views, ops_views, views
+from . import clinical, fiscal_views, ops_views, purchase_views, views
 
 urlpatterns = [
     path("", views.hub, name="extras-hub"),
@@ -20,4 +20,6 @@ urlpatterns = [
     path("assinatura-digital/", fiscal_views.icp, name="extras-icp"),
     path("nota-fiscal/", fiscal_views.nfse, name="extras-nfse"),
     path("nota-fiscal/<int:pk>/<str:kind>/", fiscal_views.nfse_file, name="extras-nfse-file"),
+    path("estoque/compras/", purchase_views.purchases, name="extras-purchases"),
+    path("estoque/compras/<int:pk>/", purchase_views.purchase_order, name="extras-purchase-order"),
 ]

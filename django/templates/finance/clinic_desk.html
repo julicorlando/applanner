@@ -54,7 +54,7 @@
 
 <div class="cp-section-title"><h2>Atendimentos do dia</h2><span>Aguardando: <strong>{{ waiting_count }}</strong> · Em atendimento: <strong>{{ attending_count }}</strong> · Atendidos: <strong>{{ completed_count }}</strong></span></div>
 <section class="cp-panel">{% if visits %}<div class="cp-table-wrap"><table class="cp-table"><thead><tr><th>Paciente</th><th class="is-left">Horário</th><th class="is-left">Profissional</th><th class="is-left">Situação</th><th></th></tr></thead><tbody>
-{% for visit in visits %}<tr><td>{{ visit.customer.name }}</td><td class="is-left">{{ visit.starts_at|date:'H:i' }}</td><td class="is-left">{{ visit.professional.name }}</td><td class="is-left">{{ visit.get_status_display }}</td>
+{% for visit in visits %}<tr><td>{{ visit.customer.name }}{% if visit.customer_confirmed_at %} <small style="color:#16a34a">✓ confirmou</small>{% endif %}</td><td class="is-left">{{ visit.starts_at|date:'H:i' }}</td><td class="is-left">{{ visit.professional.name }}</td><td class="is-left">{{ visit.get_status_display }}</td>
 <td>{% if visit.status == 'pending' or visit.status == 'confirmed' %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="arrived"><input type="hidden" name="appointment" value="{{ visit.pk }}"><button class="cp-btn">Paciente chegou</button></form>{% endif %}</td></tr>{% endfor %}
 </tbody></table></div>{% else %}<p class="cp-hint" style="margin:0">Nenhum atendimento agendado neste dia.</p>{% endif %}</section>
 
