@@ -1,0 +1,120 @@
+{% load static %}
+<section class="clinic-show" id="clinicas" aria-labelledby="clinic-show-title" data-clinic-show data-active="odonto">
+  <div class="shell clinic-show-inner">
+    <header class="clinic-show-head">
+      <p class="clinic-show-kicker">Para clínicas de odontologia e fisioterapia</p>
+      <h2 id="clinic-show-title">O consultório inteiro numa tela só.</h2>
+      <div class="clinic-switch" role="tablist" aria-label="Escolha a especialidade">
+        <button type="button" role="tab" id="clinic-tab-odonto" aria-controls="clinic-panel-odonto" aria-selected="true" data-clinic-tab="odonto">Odontologia</button>
+        <button type="button" role="tab" id="clinic-tab-fisio" aria-controls="clinic-panel-fisio" aria-selected="false" tabindex="-1" data-clinic-tab="fisio">Fisioterapia</button>
+      </div>
+    </header>
+
+    <div class="clinic-panel" role="tabpanel" id="clinic-panel-odonto" aria-labelledby="clinic-tab-odonto" data-clinic-panel="odonto">
+      <div class="clinic-copy">
+        <h3>Odontograma, agenda e recepção conversando entre si.</h3>
+        <ul class="clinic-points">
+          <li><strong>Odontograma interativo.</strong> Marque cárie, restauração, canal ou extração por dente e por face. O plano de tratamento já sai com valores.</li>
+          <li><strong>Documentos com a cara da clínica.</strong> Receitas, atestados e orçamentos com timbre, assinatura digital e QR code de validação.</li>
+          <li><strong>Recepção sem papel.</strong> Quem chegou, quem confirmou pelo WhatsApp e o caixa do dia na mesma tela.</li>
+          <li><strong>Prontuário protegido.</strong> Dados criptografados, e cada dentista vê só os pacientes que atende.</li>
+        </ul>
+        <div class="clinic-actions">
+          <a class="button primary" href="#planos">Testar na minha clínica</a>
+          <a class="button ghost" href="{% url 'public-master-whatsapp-chat' %}">Tirar dúvidas no WhatsApp</a>
+        </div>
+      </div>
+      <figure class="clinic-stage">
+        <div class="clinic-browser">
+          <div class="clinic-browser-bar" aria-hidden="true"><i></i><i></i><i></i><span data-clinic-address>applanner.com.br/app/odontologia</span></div>
+          <img data-clinic-main src="{% static 'images/clinic-odonto-prontuario-20261205-960.webp' %}" srcset="{% static 'images/clinic-odonto-prontuario-20261205-960.webp' %} 960w, {% static 'images/clinic-odonto-prontuario-20261205-1440.webp' %} 1440w" sizes="(max-width: 980px) calc(100vw - 48px), 720px" width="1440" height="900" alt="Prontuário odontológico do ApPlanner com dados do paciente, emissão de documentos e histórico médico; paciente fictício." loading="lazy" decoding="async">
+        </div>
+        <div class="clinic-phone">
+          <img src="{% static 'images/clinic-odonto-odontograma-celular-20261205-780.webp' %}" width="780" height="991" alt="Odontograma interativo no celular, com cárie, restauração, canal e extração marcados; dados fictícios." loading="lazy" decoding="async">
+        </div>
+        <div class="clinic-thumbs" role="group" aria-label="Outras telas da odontologia">
+          <button type="button" aria-pressed="true" data-clinic-shot="{% static 'images/clinic-odonto-prontuario-20261205-960.webp' %}|{% static 'images/clinic-odonto-prontuario-20261205-1440.webp' %}" data-alt="Prontuário odontológico do ApPlanner com dados do paciente, emissão de documentos e histórico médico; paciente fictício." data-address="applanner.com.br/app/odontologia/prontuarios">Prontuário</button>
+          <button type="button" aria-pressed="false" data-clinic-shot="{% static 'images/clinic-odonto-recepcao-20261205-960.webp' %}|{% static 'images/clinic-odonto-recepcao-20261205-1440.webp' %}" data-alt="Painel da recepção com os pacientes de hoje, chegadas e atendimentos concluídos; pacientes fictícios." data-address="applanner.com.br/app/recepcao">Recepção</button>
+          <button type="button" aria-pressed="false" data-clinic-shot="{% static 'images/clinic-odonto-agenda-20261205-960.webp' %}|{% static 'images/clinic-odonto-agenda-20261205-1440.webp' %}" data-alt="Agenda semanal da clínica com consultas coloridas por procedimento; pacientes fictícios." data-address="applanner.com.br/app/calendario">Agenda</button>
+          <button type="button" aria-pressed="false" data-clinic-shot="{% static 'images/clinic-odonto-dashboard-20261205-960.webp' %}|{% static 'images/clinic-odonto-dashboard-20261205-1440.webp' %}" data-alt="Painel da gestão da clínica com atalhos e atendimentos de hoje; dados fictícios." data-address="applanner.com.br/app/odontologia/dashboard">Painel da gestão</button>
+        </div>
+      </figure>
+    </div>
+
+    <div class="clinic-panel" role="tabpanel" id="clinic-panel-fisio" aria-labelledby="clinic-tab-fisio" data-clinic-panel="fisio">
+      <div class="clinic-copy">
+        <h3>Avaliação com mapa corporal e evolução de cada sessão.</h3>
+        <ul class="clinic-points">
+          <li><strong>Mapa corporal.</strong> Marque dor, edema e áreas de tratamento na frente e nas costas, com a escala de dor do paciente.</li>
+          <li><strong>Objetivos e plano.</strong> Metas terapêuticas e condutas com frequência, prontas para acompanhar a evolução.</li>
+          <li><strong>Agenda da equipe.</strong> Sessões por fisioterapeuta, lembretes e confirmação pelo WhatsApp.</li>
+          <li><strong>Prontuário protegido.</strong> Dados criptografados e assinatura do profissional com o CREFITO.</li>
+        </ul>
+        <div class="clinic-actions">
+          <a class="button primary" href="#planos">Testar no meu consultório</a>
+          <a class="button ghost" href="{% url 'public-master-whatsapp-chat' %}">Tirar dúvidas no WhatsApp</a>
+        </div>
+      </div>
+      <figure class="clinic-stage">
+        <div class="clinic-browser">
+          <div class="clinic-browser-bar" aria-hidden="true"><i></i><i></i><i></i><span data-clinic-address>applanner.com.br/app/clinica/fisioterapia</span></div>
+          <img data-clinic-main src="{% static 'images/clinic-fisio-avaliacao-20261205-960.webp' %}" srcset="{% static 'images/clinic-fisio-avaliacao-20261205-960.webp' %} 960w, {% static 'images/clinic-fisio-avaliacao-20261205-1440.webp' %} 1440w" sizes="(max-width: 980px) calc(100vw - 48px), 720px" width="1440" height="900" alt="Avaliação fisioterapêutica com queixa principal, sinais vitais, mapa corporal e objetivos; paciente fictício." loading="lazy" decoding="async">
+        </div>
+        <div class="clinic-phone">
+          <img src="{% static 'images/clinic-fisio-mapa-celular-20261205-780.webp' %}" width="780" height="806" alt="Mapa corporal no celular com dor no ombro, joelho e lombar marcadas; dados fictícios." loading="lazy" decoding="async">
+        </div>
+        <div class="clinic-thumbs" role="group" aria-label="Outras telas da fisioterapia">
+          <button type="button" aria-pressed="true" data-clinic-shot="{% static 'images/clinic-fisio-avaliacao-20261205-960.webp' %}|{% static 'images/clinic-fisio-avaliacao-20261205-1440.webp' %}" data-alt="Avaliação fisioterapêutica com queixa principal, sinais vitais, mapa corporal e objetivos; paciente fictício." data-address="applanner.com.br/app/clinica/fisioterapia">Avaliação</button>
+          <button type="button" aria-pressed="false" data-clinic-shot="{% static 'images/clinic-fisio-agenda-20261205-960.webp' %}|{% static 'images/clinic-fisio-agenda-20261205-1440.webp' %}" data-alt="Agenda semanal com sessões de fisioterapia, pilates e RPG por profissional; pacientes fictícios." data-address="applanner.com.br/app/calendario">Agenda</button>
+          <button type="button" aria-pressed="false" data-clinic-shot="{% static 'images/clinic-fisio-dashboard-20261205-960.webp' %}|{% static 'images/clinic-fisio-dashboard-20261205-1440.webp' %}" data-alt="Painel da clínica de fisioterapia com atalhos e atendimentos de hoje; dados fictícios." data-address="applanner.com.br/app/fisioterapia/dashboard">Painel da gestão</button>
+        </div>
+      </figure>
+    </div>
+    <p class="clinic-note">Telas reais do ApPlanner. Pacientes, profissionais e valores são fictícios.</p>
+  </div>
+</section>
+<script>
+(function () {
+  var root = document.querySelector('[data-clinic-show]');
+  if (!root) return;
+  root.classList.add('is-enhanced');
+  var tabs = root.querySelectorAll('[data-clinic-tab]');
+  function select(name, focus) {
+    root.setAttribute('data-active', name);
+    tabs.forEach(function (tab) {
+      var on = tab.getAttribute('data-clinic-tab') === name;
+      tab.setAttribute('aria-selected', on ? 'true' : 'false');
+      tab.tabIndex = on ? 0 : -1;
+      if (on && focus) tab.focus();
+    });
+    root.querySelectorAll('[data-clinic-panel]').forEach(function (panel) {
+      panel.hidden = panel.getAttribute('data-clinic-panel') !== name;
+    });
+  }
+  tabs.forEach(function (tab, index) {
+    tab.addEventListener('click', function () { select(tab.getAttribute('data-clinic-tab')); });
+    tab.addEventListener('keydown', function (event) {
+      if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+      event.preventDefault();
+      var next = tabs[(index + (event.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+      select(next.getAttribute('data-clinic-tab'), true);
+    });
+  });
+  root.querySelectorAll('[data-clinic-shot]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      var stage = button.closest('.clinic-stage');
+      var img = stage.querySelector('[data-clinic-main]');
+      var urls = button.getAttribute('data-clinic-shot').split('|');
+      img.src = urls[0];
+      img.srcset = urls[0] + ' 960w, ' + urls[1] + ' 1440w';
+      img.alt = button.getAttribute('data-alt');
+      stage.querySelector('[data-clinic-address]').textContent = button.getAttribute('data-address');
+      stage.querySelectorAll('[data-clinic-shot]').forEach(function (other) {
+        other.setAttribute('aria-pressed', other === button ? 'true' : 'false');
+      });
+    });
+  });
+  if (location.hash === '#fisioterapia') select('fisio');
+  select(root.getAttribute('data-active') === 'fisio' || location.hash === '#fisioterapia' ? 'fisio' : 'odonto');
+})();
+</script>
