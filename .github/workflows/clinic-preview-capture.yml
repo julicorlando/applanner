@@ -4,6 +4,9 @@ on:
     paths:
       - django/scripts/capture_clinic_previews.py
       - .github/workflows/clinic-preview-capture.yml
+      - django/templates/home.html
+      - django/templates/home_clinics.html
+      - django/static/css/homepage.css
 permissions:
   contents: read
 jobs:

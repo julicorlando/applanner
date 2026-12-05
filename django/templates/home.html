@@ -5,9 +5,9 @@
     <span>Chat</span>
   </a>
 {% endblock %}
-{% block description %}Organize agendamentos, equipe, clientes e resultados. Soluções para barbearias, salões, estética, arenas e serviços automotivos. Conheça o ApPlanner.{% endblock %}
+{% block description %}Organize agendamentos, equipe, clientes e resultados. Soluções para clínicas de odontologia e fisioterapia, barbearias, salões, estética, arenas e serviços automotivos. Conheça o ApPlanner.{% endblock %}
 {% block body_class %}landing-home{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/homepage.css' %}?v=20261023-chat">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/homepage.css' %}?v=20261205-clinicas">{% endblock %}
 {% block content %}
 <section class="marketing-hero shell" aria-labelledby="home-title">
   <div class="hero-copy">
@@ -16,6 +16,7 @@
     <p class="lead">{% if platform_branding.hero_description and platform_branding.hero_description != "Receba agendamentos online, organize sua equipe e acompanhe as vendas no mesmo lugar." %}{{ platform_branding.hero_description }}{% else %}Organize agendamentos, clientes, equipe e pagamentos em uma plataforma que acompanha a rotina do seu negócio.{% endif %}</p>
     <div class="actions">
       <a class="button primary" href="#planos">Começar teste grátis →</a>
+      <a class="button ghost" href="#clinicas">Sou clínica</a>
       <a class="button ghost" href="#demonstracao">Ver demonstração</a>
       <a class="button ghost" href="{% url 'public-master-whatsapp-chat' %}" aria-label="Abrir o chat do ApPlanner pelo WhatsApp">Chat no WhatsApp</a>
 
@@ -32,7 +33,10 @@
     </figure>
 </section>
 
-<nav class="shell home-section-nav" aria-label="Conheça o ApPlanner"><a href="#beneficios">O que você ganha</a><a href="#demonstracao">Como é agendar</a><a href="#como-funciona">Primeiros passos</a><a href="#planos">Planos</a></nav>
+<nav class="shell home-section-nav" aria-label="Conheça o ApPlanner"><a href="#clinicas">Clínicas</a><a href="#beneficios">O que você ganha</a><a href="#demonstracao">Como é agendar</a><a href="#como-funciona">Primeiros passos</a><a href="#planos">Planos</a></nav>
+
+{% include "home_clinics.html" %}
+
 
 <section class="shell section sales-benefits" id="beneficios" aria-labelledby="benefits-title">
   <div class="section-head"><span class="eyebrow">MAIS CLAREZA NA ROTINA</span><h2 id="benefits-title">Cuide dos clientes.<br>Acompanhe o negócio.</h2><p>Da reserva ao atendimento, encontre o que precisa sem espalhar sua operação em vários lugares.</p></div>

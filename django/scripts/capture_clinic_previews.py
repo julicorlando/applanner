@@ -154,6 +154,32 @@ def main():
                     for width in sorted(set(sizes), reverse=True):
                         output_image(f"clinic-{name}-{STAMP}-{width}.webp", picture, width)
                     context.close()
+                for width in (1440, 390):
+                    if only and "home" not in only:
+                        break
+                    context = browser.new_context(viewport={"width": width, "height": 900 if width > 700 else 844},
+                                                  device_scale_factor=1 if width > 700 else 2,
+                                                  locale="pt-BR", color_scheme="light", reduced_motion="reduce")
+                    context.route("**/*", lambda route: route.continue_()
+                                  if urlsplit(route.request.url).hostname in {"127.0.0.1", "localhost"}
+                                  else route.abort())
+                    page = context.new_page()
+                    errors = []
+                    page.on("pageerror", lambda error: errors.append(str(error)))
+                    response = page.goto(BASE + "/", wait_until="networkidle")
+                    section = page.locator("#clinicas")
+                    for tab in ("odonto", "fisio"):
+                        page.locator(f'[data-clinic-tab="{tab}"]').click()
+                        section.scroll_into_view_if_needed()
+                        page.evaluate("document.querySelectorAll('#clinicas img').forEach(i => i.loading = 'eager')")
+                        page.wait_for_function("[...document.querySelectorAll('#clinicas .clinic-panel:not([hidden]) img')].every(i => i.complete && i.naturalWidth)")
+                        page.wait_for_timeout(700)
+                        overflow = page.evaluate("document.documentElement.scrollWidth > innerWidth")
+                        print("APPLANNER_SHOT " + json.dumps({"name": f"home-{tab}-{width}", "status": response.status,
+                              "errors": errors, "overflow": overflow}), flush=True)
+                        output_image(f"proof-home-clinicas-{tab}-{width}.webp", section.screenshot(animations="disabled"),
+                                     1440 if width > 700 else 780)
+                    context.close()
                 browser.close()
         finally:
             server.shutdown()
