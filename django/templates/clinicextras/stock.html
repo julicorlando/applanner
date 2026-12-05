@@ -3,7 +3,7 @@
 {% block content %}
 <section class="shell portal-page cx-page">
   <div class="portal-heading"><div><a class="back-link" href="{% url 'extras-hub' %}">← Mais recursos</a><h1>Estoque de materiais</h1>
-    <p>Controle os materiais da clínica. Com a baixa automática, ao finalizar a evolução com um procedimento (ex.: “restauração”), o material sai do estoque sozinho.</p></div></div>
+    <p>{% if manager %}<a class="button" href="{% url 'extras-purchases' %}">Compras e fornecedores</a> {% endif %}Controle os materiais da clínica. Com a baixa automática, ao finalizar a evolução com um procedimento (ex.: “restauração”), o material sai do estoque sozinho.</p></div></div>
   {% if low %}<p class="cx-bills-alert is-late">Abaixo do mínimo: {% for p in low %}{{ p.name }} ({{ p.stock|floatformat:'-3' }} {{ p.unit_label }}){% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
   <div class="table-card"><table class="cx-table"><thead><tr><th>Material</th><th>Saldo</th><th>Mínimo</th><th>Movimentar</th></tr></thead><tbody>
   {% for p in products %}<tr><td><strong>{{ p.name }}</strong></td><td>{% if p.low %}<span class="cx-badge is-late">{{ p.stock|floatformat:'-3' }} {{ p.unit_label }}</span>{% else %}{{ p.stock|floatformat:'-3' }} {{ p.unit_label }}{% endif %}</td><td>{{ p.minimum_stock|floatformat:'-3' }}</td>

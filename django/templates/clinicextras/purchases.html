@@ -1,0 +1,21 @@
+{% extends "base.html" %}{% load display_pt %}
+{% block title %}Compras e fornecedores{% endblock %}
+{% block content %}
+<section class="shell portal-page cx-page">
+  <div class="portal-heading"><div><a class="back-link" href="{% url 'extras-stock' %}">← Estoque</a><h1>Compras e fornecedores</h1>
+    <p>Monte o pedido (o sistema pode sugerir o que está abaixo do mínimo), envie ao fornecedor pelo WhatsApp e, quando chegar, clique em Recebido: o estoque sobe e, com Contas a pagar ligado, a conta é criada.</p></div></div>
+  <div class="cx-grid">
+    <article class="cx-card"><h2>Novo pedido</h2>{% if suppliers %}<form method="post" class="cx-form">{% csrf_token %}<input type="hidden" name="action" value="order">
+      <label>Fornecedor<select name="supplier">{% for s in suppliers %}<option value="{{ s.pk }}">{{ s.name }}</option>{% endfor %}</select></label>
+      <label class="cx-toggle"><input type="checkbox" name="suggest" checked><span><strong>Sugerir itens abaixo do estoque mínimo</strong></span></label>
+      <button class="button primary">Criar pedido</button></form>{% else %}<p class="cx-muted">Cadastre um fornecedor ao lado.</p>{% endif %}</article>
+    <article class="cx-card"><h2>Fornecedores</h2>{% for s in suppliers %}<p><strong>{{ s.name }}</strong>{% if s.phone %} · {{ s.phone }}{% endif %}{% if s.email %} · {{ s.email }}{% endif %}</p>{% endfor %}
+      <details class="cx-inline"><summary>+ Novo fornecedor</summary><form method="post" class="cx-form">{% csrf_token %}<input type="hidden" name="action" value="supplier">
+        <label>Nome<input name="name" required maxlength="120"></label><label>WhatsApp/telefone<input name="phone" maxlength="30"></label><label>E-mail<input type="email" name="email"></label><label>Observação<input name="notes" maxlength="300"></label><button class="button primary">Cadastrar</button></form></details></article>
+  </div>
+  <div class="table-card"><table class="cx-table"><thead><tr><th>Pedido</th><th>Fornecedor</th><th>Itens</th><th>Total</th><th>Situação</th></tr></thead><tbody>
+  {% for o in orders %}<tr><td><a href="{% url 'extras-purchase-order' o.pk %}">#{{ o.pk }}</a><br><small class="cx-muted">{{ o.created_at|date:'d/m/Y' }}</small></td><td>{{ o.supplier.name }}</td><td>{{ o.items.all|length }}</td><td>R$ {{ o.total|money_pt }}</td>
+    <td><span class="cx-badge{% if o.status == 'received' %} is-ok{% elif o.status == 'sent' %} is-soon{% endif %}">{{ o.get_status_display }}</span>{% if o.expected_date and o.status == 'sent' %}<br><small class="cx-muted">previsto {{ o.expected_date|date:'d/m' }}</small>{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="5" class="cx-muted">Nenhum pedido.</td></tr>{% endfor %}</tbody></table></div>
+</section>
+{% endblock %}

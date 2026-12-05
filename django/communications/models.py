@@ -374,3 +374,38 @@ class TenantFlowDelivery(models.Model):
 from .mobile_models import DeliveryProviderSettings,TenantDeliverySettings,CustomerDeliveryConsent,PushSubscription,PushDelivery,SMSDispatch  # noqa: F401,E402
 
 from .birthday_models import BirthdaySettings, BirthdayDelivery  # noqa: F401,E402
+
+
+class WhatsAppDeliveryLog(models.Model):
+    """Cada mensagem enviada pelo WhatsApp da empresa: conferência do texto e recibos de entrega e leitura."""
+    class Status(models.TextChoices):
+        BLOCKED = "blocked", "Bloqueada antes do envio"
+        SENT = "sent", "Enviada ao WhatsApp"
+        SERVER = "server", "Recebida pelo WhatsApp"
+        DELIVERED = "delivered", "Entregue no celular"
+        READ = "read", "Lida"
+        FAILED = "failed", "Falhou"
+        CORRUPTED = "corrupted", "Texto diferente do enviado"
+
+    RANK = {"blocked": 0, "sent": 1, "server": 2, "delivered": 3, "read": 4, "failed": 5, "corrupted": 5}
+
+    tenant = models.ForeignKey("tenants.Tenant", on_delete=models.CASCADE, related_name="whatsapp_deliveries")
+    provider_message_id = models.CharField(max_length=190, blank=True)
+    destination = models.CharField(max_length=40)
+    purpose = models.CharField(max_length=40, blank=True)
+    preview = models.CharField(max_length=140, blank=True)
+    text_encrypted = models.TextField(blank=True)
+    text_sha256 = models.CharField(max_length=64)
+    length = models.PositiveIntegerField(default=0)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.SENT, db_index=True)
+    error = models.CharField(max_length=300, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    server_at = models.DateTimeField(null=True, blank=True)
+    delivered_at = models.DateTimeField(null=True, blank=True)
+    read_at = models.DateTimeField(null=True, blank=True)
+    resent_as = models.ForeignKey("self", on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["tenant", "provider_message_id"], name="comm_wa_delivery_msg_idx"),
+                   models.Index(fields=["tenant", "status", "created_at"], name="comm_wa_delivery_status_idx")]

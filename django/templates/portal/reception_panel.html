@@ -36,7 +36,7 @@
     {% for visit in visits %}
     <article class="rp-visit status-{{ visit.status }}">
       <time>{{ visit.starts_at|date:"H:i" }}</time>
-      <div class="rp-who"><strong>{{ visit.customer_display_name }}</strong><span>{{ visit.service.name }}{% if visit.professional %} · {{ visit.professional.name }}{% endif %}</span></div>
+      <div class="rp-who"><strong>{{ visit.customer_display_name }}{% if visit.customer_confirmed_at %} <span title="Confirmou pelo WhatsApp em {{ visit.customer_confirmed_at|date:'d/m H:i' }}" style="color:#16a34a">✓ confirmou</span>{% endif %}</strong><span>{{ visit.service.name }}{% if visit.professional %} · {{ visit.professional.name }}{% endif %}</span></div>
       <span class="rp-status">{{ visit.get_status_display }}</span>
       <div class="rp-visit-actions">
         {% if can_checkin and visit.status == 'pending' or can_checkin and visit.status == 'confirmed' %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="arrived"><input type="hidden" name="appointment" value="{{ visit.pk }}"><button class="rp-btn is-primary" type="submit">Paciente chegou</button></form>{% endif %}

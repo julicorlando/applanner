@@ -100,8 +100,11 @@ async function connect(session){
   socket.ev.on('messages.update',async updates=>{
     for(const {key,update} of updates){
       const code=Number(update?.status);
-      if(!key?.fromMe||!key.id||!jidPattern.test(key.remoteJid||'')||code<3)continue;
-      session.pending.push({event:'receipt',to:key.remoteJid,id:key.id,status:code>=4?'read':'delivered'});await save(session);
+      // 0 erro, 2 recebida pelo servidor do WhatsApp, 3 entregue no celular, 4+ lida.
+      if(!key?.fromMe||!key.id||!jidPattern.test(key.remoteJid||'')||!Number.isFinite(code)||code===1)continue;
+      const status=code===0?'failed':code===2?'server':code===3?'delivered':code>=4?'read':'';
+      if(!status)continue;
+      session.pending.push({event:'receipt',to:key.remoteJid,id:key.id,status});await save(session);
     }
     await flush(session);
   });
@@ -150,7 +153,8 @@ http.createServer(async(req,res)=>{
         }
         const sent=await session.socket.sendMessage(recipient,{text:data.text},key?{messageId:hash.slice(0,32).toUpperCase()}:undefined);
         if(!sent?.key?.id)throw new Error('Envio não confirmado.');
-        const result={id:sent.key.id,to:recipient};
+        // SHA-256 do texto exatamente como entrou no envio: o sistema compara com o que gerou.
+        const result={id:sent.key.id,to:recipient,sha256:crypto.createHash('sha256').update(data.text,'utf8').digest('hex')};
         if(filename){
           await fs.mkdir(directory,{recursive:true,mode:0o700});
           const temp=filename+'.'+crypto.randomUUID()+'.tmp';
@@ -168,7 +172,9 @@ http.createServer(async(req,res)=>{
       try{return reply(res,200,await promise);}finally{sendsInFlight.delete(hash);}
     }
     return reply(res,405,{error:'Método não permitido.'});
-  }catch(error){logger.error({error,id:session.id},'Tenant gateway error');return reply(res,503,{error:'WhatsApp indisponível no momento.'});}
+  }catch(error){
+    if(error?.message==='Número não encontrado no WhatsApp.')return reply(res,422,{error:'Este número não tem WhatsApp.'});
+    logger.error({error,id:session.id},'Tenant gateway error');return reply(res,503,{error:'WhatsApp indisponível no momento.'});}
 }).listen(3100,'0.0.0.0');
 try{for(const id of await fs.readdir(root)){if(!/^\d+$/.test(id))continue;const session=await getSession(id);try{await fs.access(`${root}/${id}/auth/creds.json`);await connect(session);}catch{}}}catch{}
 setInterval(()=>{for(const session of sessions.values())flush(session).catch(()=>{});},5000).unref();

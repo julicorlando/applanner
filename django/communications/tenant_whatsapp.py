@@ -49,11 +49,28 @@ def _is_clinic(tenant):
 
 
 def gateway(tenant,method,path,payload=None):
-    from core.redaction import redact_sensitive_text
     token=settings.MASTER_WHATSAPP_GATEWAY_TOKEN
     address=settings.TENANT_WHATSAPP_GATEWAY_URL
     if not token or not address:
         raise ValueError("Configure MASTER_WHATSAPP_GATEWAY_TOKEN para ativar o WhatsApp da empresa.")
+    sending=method=="POST" and path=="send"
+    if sending:
+        from .whatsapp_integrity import problems,record_blocked
+        found=problems((payload or {}).get("text"))
+        if found:
+            record_blocked(tenant,payload,found)
+            raise ValueError("Mensagem não enviada para não chegar quebrada: "+"; ".join(found)+".")
+    try:
+        return _gateway_call(tenant,method,path,payload,token,address,sending)
+    except ValueError as exc:
+        if sending:
+            from .whatsapp_integrity import record_failed
+            record_failed(tenant,payload,exc)
+        raise
+
+
+def _gateway_call(tenant,method,path,payload,token,address,sending):
+    from core.redaction import redact_sensitive_text
     try:
         response=requests.request(method,f"{address.rstrip('/')}/tenant/{tenant.pk}/{path}",
             headers={"Authorization":"Bearer "+token},json=payload,timeout=15)
@@ -66,6 +83,9 @@ def gateway(tenant,method,path,payload=None):
         if response.status_code==403:
             raise ValueError("O gateway recusou a autenticação (403). Confira o mesmo MASTER_WHATSAPP_GATEWAY_TOKEN nos serviços web e tenant-whatsapp e faça o redeploy.")
         raise ValueError(redact_sensitive_text(data.get("error") or "Não foi possível concluir a ação no WhatsApp."))
+    if sending:
+        from .whatsapp_integrity import record_sent
+        record_sent(tenant,payload,data)
     return data
 
 
@@ -124,6 +144,10 @@ def appointment_text(appointment,kind):
             from core.crypto import decrypt_text
             token=decrypt_text(appointment.customer_manage_token_encrypted)
             link=f" Para reagendar ou cancelar: {settings.PUBLIC_BASE_URL.rstrip('/')}{reverse('public-appointment-page',args=[token])}"
+        from clinicextras.features import enabled
+        if enabled(appointment.tenant,"confirmacao_whatsapp"):
+            return (f"Olá, {name}, lembramos do seu agendamento em {appointment.tenant.name} para {local:%d/%m às %H:%M}. "
+                    "Responda *1* para confirmar sua presença ou *2* se precisar remarcar.")
         return f"Olá, {name}, lembramos do seu agendamento em {appointment.tenant.name} para {local:%d/%m às %H:%M}.{link} Até breve!"
     if kind=="feedback":
         token=dumps({"appointment":appointment.pk},salt="appointment-rating")
@@ -246,6 +270,42 @@ def send_appointment_notification(notification):
     return sent["id"]
 
 
+CONFIRM_WORDS={"1","sim","confirmo","confirmado","confirmada","confirmar","ok","pode confirmar"}
+RESCHEDULE_WORDS={"2","remarcar","nao posso","não posso","reagendar","desmarcar"}
+
+
+def _confirmation_reply(conversation,appointment,body):
+    """Resposta 1/2 ao lembrete (recurso opcional): confirma a presença ou pede para a recepção remarcar."""
+    from clinicextras.features import enabled
+    if not enabled(conversation.tenant,"confirmacao_whatsapp") or appointment.starts_at<=timezone.now():
+        return False
+    word=re.sub(r"[^\wçãõáéíóúâêô ]","",body.strip().lower())
+    if word in CONFIRM_WORDS:
+        if not appointment.customer_confirmed_at:
+            appointment.customer_confirmed_at=timezone.now()
+            fields=["customer_confirmed_at","updated_at"]
+            if appointment.status==Appointment.Status.PENDING:
+                appointment.status=Appointment.Status.CONFIRMED;fields.append("status")
+            appointment.save(update_fields=fields)
+        reply="Presença confirmada ✅ Obrigado! Até lá."
+    elif word in RESCHEDULE_WORDS:
+        conversation.context={**conversation.context,"reschedule_requested_appointment_id":appointment.pk}
+        conversation.status=WhatsAppConversation.Status.WAITING_HUMAN
+        reply="Certo! A recepção vai falar com você para remarcar."
+    else:
+        return False
+    tenant,number=conversation.tenant,conversation.wa_id
+    transaction.on_commit(lambda:_safe_reply(tenant,number,reply,appointment.pk,word))
+    return True
+
+
+def _safe_reply(tenant,number,text,appointment_id,word):
+    try:
+        gateway(tenant,"POST","send",{"to":number,"text":text,"idempotencyKey":f"confirmacao_{appointment_id}_{1 if word in CONFIRM_WORDS else 2}"})
+    except Exception:
+        logger.exception("Resposta automática de confirmação não enviada")
+
+
 def mark_inbound_appointment(conversation,body):
     if body.strip().upper() in {'SAIR','PARE','NÃO QUERO RECEBER MENSAGENS','NAO QUERO RECEBER MENSAGENS'} and conversation.customer_id:
         Customer.objects.filter(pk=conversation.customer_id,tenant=conversation.tenant).update(consent_marketing=False)
@@ -254,6 +314,8 @@ def mark_inbound_appointment(conversation,body):
         return False
     if appointment.status in {Appointment.Status.CANCELLED,Appointment.Status.COMPLETED,Appointment.Status.NO_SHOW}:
         conversation.status=WhatsAppConversation.Status.CLOSED
+    elif _confirmation_reply(conversation,appointment,body):
+        pass
     elif re.search(r"\bcancelar\b",body,re.I):
         conversation.context={**conversation.context,"cancel_requested_appointment_id":appointment.pk}
         conversation.status=WhatsAppConversation.Status.WAITING_HUMAN
@@ -285,12 +347,17 @@ def tenant_whatsapp_receive(request):
     number=jid.split("@")[0]
     if data.get("event")=="receipt":
         status=data.get("status")
-        if status not in {"read","delivered"}:
+        if status not in {"read","delivered","server","failed"}:
             return JsonResponse({"error":"Recibo inválido."},status=400)
-        WhatsAppMessage.objects.filter(tenant=tenant,provider_message_id=msg_id,
-            conversation__wa_id=number,direction=WhatsAppMessage.Direction.OUT).exclude(
-            status=WhatsAppMessage.Status.READ).update(status=WhatsAppMessage.Status.READ if status=="read" else WhatsAppMessage.Status.DELIVERED)
-        Notification.objects.filter(tenant=tenant,channel='whatsapp',provider_reference=msg_id,destination=number,delivered_at__isnull=True).update(delivered_at=timezone.now())
+        from .whatsapp_integrity import apply_receipt
+        apply_receipt(tenant,msg_id,status)
+        # O recibo pode vir com o identificador interno do WhatsApp (LID) em vez do número: o id da mensagem basta.
+        outgoing=WhatsAppMessage.objects.filter(tenant=tenant,provider_message_id=msg_id,direction=WhatsAppMessage.Direction.OUT)
+        if status=="failed":
+            outgoing.exclude(status__in=[WhatsAppMessage.Status.DELIVERED,WhatsAppMessage.Status.READ]).update(status=WhatsAppMessage.Status.FAILED)
+        elif status in {"read","delivered"}:
+            outgoing.exclude(status=WhatsAppMessage.Status.READ).update(status=WhatsAppMessage.Status.READ if status=="read" else WhatsAppMessage.Status.DELIVERED)
+            Notification.objects.filter(tenant=tenant,channel='whatsapp',provider_reference=msg_id,delivered_at__isnull=True).update(delivered_at=timezone.now())
         return JsonResponse({"ok":True})
     body=str(data.get("text") or "")[:4096]
     customer=next((candidate for candidate in Customer.objects.filter(
