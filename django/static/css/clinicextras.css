@@ -1,0 +1,32 @@
+/* Recursos opcionais da clínica */
+.cx-repasse{display:grid;gap:4px;margin:0 0 10px;font-weight:650}
+.cx-repasse small{font-weight:400;color:var(--muted,#64748b)}
+.cx-repasse input{min-height:42px;padding:6px 10px;border:2px solid var(--action,#1678ff);border-radius:10px;font:inherit;font-size:17px;background:var(--paper,#fff);color:inherit;max-width:220px}
+.cx-bills-alert{margin:0 0 14px;padding:10px 14px;border-radius:12px;background:#fef3c7;color:#92400e;font-weight:600}
+.cx-bills-alert.is-late{background:#fee2e2;color:#b91c1c}
+.cx-bills-alert a{margin-left:6px;color:inherit;text-decoration:underline}
+.cx-page{display:grid;gap:16px}
+.cx-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px;align-items:start}
+.cx-card{border:1px solid var(--line,#e2e8f0);border-radius:14px;padding:14px 16px;background:var(--paper,#fff);display:grid;gap:10px}
+.cx-card h2,.cx-card h3{margin:0}
+.cx-muted{color:var(--muted,#64748b);font-size:14px}
+.cx-form{display:grid;gap:10px}
+.cx-form label{display:grid;gap:4px;font-weight:600}
+.cx-form :is(input,select,textarea){min-height:40px;padding:6px 10px;border:1px solid var(--line,#cbd5e1);border-radius:9px;font:inherit;background:var(--paper,#fff);color:inherit}
+.cx-form .helptext{font-weight:400;color:var(--muted,#64748b);font-size:13px}
+.cx-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.cx-table{width:100%;border-collapse:collapse;font-size:14px}
+.cx-table th{text-align:left;font-size:12px;color:var(--muted,#64748b);padding:8px;border-bottom:1px solid var(--line,#e2e8f0)}
+.cx-table td{padding:10px 8px;border-bottom:1px solid var(--line,#e2e8f0);vertical-align:top}
+.cx-badge{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:700;background:#e2e8f0;color:#334155}
+.cx-badge.is-late{background:#fee2e2;color:#b91c1c}.cx-badge.is-soon{background:#fef3c7;color:#92400e}.cx-badge.is-ok{background:#dcfce7;color:#166534}
+.cx-toggle{display:flex;gap:12px;align-items:flex-start;padding:12px;border:1px solid var(--line,#e2e8f0);border-radius:12px}
+.cx-toggle input{width:22px;height:22px;margin-top:2px;flex:none}
+.cx-toggle span{display:grid;gap:2px}.cx-toggle small{color:var(--muted,#64748b)}
+.cx-toggle:has(input:checked){border-color:var(--action,#1678ff);background:color-mix(in srgb,var(--action,#1678ff) 6%,transparent)}
+.cx-tabs{display:flex;gap:8px;flex-wrap:wrap}
+.cx-tabs a{padding:6px 14px;border-radius:999px;border:1px solid var(--line,#cbd5e1);text-decoration:none;color:inherit}
+.cx-tabs a.is-active{background:var(--action,#1678ff);border-color:var(--action,#1678ff);color:#fff}
+.cx-stat{font-size:24px;font-weight:800}
+details.cx-inline summary{cursor:pointer;color:var(--action,#1678ff);font-weight:600}
+details.cx-inline form{margin-top:8px}

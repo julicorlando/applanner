@@ -1,0 +1,27 @@
+{% extends "base.html" %}{% load display_pt %}
+{% block title %}Guia · {{ guide.customer.name }}{% endblock %}
+{% block content %}
+<section class="shell portal-page cx-page">
+  <div class="portal-heading"><div><a class="back-link" href="{% url 'extras-insurance' %}">← Convênios</a><h1>Guia {{ guide.number|default:'' }} · {{ guide.plan.name }}</h1>
+    <p>{{ guide.customer.name }}{% if guide.card_number %} · carteirinha {{ guide.card_number }}{% endif %} · atendimento em {{ guide.issued_on|date:'d/m/Y' }} · <strong>{{ guide.get_status_display }}</strong></p></div></div>
+  <div class="table-card"><table class="cx-table"><thead><tr><th>Procedimento</th><th>Dente</th><th>Valor</th><th>Glosa</th><th></th></tr></thead><tbody>
+  {% for i in items %}<tr><td>{{ i.procedure }}</td><td>{{ i.tooth|default:'—' }}</td><td>R$ {{ i.amount|money_pt }}</td><td>{% if i.glosa_amount %}R$ {{ i.glosa_amount|money_pt }}{% if i.glosa_reason %}<br><small class="cx-muted">{{ i.glosa_reason }}</small>{% endif %}{% else %}—{% endif %}</td>
+    <td>{% if guide.status == 'open' %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="item-delete"><input type="hidden" name="item" value="{{ i.pk }}"><button class="button">Remover</button></form>{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="5" class="cx-muted">Inclua os procedimentos realizados.</td></tr>{% endfor %}
+  <tr><td colspan="2"><strong>Total</strong></td><td><strong>R$ {{ guide.total|money_pt }}</strong></td><td>{% if guide.glosa %}R$ {{ guide.glosa|money_pt }}{% endif %}</td><td></td></tr></tbody></table></div>
+  {% if guide.status == 'open' %}
+  <article class="cx-card"><h2>Incluir procedimento</h2><form method="post" class="cx-form">{% csrf_token %}<input type="hidden" name="action" value="item">
+    <label>Da tabela do convênio<select name="procedure"><option value="">— digitar outro abaixo —</option>{% for p in procedures %}<option value="{{ p.pk }}">{{ p }} · R$ {{ p.price|money_pt }}</option>{% endfor %}</select></label>
+    <label>Ou procedimento fora da tabela<input name="name" maxlength="180"></label>
+    <div class="cx-grid"><label>Dente/região<input name="tooth" maxlength="20"></label><label>Valor (R$) — em branco usa o da tabela<input name="amount" inputmode="decimal"></label></div>
+    <button class="button primary">Incluir</button></form></article>
+  <article class="cx-card"><h2>Enviar ao convênio</h2><form method="post" class="cx-form">{% csrf_token %}<input type="hidden" name="action" value="send"><label>Número da guia<input name="number" maxlength="40" value="{{ guide.number }}"></label><button class="button primary">Marcar como enviada</button></form></article>
+  {% else %}
+  <article class="cx-card"><h2>Pagamento e glosas</h2><p class="cx-muted">Informe o valor glosado de cada procedimento (0 se pago inteiro).</p>
+    <form method="post" class="cx-form">{% csrf_token %}<input type="hidden" name="action" value="pay">
+    {% for i in items %}<div class="cx-grid"><label>{{ i.procedure }} — glosa (R$)<input name="glosa_{{ i.pk }}" inputmode="decimal" value="{{ i.glosa_amount|floatformat:'2' }}"></label><label>Motivo<input name="motivo_{{ i.pk }}" maxlength="200" value="{{ i.glosa_reason }}"></label></div>{% endfor %}
+    <label>Data do pagamento<input type="date" name="paid_on" value="{{ guide.paid_on|date:'Y-m-d'|default:today|date:'Y-m-d' }}"></label>
+    <button class="button primary">Registrar pagamento</button></form>{% if guide.paid_on %}<p>Pago em {{ guide.paid_on|date:'d/m/Y' }}: <strong>R$ {{ guide.paid_amount|money_pt }}</strong></p>{% endif %}</article>
+  {% endif %}
+</section>
+{% endblock %}

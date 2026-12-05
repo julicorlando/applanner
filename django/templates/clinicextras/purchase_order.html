@@ -1,0 +1,20 @@
+{% extends "base.html" %}{% load display_pt %}
+{% block title %}Pedido #{{ order.pk }}{% endblock %}
+{% block content %}
+<section class="shell portal-page cx-page">
+  <div class="portal-heading"><div><a class="back-link" href="{% url 'extras-purchases' %}">← Compras</a><h1>Pedido #{{ order.pk }} · {{ order.supplier.name }}</h1><p><strong>{{ order.get_status_display }}</strong>{% if order.expected_date %} · previsão {{ order.expected_date|date:'d/m/Y' }}{% endif %}</p></div></div>
+  <div class="table-card"><table class="cx-table"><thead><tr><th>Material</th><th>Quantidade</th><th>Custo unit.</th><th>Subtotal</th><th></th></tr></thead><tbody>
+  {% for i in items %}<tr><td>{{ i.product.name }}</td><td>{{ i.quantity|floatformat:'-3' }} {{ i.product.unit_label }}</td><td>R$ {{ i.unit_cost|money_pt }}</td><td>R$ {{ i.subtotal|money_pt }}</td>
+    <td>{% if order.status == 'draft' %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="item-delete"><input type="hidden" name="item" value="{{ i.pk }}"><button class="button">Remover</button></form>{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="5" class="cx-muted">Inclua os materiais.</td></tr>{% endfor %}
+  <tr><td colspan="3"><strong>Total</strong></td><td><strong>R$ {{ order.total|money_pt }}</strong></td><td></td></tr></tbody></table></div>
+  {% if order.status == 'draft' %}<article class="cx-card"><h2>Incluir material</h2><form method="post" class="cx-form">{% csrf_token %}<input type="hidden" name="action" value="item">
+    <div class="cx-grid"><label>Material<select name="product">{% for p in products %}<option value="{{ p.pk }}">{{ p.name }} (saldo {{ p.stock|floatformat:'-3' }})</option>{% endfor %}</select></label><label>Quantidade<input name="quantity" inputmode="decimal" required></label><label>Custo unitário (R$)<input name="unit_cost" inputmode="decimal"></label></div>
+    <button class="button primary">Incluir</button></form></article>
+  <article class="cx-card"><h2>Fazer o pedido</h2><form method="post" class="cx-form">{% csrf_token %}<input type="hidden" name="action" value="send"><label>Previsão de entrega (opcional)<input type="date" name="expected_date" min="{{ today|date:'Y-m-d' }}"></label><div class="cx-row"><a class="button" href="{{ whatsapp }}" target="_blank" rel="noopener">Enviar lista pelo WhatsApp</a><button class="button primary">Marcar como pedido feito</button></div></form></article>{% endif %}
+  {% if order.status == 'sent' or order.status == 'draft' %}<div class="cx-row">{% if order.status == 'sent' %}<a class="button" href="{{ whatsapp }}" target="_blank" rel="noopener">Reenviar lista pelo WhatsApp</a>{% endif %}
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="receive"><button class="button primary">Recebido: dar entrada no estoque</button></form>
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="cancel"><button class="button">Cancelar pedido</button></form></div>{% endif %}
+  {% if order.bill_id %}<p class="cx-muted">Conta a pagar criada: <a href="{% url 'extras-bills' %}">ver contas</a>.</p>{% endif %}
+</section>
+{% endblock %}
