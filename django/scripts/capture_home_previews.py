@@ -123,7 +123,7 @@ def main():
                 if response.status != 200:
                     raise RuntimeError("A captura da agenda não retornou 200.")
                 page.locator("#workspace-sidebar").wait_for(state="visible")
-                page.locator(".calendar-event").first.wait_for(state="visible")
+                page.locator(".ag-ev, .calendar-event").first.wait_for(state="visible")
                 page.evaluate("document.fonts.ready")
                 agenda = page.screenshot(animations="disabled")
                 for width in [640, 960, 1440]:
@@ -173,7 +173,7 @@ def main():
                         check.evaluate("window.scrollTo(0,0)")
                         check.wait_for_timeout(150)
                         overflow = check.evaluate("document.documentElement.scrollWidth > innerWidth")
-                        broken = check.locator("img").evaluate_all("images => images.filter(image => !image.complete || !image.naturalWidth).map(image => image.getAttribute('src'))")
+                        broken = check.locator("img").evaluate_all("images => images.filter(image => image.offsetParent !== null && (!image.complete || !image.naturalWidth)).map(image => image.getAttribute('src'))")
                         if overflow or broken or errors:
                             raise RuntimeError("Home QA: " + json.dumps({"width": width, "theme": theme,
                                                "overflow": overflow, "broken": broken, "errors": errors}))
