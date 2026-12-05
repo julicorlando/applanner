@@ -126,3 +126,5 @@ body.landing-home .clinic-note{margin:34px 0 0;font-size:.8rem;color:var(--cs-mu
   body.landing-home .clinic-thumbs button{font-size:.78rem;padding:7px 11px}
 }
 @media (prefers-reduced-motion:reduce){body.landing-home .clinic-show{transition:none}}
+body.landing-home .clinic-show .clinic-actions .button.ghost{background:var(--cs-card)!important;color:var(--cs-ink)!important;border:1px solid var(--cs-line)!important}
+body.landing-home .clinic-show[data-active="fisio"] .clinic-phone{box-shadow:0 0 0 1px var(--cs-line),0 26px 50px -18px rgb(0 0 0/.7)}
