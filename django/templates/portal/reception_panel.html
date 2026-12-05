@@ -10,13 +10,13 @@
     <nav class="rp-actions" aria-label="Ações rápidas">
       {% if can_schedule %}<a class="rp-btn is-primary" href="{% url 'portal-resource-create' 'agenda' 'agendamentos' %}">Novo agendamento</a>{% endif %}
       {% if dental %}<a class="rp-btn" href="{% url 'dental-patient-create' %}?next={{ request.path|urlencode }}">Novo paciente</a>{% elif can_schedule %}<a class="rp-btn" href="{% url 'portal-resource-create' 'agenda' 'clientes' %}">Novo cliente</a>{% endif %}
-      <a class="rp-btn" href="{% url 'operation-calendar' %}">Agenda</a>
+      <a class="rp-btn" href="{% url 'operation-calendar' %}">Agenda</a>{% if can_schedule %}<a class="rp-btn" href="{% url 'operation-today' %}" title="Iniciar, concluir e marcar faltas">Atendimentos do dia</a>{% endif %}
     </nav>
   </header>
 
   <form class="rp-search" method="get" action="{% if dental %}{% url 'dental-assessments' %}{% else %}{% url 'portal-resource-list' 'agenda' 'clientes' %}{% endif %}" role="search">
     <label for="rp-q">Buscar paciente</label>
-    <div><input id="rp-q" type="search" name="q" placeholder="Nome, telefone ou e-mail" autofocus><button class="rp-btn is-primary" type="submit">Buscar</button></div>
+    <div><input id="rp-q" type="search" name="q" data-patient-suggest placeholder="Nome, telefone ou e-mail" autofocus><button class="rp-btn is-primary" type="submit">Buscar</button></div>
   </form>
 
   {% if offline_available %}<aside id="rp-offline" class="rp-offline" data-shell="{% url 'clinical-offline-shell' %}" hidden aria-live="polite">

@@ -123,6 +123,9 @@ def cash(request):
     if request.user.role=="reception":
         raise PermissionDenied("A recepção não possui acesso à gestão do caixa.")
     tenant=_tenant(request)
+    from healthcare.navigation import dental_workspace
+    if request.method=="GET" and dental_workspace(tenant):
+        return redirect("clinic-cash-panel")  # clínica odontológica: um só caixa, o Caixa do dia
     from core.unit_scope import selected_unit
     from .advanced_services import move_cash,cash_balance
     unit=selected_unit(request,tenant)

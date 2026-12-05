@@ -91,14 +91,15 @@ class PatientRecordTests(TestCase):
         self.patient.refresh_from_db()
         self.assertEqual(str(self.patient.birth_date), "1990-03-14")
 
-    def test_patient_list_has_schedule_record_and_edit_actions(self):
+    def test_patient_list_is_the_single_roster_with_schedule_record_and_edit_actions(self):
         self.client.force_login(self.owner)
-        response = self.client.get(reverse("portal-resource-list", args=["agenda", "clientes"]))
-        if response.status_code != 200:
+        response = self.client.get(reverse("portal-resource-list", args=["agenda", "clientes"]), {"q": "Pac"})
+        if response.status_code == 403:
             self.skipTest("Lista de clientes indisponível para este plano de teste.")
+        self.assertRedirects(response, reverse("dental-assessments") + "?q=Pac#pacientes", fetch_redirect_response=False)
+        response = self.client.get(reverse("dental-assessments"))
         self.assertContains(response, self.url())
-        self.assertContains(response, ">Prontuário<")
-        self.assertContains(response, f"?customer={self.patient.pk}")
+        self.assertContains(response, reverse("dental-patient-edit", args=[self.patient.pk]))
         self.assertNotContains(response, "Histórico e preferências")
 
 

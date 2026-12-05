@@ -121,6 +121,8 @@ def settings(request):
             continue
         links = []
         for resource, config in PORTAL_MODULES[slug]["resources"].items():
+            if dental_workspace(tenant) and (slug, resource) in {("financeiro", "caixa"), ("financeiro", "pdv"), ("financeiro", "produtos")}:
+                continue  # a clínica usa o Caixa do dia e o Estoque de Mais recursos
             if (slug, resource) in routes:
                 links.append(
                     {
@@ -156,8 +158,8 @@ def settings(request):
         account.extend(
             [
                 {
-                    "title": "Plano e assinatura",
-                    "url": reverse("billing-subscription-status"),
+                    "title": "Plano ApPlanner: mensalidade, upgrade e profissionais",
+                    "url": reverse("billing-plan-hub"),
                 },
                 {"title": "Acesso da recepção e nomes da equipe", "url": reverse("reception-access")},
                 {
@@ -190,7 +192,6 @@ def settings(request):
         account.extend(
             {"title": title, "url": reverse(route)}
             for title, route in [
-                ("Configuração por unidade", "unit-schedule-settings"),
                 ("Expedientes em massa", "bulk-work-schedule"),
                 ("Primeiros passos", "portal-setup"),
                 ("Diagnóstico da operação", "portal-diagnostics"),

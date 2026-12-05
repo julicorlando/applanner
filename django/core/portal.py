@@ -1374,6 +1374,17 @@ def resource_list(request,module_slug,resource_slug):
     module,resource,model=_resource(module_slug,resource_slug)
     if not _role_resource_visible(request.user,module_slug,resource_slug):
         raise PermissionDenied("A recepção possui apenas os acessos operacionais autorizados.")
+    if resource_slug=="clientes" and module_slug=="agenda":
+        # Clínica odontológica: uma só lista de pacientes, a do prontuário (busca, cadastro e agendar).
+        from healthcare.patient_record import access as dental_record_access
+        try:
+            dental_record_access(request.user)
+        except PermissionDenied:
+            pass
+        else:
+            from urllib.parse import urlencode
+            keep={k:v for k,v in (("q",request.GET.get("q","").strip()),("inativos",request.GET.get("inativos",""))) if v}
+            return redirect(reverse("dental-assessments")+("?"+urlencode(keep) if keep else "")+"#pacientes")
     if resource.get("custom_list")=="arena_games":
         return redirect("arena-games")
     if resource.get("custom_list")=="arena_commands":
