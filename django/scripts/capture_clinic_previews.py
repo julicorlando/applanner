@@ -39,8 +39,7 @@ PHYSIO_PATIENTS = [
     ("Luiza Martins Queiroz", "81992340005"), ("André Luiz Carvalho", "81992340006"),
 ]
 HIDE = """
-.help-widget,#help-widget,.hw-launcher,[data-help-widget],.pwa-install,.install-banner,#pwa-install,
-.app-install-banner,[data-install-banner],.due-popup,#due-popup,.billing-due-popup{display:none!important}
+.help-fab,.help-dialog,.app-install-strip,[data-app-install-strip],.due-popup,#due-popup,.billing-due-popup{display:none!important}
 *{caret-color:transparent!important}
 """
 
@@ -91,23 +90,25 @@ def main():
         server = make_server("127.0.0.1", 8766, StaticFilesHandler(get_wsgi_application()))
         threading.Thread(target=server.serve_forever, daemon=True).start()
         shots = [
-            # name, clinic, user key, url, wait selector, mobile
-            ("odonto-prontuario", dental, "doctor", dental["urls"]["assessment"], "main", False),
-            ("odonto-paciente", dental, "doctor", dental["urls"]["record"], "main", False),
-            ("odonto-recepcao", dental, "owner", dental["urls"]["reception"], "main", False),
-            ("odonto-agenda", dental, "owner", dental["urls"]["calendar"], ".calendar-event", False),
-            ("odonto-dashboard", dental, "owner", dental["urls"]["dashboard"], "main", False),
-            ("odonto-recepcao-celular", dental, "owner", dental["urls"]["reception"], "main", True),
-            ("fisio-avaliacao", physio, "doctor", physio["urls"]["assessment"], "main", False),
-            ("fisio-agenda", physio, "owner", physio["urls"]["calendar"], ".calendar-event", False),
-            ("fisio-dashboard", physio, "owner", physio["urls"]["dashboard"], "main", False),
-            ("fisio-avaliacao-celular", physio, "doctor", physio["urls"]["assessment"], "main", True),
+            # name, clinic, user key, url, wait selector, mobile, clip selector
+            ("odonto-prontuario", dental, "doctor", dental["urls"]["assessment"], "main", False, None),
+            ("odonto-odontograma", dental, "doctor", dental["urls"]["assessment"], ".odontogram", False, ".da-chart"),
+            ("odonto-recepcao", dental, "owner", dental["urls"]["reception"], "main", False, None),
+            ("odonto-agenda", dental, "owner", dental["urls"]["calendar"], "main", False, None),
+            ("odonto-dashboard", dental, "owner", dental["urls"]["dashboard"], "main", False, None),
+            ("odonto-odontograma-celular", dental, "doctor", dental["urls"]["assessment"], ".odontogram", True, ".da-chart"),
+            ("odonto-recepcao-celular", dental, "owner", dental["urls"]["reception"], ".rp-day", True, ".rp-day"),
+            ("fisio-avaliacao", physio, "doctor", physio["urls"]["assessment"], "main", False, None),
+            ("fisio-mapa", physio, "doctor", physio["urls"]["assessment"], "#pa-body-maps", False, "PARENT:#pa-body-maps"),
+            ("fisio-agenda", physio, "owner", physio["urls"]["calendar"], "main", False, None),
+            ("fisio-dashboard", physio, "owner", physio["urls"]["dashboard"], "main", False, None),
+            ("fisio-mapa-celular", physio, "doctor", physio["urls"]["assessment"], "#pa-body-maps", True, "PARENT:#pa-body-maps"),
         ]
         only = set(filter(None, os.environ.get("CAPTURE_ONLY", "").split(",")))
         try:
             with sync_playwright() as playwright:
                 browser = playwright.chromium.launch()
-                for name, clinic, who, url, selector, mobile in shots:
+                for name, clinic, who, url, selector, mobile, clip in shots:
                     if only and name not in only:
                         continue
                     options = (dict(viewport={"width": 390, "height": 844}, device_scale_factor=2,
@@ -137,8 +138,20 @@ def main():
                         height: document.documentElement.scrollHeight})""")
                     print("APPLANNER_SHOT " + json.dumps({"name": name, "status": response.status,
                           "errors": errors, **info}, ensure_ascii=False), flush=True)
-                    picture = page.screenshot(animations="disabled")
-                    for width in ([780] if mobile else [1440, 960]):
+                    if clip and clip.startswith("PARENT:"):
+                        target = page.locator(clip[7:]).first.locator("xpath=ancestor-or-self::section[1]")
+                    elif clip:
+                        target = page.locator(clip).first
+                    if clip:
+                        target.scroll_into_view_if_needed()
+                        page.wait_for_timeout(300)
+                        picture = target.screenshot(animations="disabled")
+                    else:
+                        picture = page.screenshot(animations="disabled")
+                    with Image.open(io.BytesIO(picture)) as probe:
+                        native = probe.width
+                    sizes = [780] if mobile else ([1440, 960] if native >= 1400 else [min(native, 1200), min(native, 800)])
+                    for width in sorted(set(sizes), reverse=True):
                         output_image(f"clinic-{name}-{STAMP}-{width}.webp", picture, width)
                     context.close()
                 browser.close()
@@ -204,7 +217,11 @@ def build_clinic(kind):
                                              start_time=time(12), end_time=time(13), label="Almoço")
     TenantScheduleSettings.objects.create(tenant=tenant, minimum_notice_minutes=0)
     people = DENTAL_PATIENTS if dental else PHYSIO_PATIENTS
-    patients = [Customer.objects.create(tenant=tenant, name=n, phone=p, email=f"paciente{i}@example.test")
+    from datetime import date
+    patients = [Customer.objects.create(tenant=tenant, name=n, phone=p, email=f"paciente{i}@example.test",
+                                        birth_date=date(1980 + i * 3, (i % 12) + 1, 10 + i), street="Rua Demonstração",
+                                        address_number=str(100 + i), district="Boa Viagem", city="Recife",
+                                        state="PE", postal_code="51000-000")
                 for i, (n, p) in enumerate(people, 1)]
     tz = ZoneInfo(tenant.timezone)
     now = timezone.now().astimezone(tz)
