@@ -73,6 +73,9 @@ def main():
         from django.test import Client
         from playwright.sync_api import sync_playwright
 
+        import billing.entitlements as entitlements
+        # Demo clinics show a two-professional team; the paid-seat rule is not what we are filming.
+        entitlements.validate_professional_capacity = lambda professional: None
         call_command("migrate", verbosity=0, interactive=False)
         call_command("seed_modules", preserve_existing=True, verbosity=0)
         dental = build_clinic("odontologia")
