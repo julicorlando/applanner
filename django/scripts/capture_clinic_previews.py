@@ -86,6 +86,8 @@ def main():
             client.force_login(user)
             return client.cookies[settings.SESSION_COOKIE_NAME].value
 
+        cookies = {(clinic["tenant"].pk, who): cookie_for(clinic[who])
+                   for clinic in (dental, physio) for who in ("owner", "doctor", "reception")}
         server = make_server("127.0.0.1", 8766, StaticFilesHandler(get_wsgi_application()))
         threading.Thread(target=server.serve_forever, daemon=True).start()
         shots = [
@@ -117,7 +119,7 @@ def main():
                                   if urlsplit(route.request.url).hostname in {"127.0.0.1", "localhost"}
                                   else route.abort())
                     context.add_cookies([{"name": settings.SESSION_COOKIE_NAME,
-                                          "value": cookie_for(clinic[who]), "url": BASE}])
+                                          "value": cookies[(clinic["tenant"].pk, who)], "url": BASE}])
                     context.add_init_script("try{localStorage.setItem('applanner-theme','light')}catch(e){}")
                     page = context.new_page()
                     errors = []
