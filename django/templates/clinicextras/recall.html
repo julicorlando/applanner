@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Retorno automático{% endblock %}
+{% block content %}
+<section class="shell portal-page cx-page">
+  <div class="portal-heading"><div><a class="back-link" href="{% url 'extras-hub' %}">← Mais recursos</a><h1>Retorno automático</h1>
+    <p>Pacientes há {{ cfg.months }} meses ou mais sem atendimento e sem consulta marcada. Envie o convite agora ou deixe o sistema enviar sozinho pelo WhatsApp da clínica.</p></div></div>
+  {% if manager %}<details class="cx-card"><summary><strong>Configurar</strong> · {% if cfg.auto %}envio automático ligado{% else %}envio automático desligado{% endif %}</summary>
+    <form method="post" class="cx-form">{% csrf_token %}<input type="hidden" name="action" value="settings">
+      <div class="cx-grid"><label>Chamar depois de (meses)<input type="number" name="months" min="1" max="36" value="{{ cfg.months }}"></label>
+      <label>Enviar a partir de<select name="hour">{% for h in hours %}<option value="{{ h }}"{% if h == cfg.hour %} selected{% endif %}>{{ h }}h</option>{% endfor %}</select></label>
+      <label>Máximo por dia<input type="number" name="daily_limit" min="1" max="200" value="{{ cfg.daily_limit }}"></label></div>
+      <label>Mensagem<textarea name="message" rows="4" maxlength="1000">{{ cfg.message }}</textarea></label>
+      <p class="cx-muted">{% for v, d in variables %}<code>{{ v }}</code> {{ d }}{% if not forloop.last %} · {% endif %}{% endfor %}</p>
+      <label class="cx-toggle"><input type="checkbox" name="auto"{% if cfg.auto %} checked{% endif %}><span><strong>Enviar automaticamente</strong><small>Uma vez por paciente a cada nova data de última consulta.</small></span></label>
+      <label class="cx-toggle"><input type="checkbox" name="consent_only"{% if cfg.consent_only %} checked{% endif %}><span><strong>Só para quem aceitou receber mensagens</strong><small>Recomendado (LGPD).</small></span></label>
+      <button class="button primary">Salvar</button></form></details>{% endif %}
+  <div class="table-card"><table class="cx-table"><thead><tr><th>Paciente</th><th>Última consulta</th><th>Tempo</th><th></th></tr></thead><tbody>
+  {% for c in rows %}<tr><td><a href="{% url 'dental-patient-record' c.pk %}">{{ c.name }}</a>{% if not c.consent_marketing %}<br><small class="cx-muted">sem aceite de mensagens</small>{% endif %}</td><td>{{ c.last_visit|date:'d/m/Y' }}</td><td>{{ c.months_away }} meses</td>
+    <td>{% if c.already %}<span class="cx-badge is-ok">Convite enviado</span>{% else %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="send"><input type="hidden" name="customer" value="{{ c.pk }}"><button class="button">Enviar convite</button></form>{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="4" class="cx-muted">Nenhum paciente para retorno agora.</td></tr>{% endfor %}</tbody></table></div>
+</section>
+{% endblock %}

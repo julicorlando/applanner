@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Mais recursos{% endblock %}
+{% block content %}
+<section class="shell portal-page cx-page">
+  <div class="portal-heading"><div><h1>Mais recursos</h1><p>Recursos opcionais ligados pela clínica.</p></div>
+    {% if manager %}<div class="actions"><a class="button" href="{% url 'extras-features' %}">Ligar ou desligar recursos</a></div>{% endif %}</div>
+  {% if links %}<div class="cx-grid">{% for link in links %}<a class="cx-card" href="{{ link.url }}" style="text-decoration:none;color:inherit"><span class="cx-muted">{{ link.group }}</span><h2>{{ link.label }}</h2><span class="cx-muted">{{ link.description }}</span></a>{% endfor %}</div>
+  {% else %}<article class="cx-card"><p>Nenhum recurso opcional ligado ainda.{% if manager %} Escolha em <a href="{% url 'extras-features' %}">Ligar ou desligar recursos</a>.{% else %} O gestor escolhe quais usar.{% endif %}</p></article>{% endif %}
+  <p class="cx-muted">Periograma e ficha de ortodontia, quando ligados, aparecem dentro do prontuário de cada paciente.</p>
+</section>
+{% endblock %}

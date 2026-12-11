@@ -1,0 +1,25 @@
+{% extends "base.html" %}{% load display_pt %}
+{% block title %}Nota fiscal de serviço{% endblock %}
+{% block content %}
+<section class="shell portal-page cx-page">
+  <div class="portal-heading"><div><a class="back-link" href="{% url 'extras-hub' %}">← Mais recursos</a><h1>Nota fiscal de serviço (NFS-e)</h1>
+    <p>Emissão pelo Emissor Nacional da NFS-e, com o certificado A1 da clínica. Comece em <strong>Homologação</strong> para testar; depois troque para Produção.</p></div></div>
+  {% if manager %}<details class="cx-card"{% if not config or form.errors %} open{% endif %}><summary><strong>Dados fiscais da clínica</strong>{% if config %} · {{ config.get_environment_display }}{% endif %}</summary>
+    <form method="post" class="cx-form">{% csrf_token %}<input type="hidden" name="action" value="settings">{{ form.as_p }}<button class="button primary">Salvar dados fiscais</button></form>
+    {% if config %}<form method="post" enctype="multipart/form-data" class="cx-form">{% csrf_token %}<input type="hidden" name="action" value="certificate"><h3>Certificado A1 da clínica (CNPJ)</h3>
+      {% if config.certificate_expires_at %}<p class="cx-muted">Válido até {{ config.certificate_expires_at|date:'d/m/Y' }}</p>{% endif %}
+      <label>Arquivo .pfx/.p12<input type="file" name="certificate" required></label><label>Senha<input type="password" name="password" autocomplete="off"></label><button class="button">Salvar certificado</button></form>{% endif %}</details>{% endif %}
+  {% if config and config.certificate_encrypted %}<article class="cx-card"><h2>Emitir nota</h2>
+    <form method="post" class="cx-form">{% csrf_token %}<input type="hidden" name="action" value="emit">
+      <div class="cx-grid"><label>Paciente (tomador)<select name="customer"><option value="">Sem identificar o tomador</option>{% for c in patients %}<option value="{{ c.pk }}"{% if preselect == c.pk|stringformat:'s' %} selected{% endif %}>{{ c.name }}</option>{% endfor %}</select><span class="helptext">Com CPF cadastrado, ele aparece na nota.</span></label>
+      <label>Valor (R$)<input name="amount" inputmode="decimal" required value="{{ prefill_amount }}"></label><label>Data do serviço<input type="date" name="service_date" value="{{ today|date:'Y-m-d' }}" max="{{ today|date:'Y-m-d' }}"></label></div>
+      <label>Descrição<input name="description" maxlength="600" value="{{ config.service_description }}"></label>
+      <button class="button primary">Emitir NFS-e</button></form></article>
+  {% elif not manager %}<article class="cx-card"><p>O gestor precisa completar os dados fiscais e o certificado da clínica.</p></article>{% endif %}
+  <div class="table-card"><table class="cx-table"><thead><tr><th>Data</th><th>Paciente</th><th>Valor</th><th>Situação</th><th></th></tr></thead><tbody>
+  {% for r in rows %}<tr><td>{{ r.service_date|date:'d/m/Y' }}</td><td>{{ r.customer.name|default:'—' }}</td><td>R$ {{ r.amount|money_pt }}</td>
+    <td>{% if r.status == 'authorized' %}<span class="cx-badge is-ok">Nº {{ r.number }}</span>{% if r.environment != 'production' %} <small class="cx-muted">(teste)</small>{% endif %}{% elif r.status == 'error' %}<span class="cx-badge is-late">Erro</span><br><small class="cx-muted">{{ r.error }}</small>{% else %}<span class="cx-badge">Pendente</span>{% endif %}</td>
+    <td>{% if r.status == 'authorized' %}<a href="{% url 'extras-nfse-file' r.pk 'pdf' %}">PDF</a> · <a href="{% url 'extras-nfse-file' r.pk 'xml' %}">XML</a>{% else %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="retry"><input type="hidden" name="invoice" value="{{ r.pk }}"><button class="button">Tentar de novo</button></form>{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="5" class="cx-muted">Nenhuma nota emitida.</td></tr>{% endfor %}</tbody></table></div>
+</section>
+{% endblock %}
