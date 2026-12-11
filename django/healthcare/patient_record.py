@@ -37,6 +37,7 @@ from .evolution_services import (can_rectify, clean_fields, create_draft, delete
                                  rectify_note, save_plan, update_draft, void, void_note)
 from .models import DentalAssessment, MedicalRecordAccessLog, MedicalRecordEntry
 from .navigation import dental_workspace, shell_context
+from finance.reception_permissions import is_manager
 from .services import _ip_hash, assert_clinical_access
 
 CLINIC_TEAM = {"owner", "tenant-admin", "manager", "reception"}
@@ -78,12 +79,12 @@ def access(user):
 
 
 def shared_patients(user):
-    """Patients this user may open: each dentist sees their own; the front desk and managers see all."""
+    """Managers and the front desk see the clinic roster; clinicians see assigned patients."""
     try:
         tenant, clinical = access(user)
     except PermissionDenied:
         return Customer.objects.none()
-    if clinical:
+    if clinical and not is_manager(user):
         from .patient_scope import patients_for
         return patients_for(user)
     return Customer.objects.filter(tenant=tenant)
@@ -216,7 +217,8 @@ def build_timeline(*, tenant, patient, user, ip="", clinical=False, audit=False,
     days = defaultdict(lambda: {"records": [], "evolutions": [], "notes": [], "payments": [], "documents": []})
     assessments = DentalAssessment.objects.filter(tenant=tenant, customer=patient)
     entries = MedicalRecordEntry.objects.filter(tenant=tenant, customer=patient)
-    if clinical:
+    restrict_to_professional = clinical and not is_manager(user)
+    if restrict_to_professional:
         # A dentist sees only their own records (plus the existing scheduled cross-cover).
         from .dental_assessment_services import assessments_for
         from .services import clinical_records_for
@@ -280,7 +282,7 @@ def build_timeline(*, tenant, patient, user, ip="", clinical=False, audit=False,
             "fill": _fill("", fields.get("procedure"), fields.get("orthodontic"), fields.get("text"), day, None),
         })
     documents = ClinicalIssuedDocument.objects.filter(tenant=tenant, customer=patient, status="finalized")
-    if clinical:
+    if restrict_to_professional:
         documents = documents.filter(professional__user=user)
     for doc in (documents
                 .select_related("professional").order_by("-finalized_at")[:100]):

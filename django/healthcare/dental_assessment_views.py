@@ -14,6 +14,7 @@ from billing.entitlements import require_module
 from core.audit import append_audit
 from django.views.decorators.cache import never_cache
 from core.crypto import decrypt_text
+from finance.reception_permissions import is_manager
 from scheduling.models import Professional, Appointment
 from .patient_scope import patients_for
 from .dental_assessment_forms import AssessmentForm, TEXT_FIELDS
@@ -79,8 +80,7 @@ def assessment_list(request):
         if target:
             # Clicking a patient opens the complete record with the history of every visit.
             return redirect("dental-patient-record", pk=target.pk)
-    from .patient_record import is_clinical, team_member
-    if request.user.role == "reception" or (not is_clinical(request.user) and team_member(request.user)):
+    if is_manager(request.user) or request.user.role == "reception":
         return reception_list(request)
     rows = (
         assessments_for(request.user)
