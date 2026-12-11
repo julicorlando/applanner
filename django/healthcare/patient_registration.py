@@ -4,6 +4,7 @@ from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
+from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -23,7 +24,7 @@ REQUIRED = {
     "state": "UF",
 }
 FIELDS = ["name", "phone", "email", "cpf", "birth_date", "postal_code", "street", "address_number",
-          "address_complement", "district", "city", "state"]
+          "address_complement", "district", "city", "state", "consent_marketing"]
 
 
 def missing_registration(customer):
@@ -39,11 +40,13 @@ class PatientForm(forms.ModelForm):
         model = Customer
         fields = FIELDS
         labels = {"name": "Nome completo", "phone": "Telefone / WhatsApp", "email": "E-mail (opcional)",
+                  "consent_marketing": "Paciente autorizou mensagens da clínica",
                   "birth_date": "Data de nascimento (opcional)", "postal_code": "CEP (opcional)",
                   "address_complement": "Complemento (opcional)", "cpf": "CPF (opcional)",
                   "street": "Logradouro (opcional)", "address_number": "Número (opcional)", "district": "Bairro (opcional)"}
         widgets = {"birth_date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
-                   "state": forms.TextInput(attrs={"maxlength": 2, "style": "text-transform:uppercase"})}
+                   "state": forms.TextInput(attrs={"maxlength": 2, "style": "text-transform:uppercase"}),
+                   "consent_marketing": forms.CheckboxInput(attrs={"aria-describedby": "patient-whatsapp-help"})}
 
     def __init__(self, *args, tenant, **kwargs):
         super().__init__(*args, **kwargs)
@@ -55,7 +58,8 @@ class PatientForm(forms.ModelForm):
         for field in ("cpf", "street", "address_number", "district"):
             self.fields[field].required = False
         for field in self.fields.values():
-            field.widget.attrs.setdefault("class", "pa-input")
+            if not isinstance(field.widget, forms.CheckboxInput):
+                field.widget.attrs.setdefault("class", "pa-input")
 
     def clean_name(self):
         name = re.sub(r"\s+", " ", self.cleaned_data.get("name") or "").strip()
@@ -127,15 +131,23 @@ def patient_form(request, pk=None):
     require(request.user, "cadastro")
     patient = get_object_or_404(_editable_patients(request.user).filter(active=True), pk=pk, tenant=tenant) if pk else None
     form = PatientForm(request.POST or None, instance=patient, tenant=tenant)
+    previous_consent = patient.consent_marketing if patient else False
     if request.method == "POST" and form.is_valid():
         changed = [name for name in form.changed_data if name in FIELDS]
         row = form.save(commit=False)
         if not patient:
             row.registered_by = request.user
-        row.save()
-        append_audit(tenant=tenant, user=request.user, request=request,
-                     action="clinical.patient.completed" if patient else "clinical.patient.registered",
-                     entity_type="Customer", entity_id=row.pk, after={"fields": changed})
+        with transaction.atomic():
+            row.save()
+            append_audit(tenant=tenant, user=request.user, request=request,
+                         action="clinical.patient.completed" if patient else "clinical.patient.registered",
+                         entity_type="Customer", entity_id=row.pk, after={"fields": changed})
+            if previous_consent != row.consent_marketing:
+                append_audit(tenant=tenant, user=request.user, request=request,
+                             action="clinical.patient.marketing_consent_changed",
+                             entity_type="Customer", entity_id=row.pk,
+                             before={"consent_marketing": previous_consent},
+                             after={"consent_marketing": row.consent_marketing})
         messages.success(request, "Cadastro do paciente atualizado." if patient else "Paciente cadastrado.")
         return redirect(_return_url(request, row))
     return render(request, "healthcare/patient_registration.html", {

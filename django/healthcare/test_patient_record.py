@@ -91,6 +91,47 @@ class PatientRecordTests(TestCase):
         self.patient.refresh_from_db()
         self.assertEqual(str(self.patient.birth_date), "1990-03-14")
 
+    def test_patient_registration_saves_and_revokes_whatsapp_consent(self):
+        from core.models import AuditLog
+
+        self.client.force_login(self.reception)
+        url = reverse("dental-patient-edit", args=[self.patient.pk])
+        data = {"name": "Paciente Teste", "phone": "81999991234", "city": "Recife", "state": "PE"}
+        self.assertContains(self.client.get(url), "Paciente autorizou mensagens da clínica")
+        for authorized in (True, False):
+            with self.subTest(authorized=authorized):
+                post = {**data, "consent_marketing": "on"} if authorized else data
+                self.assertRedirects(self.client.post(url, post), self.url(), fetch_redirect_response=False)
+                self.patient.refresh_from_db()
+                self.assertEqual(self.patient.consent_marketing, authorized)
+                self.assertTrue(AuditLog.objects.filter(
+                    action="clinical.patient.marketing_consent_changed", user=self.reception,
+                    after={"consent_marketing": authorized},
+                ).exists())
+
+    def test_manager_lists_patient_records_and_registers_evolution_with_or_without_professional_link(self):
+        from accounts.models import User
+        from .evolution_models import DentalEvolution
+
+        self.save(final=True, initial_evolution="Restauração no 46.")
+        manager = User.objects.create_user(email="manager-records@example.test", role="manager", tenant=self.tenant)
+        self.client.force_login(manager)
+        outside = Customer.objects.create(tenant=self.other, name="Paciente de outra clínica")
+        for linked in (False, True):
+            with self.subTest(linked=linked):
+                if linked:
+                    self.colleague_profile.user = manager
+                    self.colleague_profile.save(update_fields=["user"])
+                self.assertRedirects(self.client.get(reverse("clinical-dashboard")), reverse("dental-assessments"))
+                self.assertContains(self.client.get(reverse("dental-assessments")), self.url())
+                self.assertContains(self.client.get(self.url()), "Restauração no 46.")
+                self.assertEqual(self.client.get(self.url(outside)).status_code, 404)
+                response = self.client.post(self.url(), {
+                    "action": "evolution", "procedure": "Registro de evolução.", "finish": "1",
+                })
+                self.assertRedirects(response, self.url() + "#evolucao", fetch_redirect_response=False)
+        self.assertEqual(DentalEvolution.objects.filter(customer=self.patient, status="finalized").count(), 2)
+
     def test_patient_list_is_the_single_roster_with_schedule_record_and_edit_actions(self):
         self.client.force_login(self.owner)
         response = self.client.get(reverse("portal-resource-list", args=["agenda", "clientes"]), {"q": "Pac"})

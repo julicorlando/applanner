@@ -55,6 +55,10 @@ def dashboard(request):
         return render(request,"healthcare/clinical_setup.html",{
             "reason":"module","tenant":tenant,"clinical_access":False,
         })
+    if user.role == "manager" and clinical_destination(tenant) == "dental-assessments" and request.method in {"GET", "HEAD"}:
+        from .patient_record import access
+        access(user)
+        return redirect("dental-assessments")
     activation_form = None
     if user.role in {"owner", "tenant-admin"} and not user.is_superuser:
         activation_form = ClinicalActivationForm(request.POST if request.method == "POST" else None, user=user)
