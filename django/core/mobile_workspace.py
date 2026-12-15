@@ -6,6 +6,7 @@ def navigation(request):
     user=getattr(request,'user',None)
     if not user or not user.is_authenticated or not (request.path=='/' or request.path.startswith(('/app/','/master/','/billing/'))):
         return {}
+    from .barber_reception import is_barber_reception, shortcuts
     if getattr(request,'billing_locked',False):
         items=[{'title':'Pagamento','icon':'card','url':reverse('billing-subscription-status')}]
     elif (request.path=='/' or request.path.startswith('/master/')) and user.is_superuser:
@@ -13,6 +14,11 @@ def navigation(request):
                {'title':'Empresas','icon':'users','url':reverse('master-resource-list',args=['empresas'])},
                {'title':'Financeiro','icon':'card','url':reverse('master-finance-dashboard')},
                {'title':'WhatsApp','icon':'chat','url':reverse('master-whatsapp')}]
+    elif is_barber_reception(user):
+        links = shortcuts(user)
+        items = [{"title": "Recepção", "icon": "home", "url": reverse("reception-panel")}]
+        items.extend({"title": title, "url": url, "icon": icon}
+                     for title, url, icon in links if title in {"Buscar clientes", "Vendas de produtos", "Caixa do dia"})
     elif user.role=='professional':
         items=[{'title':'Minha agenda','icon':'calendar','url':reverse('professional-area')}]
     else:

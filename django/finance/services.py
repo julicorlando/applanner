@@ -75,6 +75,12 @@ def create_sale(
     }
     if len(locked_products)!=len(product_ids):
         raise ValidationError("Um ou mais produtos não foram encontrados.")
+    from core.barber_reception import assigned_unit, is_barber_reception
+    if is_barber_reception(user):
+        assigned = assigned_unit(user)
+        if (not assigned or assigned.tenant_id != tenant.pk or unit != assigned
+                or any(product.unit_id not in (None, assigned.pk) for product in locked_products.values())):
+            raise ValidationError("A venda deve usar os produtos disponíveis na sua unidade.")
 
     # A segunda checagem acontece depois do lock dos produtos. Em duas requisições
     # simultâneas com a mesma chave, a segunda só prossegue depois da primeira.

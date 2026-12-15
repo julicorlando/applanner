@@ -171,7 +171,7 @@ Esta Política segue a lei brasileira, em especial a LGPD, o Marco Civil da Inte
 Versão: 1.0 · Vigência a partir de: [DATA]"""
 
 MANAGERS = {"owner", "tenant-admin"}
-STAFF = {"owner", "tenant-admin", "manager", "reception", "professional"}
+STAFF = {"owner", "tenant-admin", "manager", "reception", "professional", "barber-manager"}
 
 
 def applies_to(user):
@@ -197,17 +197,23 @@ def blocks_for(user, document):
     """Declarations shown to this person, by profile (section 8). Each block: role, intro and the boxes to tick."""
     version = document.version
     blocks = []
+    from core.barber_reception import business_labels
+    tenant = user.tenant
+    business, people = business_labels(tenant) if tenant else ("A Empresa", "clientes")
+    clinical = business == "A Clínica"
+    if clinical:
+        people = "Pacientes"
+    team = "Usuários" if clinical else "usuários"
     if user.role in MANAGERS:
-        tenant = user.tenant
         blocks.append({"role": "empresa", "title": "Aceite da empresa (representante legal)",
             "intro": (f"Declaro que represento legalmente a empresa {tenant.name}, CNPJ/CPF {tenant.document or 'não informado'}, "
                       f"e que li e aceito a {TITLE}, versão {version}."),
-            "items": ["A Clínica é a Controladora dos dados de seus Pacientes e responde pela base legal de cada tratamento.",
-                      "A Clínica só registrará consentimentos que os Pacientes realmente deram e guardará a prova.",
-                      "A Clínica responde pelos atos de seus Usuários e removerá o acesso de quem sair da equipe.",
-                      "A Clínica confere seu caixa e cuida de suas obrigações fiscais e contábeis."]})
-    registration = _registration(user) if user.role in STAFF else None
-    if registration is not None or user.role == "professional":
+            "items": [f"{business} é a Controladora dos dados de seus {people} e responde pela base legal de cada tratamento.",
+                      f"{business} só registrará consentimentos que os {people} realmente deram e guardará a prova.",
+                      f"{business} responde pelos atos de seus {team} e removerá o acesso de quem sair da equipe.",
+                      f"{business} confere seu caixa e cuida de suas obrigações fiscais e contábeis."]})
+    registration = _registration(user) if clinical and user.role in STAFF else None
+    if clinical and (registration is not None or user.role == "professional"):
         blocks.append({"role": "profissional", "title": "Aceite do profissional de odontologia",
             "intro": f"Eu, {_person(user)}, {registration or 'CRO não cadastrado'}, li e aceito a {TITLE}, versão {version}.",
             "items": ["Sou responsável pelo que registro no prontuário e pelos documentos clínicos que emito e assino.",
@@ -216,7 +222,7 @@ def blocks_for(user, document):
     elif user.role not in MANAGERS:
         blocks.append({"role": "usuario", "title": "Aceite do usuário (recepção e gestão)",
             "intro": f"Eu, {_person(user)}, li e aceito a {TITLE}, versão {version}.",
-            "items": ["Usarei os dados de Pacientes só para o trabalho na Clínica e manterei sigilo.",
+            "items": [f"Usarei os dados de {people} apenas para o trabalho {'no' if business.startswith('O ') else 'na'} {business[2:]} e manterei sigilo.",
                       "Meu login é pessoal e não será compartilhado.",
                       "Lançamentos e correções que eu fizer ficam registrados em meu nome."]})
     return blocks

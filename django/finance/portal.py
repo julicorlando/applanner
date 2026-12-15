@@ -2,6 +2,7 @@ from decimal import Decimal
 import secrets
 
 from django import forms
+from django.db.models import Q
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied,ValidationError
@@ -9,6 +10,8 @@ from django.shortcuts import get_object_or_404,redirect,render
 
 from accounts.permissions import require_any_capability
 from billing.segment_access import require_feature
+from core.barber_reception import is_barber_reception, today_start, unit_customers
+from core.unit_scope import selected_unit
 
 from scheduling.models import Customer,Professional
 from tenants.models import Tenant,Unit
@@ -75,30 +78,45 @@ class CashOpenForm(forms.Form):
 
 @login_required
 def pos(request):
-    require_any_capability(request.user,"finance.manage")
+    front_desk = is_barber_reception(request.user)
+    if not front_desk:
+        require_any_capability(request.user,"finance.manage")
     tenant=_tenant(request)
+    unit = selected_unit(request, tenant) if front_desk else None
     form=SaleForm(
         request.POST or None,tenant=tenant,
         initial={"idempotency_key":"sale-"+secrets.token_urlsafe(24)} if request.method!="POST" else None,
     )
+    sales = Sale.objects.filter(tenant=tenant)
+    if front_desk:
+        form.fields["unit"].queryset = Unit.objects.filter(pk=unit.pk)
+        form.fields["unit"].initial = unit
+        form.fields["unit"].disabled = True
+        form.fields["customer"].queryset = unit_customers(form.fields["customer"].queryset, unit)
+        form.fields["professional"].queryset = form.fields["professional"].queryset.filter(unit=unit)
+        form.fields["product"].queryset = form.fields["product"].queryset.filter(Q(unit=unit) | Q(unit__isnull=True))
+        for field in ("unit_price", "item_discount", "sale_discount"):
+            form.fields.pop(field)
+        sales = sales.filter(unit=unit, created_at__gte=today_start(tenant))
     if request.method=="POST" and form.is_valid():
         d=form.cleaned_data
         try:
             sale=create_sale(
                 tenant=tenant,user=request.user,
                 items=[{"product_id":d["product"].pk,"quantity":d["quantity"],
-                        "unit_price":d["unit_price"] if d["unit_price"] is not None else d["product"].sale_price,
-                        "discount":d["item_discount"] or 0}],
+                        "unit_price":d["unit_price"] if d.get("unit_price") is not None else d["product"].sale_price,
+                        "discount":d.get("item_discount") or 0}],
                 payment_method=d["payment_method"],unit=d["unit"],
                 customer=d["customer"],professional=d["professional"],
-                discount=d["sale_discount"] or 0,
+                discount=d.get("sale_discount") or 0,
                 idempotency_key=d.get("idempotency_key") or "sale-"+secrets.token_urlsafe(24),
             )
             messages.success(request,f"Venda #{sale.pk} concluída.")
             return redirect("finance-pos")
         except ValidationError as exc: form.add_error(None,exc)
     return render(request,"finance/pos.html",{
-        "form":form,"sales":Sale.objects.filter(tenant=tenant).select_related("customer","professional").order_by("-created_at")[:80],
+        "form":form,"sales":sales.select_related("customer","professional").order_by("-created_at")[:80],
+        "barber_front_desk":front_desk,
     })
 
 
@@ -119,20 +137,29 @@ def sale_cancel(request,pk):
 
 @login_required
 def cash(request):
-    require_any_capability(request.user,"finance.manage")
-    if request.user.role=="reception":
-        raise PermissionDenied("A recepção não possui acesso à gestão do caixa.")
+    front_desk = is_barber_reception(request.user)
+    if not front_desk:
+        require_any_capability(request.user,"finance.manage")
+        if request.user.role=="reception":
+            raise PermissionDenied("A recepção não possui acesso à gestão do caixa.")
     tenant=_tenant(request)
     from healthcare.navigation import dental_workspace
     if request.method=="GET" and dental_workspace(tenant):
         return redirect("clinic-cash-panel")  # clínica odontológica: um só caixa, o Caixa do dia
-    from core.unit_scope import selected_unit
     from .advanced_services import move_cash,cash_balance
     unit=selected_unit(request,tenant)
     open_session=CashSession.objects.filter(tenant=tenant,unit=unit,status=CashSession.Status.OPEN).select_related("unit","opened_by").first()
     form=CashOpenForm(request.POST or None,tenant=tenant)
+    history = CashSession.objects.filter(tenant=tenant)
+    if front_desk:
+        form.fields["unit"].queryset = Unit.objects.filter(pk=unit.pk)
+        form.fields["unit"].initial = unit
+        form.fields["unit"].disabled = True
+        history = history.filter(unit=unit, opened_at__gte=today_start(tenant))
     if request.method=="POST":
         action=request.POST.get("action")
+        if front_desk and action not in {"open", "close"}:
+            raise PermissionDenied("A recepção pode abrir e fechar o caixa do dia.")
         try:
             if action=="open" and form.is_valid():
                 opened=open_cash_session(tenant=tenant,user=request.user,**form.cleaned_data)
@@ -143,13 +170,16 @@ def cash(request):
                 move_cash(session=open_session,user=request.user,kind=request.POST.get("kind"),amount=request.POST.get("amount"),reason=request.POST.get("reason", ""),key=request.POST.get("key", ""))
                 messages.success(request,"Movimento de dinheiro registrado.")
             elif action=="close" and open_session:
-                close_cash_session(session=open_session,user=request.user,closing_amount=request.POST.get("closing_amount"),notes=request.POST.get("notes",""))
+                amount = request.POST.get("closing_amount")
+                if front_desk:
+                    amount = forms.DecimalField(min_value=0, max_digits=12, decimal_places=2).clean(amount)
+                close_cash_session(session=open_session,user=request.user,closing_amount=amount,notes=request.POST.get("notes",""))
                 messages.success(request,"Caixa fechado e conferido.")
         except (ValidationError,ValueError) as exc: messages.error(request,str(exc))
         return redirect("finance-cash")
     return render(request,"finance/cash.html",{
         "session":open_session,"form":form,"cash_balance":cash_balance(open_session) if open_session else None,"movement_key":secrets.token_urlsafe(24),
-        "history":CashSession.objects.filter(tenant=tenant).select_related("unit").order_by("-opened_at")[:50],
+        "history":history.select_related("unit").order_by("-opened_at")[:50], "barber_front_desk":front_desk,
     })
 
 

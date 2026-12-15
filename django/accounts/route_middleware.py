@@ -2,6 +2,7 @@ import re
 from django.core.exceptions import PermissionDenied
 
 from .permissions import has_capability
+from core.barber_reception import AGENDA_RESOURCES, assigned_unit, is_barber_reception
 
 
 
@@ -87,6 +88,36 @@ class CapabilityRouteMiddleware:
     def __init__(self,get_response):
         self.get_response=get_response
 
+    def process_view(self, request, view_func, view_args, view_kwargs):
+        user = request.user
+        if not is_barber_reception(user):
+            return None
+        match = request.resolver_match
+        path = request.path
+        name = match.url_name
+        if name == "availability" and path == "/api/scheduling/availability/":
+            return None
+        if path.startswith(("/api/scheduling/", "/billing/", "/master/", "/admin/")):
+            if path.startswith("/billing/") and getattr(request, "billing_locked", False):
+                return None
+            raise PermissionDenied("Esta área é reservada à gestão.")
+        if not path.startswith("/app/"):
+            return None
+        if name in {"portal-home", "reception-panel", "workspace-company-logo"}:
+            return None
+        if not assigned_unit(user):
+            raise PermissionDenied("Peça à gestão para vincular sua conta a uma unidade ativa.")
+        if name in {"portal-resource-list", "portal-resource-create", "portal-resource-edit"}:
+            if (view_kwargs.get("module_slug") == "agenda"
+                    and view_kwargs.get("resource_slug") in AGENDA_RESOURCES
+                    and has_capability(user, "agenda.manage")):
+                return None
+        if name in {"operation-search", "operation-calendar", "operation-calendar-move"} and has_capability(user, "agenda.manage"):
+            return None
+        if name in {"finance-pos", "finance-cash"}:
+            return None
+        raise PermissionDenied("Esta função não está disponível para a recepção da barbearia.")
+
     def __call__(self,request):
         user=getattr(request,"user",None)
         if user and user.is_authenticated and user.is_superuser and request.method in {"GET","HEAD"}:
@@ -108,6 +139,7 @@ class CapabilityRouteMiddleware:
             user and user.is_authenticated and not user.is_superuser
             and user.role=="reception" and request.method not in {"GET","HEAD","OPTIONS"}
             and request.path.startswith("/app/")
+            and not is_barber_reception(user)
             and not _reception_mutation_allowed(request.path)
         ):
             raise PermissionDenied(
@@ -133,6 +165,13 @@ class CapabilityRouteMiddleware:
                         "relacionamento":"engagement.manage","saude":"healthcare.manage",
                         "suporte":"support.manage",
                     }.get(parts[1])
-            if required and not has_capability(user,required):
+            barber_front_store = is_barber_reception(user) and path in {"/app/financeiro/pdv/", "/app/financeiro/caixa/"}
+            if required and not barber_front_store and not has_capability(user,required):
                 raise PermissionDenied(f"Permissão necessária: {required}")
+        if is_barber_reception(user):
+            from zoneinfo import ZoneInfo
+            from django.utils.timezone import override
+
+            with override(ZoneInfo(user.tenant.timezone or "America/Recife")):
+                return self.get_response(request)
         return self.get_response(request)

@@ -21,6 +21,7 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 
 from accounts.permissions import has_capability
 from core.audit import append_audit
+from .barber_reception import assigned_unit, is_barber_reception, shortcuts, today_start
 
 PANEL_PATH = "/app/recepcao/painel/"
 ACTIVE = {"pending", "confirmed", "waiting", "in_progress", "pending_payment"}
@@ -58,6 +59,23 @@ def panel(request):
     if user.is_superuser or not tenant or tenant.archived_at or tenant.deleted_at:
         return redirect("portal-home")
     from scheduling.models import Appointment
+    if is_barber_reception(user):
+        from datetime import timedelta
+        from django.utils.timezone import override
+
+        if request.method != "GET" and request.method != "HEAD":
+            raise PermissionDenied
+        unit = assigned_unit(user)
+        can_schedule = unit is not None and has_capability(user, "agenda.manage")
+        start = today_start(tenant)
+        rows = (Appointment.objects.filter(tenant=tenant, unit=unit, starts_at__gte=start,
+                  starts_at__lt=start + timedelta(days=1)).exclude(status="cancelled")
+                .select_related("customer", "professional", "service").order_by("starts_at"))
+        with override(start.tzinfo):
+            return render(request, "portal/barber_reception.html", {
+                "tenant": tenant, "unit": unit, "can_schedule": can_schedule,
+                "visits": list(rows[:200]) if can_schedule else [], "links": shortcuts(user),
+            })
     start, end = _bounds(tenant)
     rows = (Appointment.objects.filter(tenant=tenant, starts_at__gte=start, starts_at__lte=end)
             .exclude(status__in=["cancelled", "canceled"])

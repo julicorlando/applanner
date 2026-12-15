@@ -19,6 +19,15 @@ def navigation(request):
     if user.is_superuser and request.path.startswith('/app/'):
         from tenants.models import Tenant
         tenant = Tenant.objects.filter(pk=request.session.get('portal_tenant_id'), deleted_at__isnull=True, archived_at__isnull=True).first()
+    from .barber_reception import is_barber_business, is_barber_reception, shortcuts
+
+    barber_workspace = is_barber_business(tenant)
+    if is_barber_reception(user) and not getattr(request, "billing_locked", False):
+        items = [link("Recepção", reverse("reception-panel"), "home")]
+        items.extend(link(title, url, icon) for title, url, icon in shortcuts(user))
+        return {"workspace_groups": [{"title": "Recepção", "items": items}],
+                "workspace_tenant": tenant, "barber_workspace": True}
+
     groups = []
     if getattr(request, "billing_locked", False):
         groups = [
@@ -234,6 +243,7 @@ def navigation(request):
     return {
         **physio,
         "workspace_groups": groups,
+        "barber_workspace": barber_workspace,
         "workspace_tenant": tenant,
         "workspace_master": user.is_superuser and not request.path.startswith('/app/'),
     }

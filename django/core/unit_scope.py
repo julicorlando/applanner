@@ -1,8 +1,18 @@
+from django.core.exceptions import PermissionDenied
 from django.shortcuts import get_object_or_404
 from tenants.models import Unit
+from .barber_reception import assigned_unit, is_barber_reception
 
 
 def selected_unit(request,tenant):
+    if is_barber_reception(request.user):
+        unit = assigned_unit(request.user)
+        if unit is None or unit.tenant_id != tenant.pk:
+            raise PermissionDenied("Peça à gestão para vincular sua conta a uma unidade ativa.")
+        raw = request.GET.get("unit")
+        if raw and raw != str(unit.pk):
+            raise PermissionDenied("A recepção acessa apenas sua unidade.")
+        return unit
     key=f"operation_unit_{tenant.pk}"
     raw=request.GET.get("unit")
     if raw is not None:
@@ -41,5 +51,8 @@ def operation_unit_context(request):
     if (not tenant or not request.user.is_authenticated or not request.path.startswith("/app/")
             or getattr(request.resolver_match,"url_name",None)=="tenant-branding"):
         return {}
+    if is_barber_reception(request.user):
+        unit = assigned_unit(request.user)
+        return {"operation_units": [unit] if unit else [], "operation_selected_unit": unit}
     return {"operation_units":tenant.units.filter(active=True).order_by("-is_primary","name"),
             "operation_selected_unit":selected_unit(request,tenant)}

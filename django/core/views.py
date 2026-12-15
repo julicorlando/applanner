@@ -420,6 +420,10 @@ def professional_public(request,slug,professional_slug):
 
 def home(request):
     if request.user.is_authenticated:
+        from core.barber_reception import is_barber_reception
+        if is_barber_reception(request.user):
+            from django.shortcuts import redirect
+            return redirect("reception-panel")
         from accounts.master_access import PLATFORM_ROLES
         if not request.user.is_superuser and request.user.role in PLATFORM_ROLES:
             from django.shortcuts import redirect

@@ -19,7 +19,7 @@
       <div><dt>Cancelados</dt><dd>{{ stats.cancelled }}</dd></div><div><dt>Faltas</dt><dd>{{ stats.missed }}</dd></div>
     </dl>
     <p class="ag-hint">Resumo de {{ day|date:'d/m/Y' }}</p>
-    <div class="ag-side-links">{% if waitlist_url %}<a class="ag-btn" href="{{ waitlist_url }}">Lista de espera</a>{% endif %}<a class="ag-btn" href="{% url 'operation-today' %}">Atendimentos de hoje</a>{% if report_url %}<a class="ag-btn" href="{{ report_url }}">Relatório de agendamentos</a>{% endif %}</div>
+    <div class="ag-side-links">{% if waitlist_url %}<a class="ag-btn" href="{{ waitlist_url }}">Lista de espera</a>{% endif %}{% if barber_front_desk %}<a class="ag-btn" href="{% url 'reception-panel' %}">Atendimentos de hoje</a>{% else %}<a class="ag-btn" href="{% url 'operation-today' %}">Atendimentos de hoje</a>{% endif %}{% if report_url and not barber_front_desk %}<a class="ag-btn" href="{{ report_url }}">Relatório de agendamentos</a>{% endif %}</div>
   </section>
 
   {% if reminders %}<section class="ag-card ag-remind" aria-labelledby="ag-remind-title" data-live-agenda="reminders">
@@ -31,7 +31,7 @@
     {% for r in reminders.confirm %}<div class="ag-remind-row"><time>{{ r.start|date:'H:i' }}</time><span><strong>{{ r.patient }}</strong><small>{{ r.service }}{% if r.professional %} · {{ r.professional }}{% endif %}</small></span>{% if r.whatsapp %}<a class="ag-pill is-wa" href="{{ r.whatsapp }}" target="_blank" rel="noopener" title="Confirmar pelo WhatsApp">WhatsApp</a>{% else %}<a class="ag-pill" href="{{ r.url }}">Abrir</a>{% endif %}</div>
     {% empty %}<p class="ag-hint">Todos os agendamentos de amanhã já estão confirmados.</p>{% endfor %}
     <button type="button" class="ag-btn ag-bell" data-reminder-toggle aria-pressed="false">Avisar 15 min antes de cada horário</button>
-    <p class="ag-hint" data-reminder-help>Com o aviso ligado, esta tela mostra um alerta (e uma notificação do computador, se você permitir) 15 minutos antes de cada paciente.</p>
+    <p class="ag-hint" data-reminder-help>Com o aviso ligado, esta tela mostra um alerta (e uma notificação do computador, se você permitir) 15 minutos antes de cada atendimento.</p>
   </section>
   {{ reminders.alarms|json_script:"ag-alarms-data" }}{% endif %}
 

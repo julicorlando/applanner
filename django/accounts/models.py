@@ -25,6 +25,10 @@ class UserManager(BaseUserManager):
 class User(AbstractUser):
     username=None
     tenant=models.ForeignKey("tenants.Tenant",null=True,blank=True,on_delete=models.CASCADE,related_name="users")
+    reception_unit=models.ForeignKey(
+        "tenants.Unit", null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="reception_users", verbose_name="Unidade da recepção",
+    )
     email=models.EmailField(unique=True)
     role=models.CharField(max_length=60,default="user",db_index=True)
     must_change_password=models.BooleanField(default=False)

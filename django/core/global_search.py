@@ -24,6 +24,19 @@ def search(request):
     tenant = _require_tenant(request)
     if not tenant:
         return render(request, "portal/search.html", {"q": term, "results": []})
+    from .barber_reception import is_barber_reception, unit_customers
+    if is_barber_reception(request.user):
+        from .unit_scope import selected_unit
+        unit = selected_unit(request, tenant)
+        if len(term) >= 2:
+            candidates = unit_customers(Customer.objects.filter(active=True), unit)
+            for customer in candidates.filter(Q(name__icontains=term) | Q(phone__icontains=term)).order_by("name")[:30]:
+                results.append({
+                    "title": customer.name, "kind": "Cliente",
+                    "description": "Agendar atendimento",
+                    "url": reverse("portal-resource-create", args=["agenda", "agendamentos"]) + f"?customer={customer.pk}",
+                })
+        return render(request, "portal/search.html", {"q": term, "results": results, "tenant": tenant, "barber_front_desk": True})
     if request.user.role in {"professional","healthcare"}:
         professional = get_object_or_404(
             Professional, user=request.user, tenant=tenant, active=True
