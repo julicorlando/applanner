@@ -118,6 +118,11 @@ def prepare_price_changes(subscription,now=None):
 
 
 def quote_payload(plan,cycle):
+    from .barber_plan import ADDITIONAL_UNIT_MONTHLY_PRICE, ADDITIONAL_UNIT_PRICE_KEY, BARBER_PLAN_SLUG
+
     selected=offer(plan,cycle)
-    return {'plan':plan.pk,'cycle':cycle,'amount':str(selected['amount']),'regular':str(selected['regular']),
+    quote = {'plan':plan.pk,'cycle':cycle,'amount':str(selected['amount']),'regular':str(selected['regular']),
         'promotion_months':selected['promotion_months'],'features':plan.features}
+    if plan.slug == BARBER_PLAN_SLUG:
+        quote[ADDITIONAL_UNIT_PRICE_KEY] = ADDITIONAL_UNIT_MONTHLY_PRICE
+    return quote

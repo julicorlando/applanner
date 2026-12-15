@@ -1,5 +1,7 @@
 from decimal import Decimal
 
+from .barber_plan import included_unit_pricing
+
 
 CYCLE_MONTHS={"monthly":1,"quarterly":3,"semiannual":6,"annual":12}
 
@@ -29,10 +31,12 @@ def subscription_charge_breakdown(subscription):
         status="active",billing_mode="merged_subscription"
     ).order_by("module__sort_order","module__name"):
         monthly=Decimal(addon.monthly_price or 0).quantize(Decimal("0.01"))
+        additional_barber_units = addon.module.slug == "multiunit" and included_unit_pricing(subscription) is not None
         addons.append({
             "slug":addon.module.slug,
+            "additional_barber_units": additional_barber_units,
             "name":addon.module.name,
-            "quantity":int(addon.quantity or 1),
+            "quantity": addon.quantity if additional_barber_units else int(addon.quantity or 1),
             "monthly":str(monthly),
             "cycle_total":str((monthly*months).quantize(Decimal("0.01"))),
             "per_unit":bool(addon.module.per_unit_billing),

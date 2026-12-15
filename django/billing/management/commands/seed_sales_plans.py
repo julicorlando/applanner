@@ -1,12 +1,13 @@
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
+from billing.barber_plan import BARBER_MODULES, BARBER_PLAN_SLUG
 from billing.models import Module, Plan, PlanModule
 
 
 SEGMENT_PLANS = (
-    {"slug":"segment-barbearia-salao","name":"Barbearia / Salão","price":"29.90",
-     "segment":"barbearia","modules":("finance","products","stock","packages","loyalty","waitlist"),
+    {"slug":BARBER_PLAN_SLUG,"name":"Barbearia / Salão","price":"29.90",
+     "segment":"barbearia","modules":BARBER_MODULES,
      "description":"Agendamentos, equipe, vendas e fidelização para barbearias e salões.",
      "features":("Agenda e página pública","Profissionais e comissões","Clientes e vendas")},
     {"slug":"segment-arena","name":"Arena","price":"49.90",
@@ -49,6 +50,9 @@ class Command(BaseCommand):
                 },
             )
             if not new:
+                if plan.slug == BARBER_PLAN_SLUG:
+                    for module in Module.objects.filter(slug__in=BARBER_MODULES):
+                        PlanModule.objects.get_or_create(plan=plan, module=module, defaults={"enabled": True})
                 if options["preserve_existing"]:
                     continue
                 if item["segment"]=="arena" and not (plan.features or {}).get("arena_limits_configured"):
