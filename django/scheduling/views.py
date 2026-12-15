@@ -1,5 +1,6 @@
 from rest_framework import permissions,viewsets
 from accounts.permissions import has_capability
+from core.barber_reception import is_barber_reception
 from .models import Appointment
 from .serializers import AppointmentSerializer
 
@@ -10,7 +11,7 @@ class ManageAppointmentsPermission(permissions.BasePermission):
         user=request.user
         return bool(user and user.is_authenticated and
             (user.is_superuser or user.role not in {"professional","healthcare"}) and
-            has_capability(user,"agenda.manage"))
+            not is_barber_reception(user) and has_capability(user,"agenda.manage"))
 
 
 class AppointmentViewSet(viewsets.ModelViewSet):

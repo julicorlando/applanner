@@ -7,6 +7,10 @@ from .patient_fields import EncryptedPatientField, normalize_cpf, cpf_fingerprin
 
 class Customer(TimeStampedModel):
     tenant=models.ForeignKey("tenants.Tenant",on_delete=models.CASCADE,related_name="customers")
+    registered_unit=models.ForeignKey(
+        "tenants.Unit", null=True, blank=True, editable=False, on_delete=models.SET_NULL,
+        related_name="registered_customers",
+    )
     name=models.CharField(max_length=150)
     phone=models.CharField(max_length=32,blank=True)
     email=models.EmailField(blank=True)

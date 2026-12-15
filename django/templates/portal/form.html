@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load display_pt %}
+{% load display_pt static %}
 {% block title %}{{ title }} — ApPlanner{% endblock %}
 {% block content %}
 <section class="shell portal-page narrow">
@@ -18,19 +18,26 @@
   {% if appointment_identity.customer_name_differs %}<aside class="panel" aria-label="Identificação do cliente" style="margin-bottom:16px"><h2>Identificação do cliente</h2>{% include "portal/customer_name_difference.html" with appointment=appointment_identity only %}<p>O nome informado na reserva é preservado para consulta. O histórico continua vinculado ao cadastro do cliente, identificado pelo telefone; este aviso não altera seus dados.</p></aside>{% endif %}
   {% if form.instance|homologation_record %}<aside class="panel" role="status"><strong>Registro de homologação</strong><p>Identificado pelo nome do cadastro. Revise antes de usar na operação real.</p></aside>{% endif %}
   {% if unit_billing_notice %}<p class="payment-hint">{{ unit_billing_notice }}</p>{% endif %}
-  <form method="post" enctype="multipart/form-data" class="portal-form panel">
+  <form method="post" enctype="multipart/form-data" class="portal-form panel"{% if inline_queue_customer %} data-queue-create{% endif %}{% if barber_appointment_slots %} data-barber-availability="{% url 'availability' %}"{% endif %}>
     {% csrf_token %}
     {% if form.non_field_errors %}<div class="form-errors">{{ form.non_field_errors }}</div>{% endif %}
     {% for field in form %}
       {% if field.is_hidden %}{{ field }}{% else %}
+      {% if inline_queue_customer and field.name == "customer_name" %}<fieldset class="barber-new-customer" data-queue-new-customer><legend>Novo cliente</legend>{% endif %}
       <div class="form-field {% if field|single_checkbox %}checkbox-field{% elif field|checkbox_group %}checkbox-group-field{% endif %}">
         {% if field|checkbox_group %}<fieldset class="checkbox-choice-group"><legend>{{ field.label }}</legend>{{ field }}</fieldset>{% else %}<label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% endif %}
         {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
         {% for error in field.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
       </div>
+      {% if inline_queue_customer and field.name == "customer_phone" %}</fieldset>{% endif %}
+      {% if barber_appointment_slots and field.name == "starts_at" %}
+      <div><p data-slot-message aria-live="polite"></p><div class="barber-slots" data-barber-slots></div></div>
+      {% endif %}
       {% endif %}
     {% endfor %}
     <div class="form-actions"><button class="button primary" type="submit">Salvar</button><a class="button ghost" href="{% url 'portal-resource-list' module_slug resource_slug %}">Cancelar</a></div>
   </form>
 </section>
+{% if inline_queue_customer %}<script src="{% static 'js/barber-queue.js' %}" defer></script>{% endif %}
+{% if barber_appointment_slots %}<script src="{% static 'js/barber-slots.js' %}" defer></script>{% endif %}
 {% endblock %}

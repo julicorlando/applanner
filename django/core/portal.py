@@ -22,6 +22,7 @@ from accounts.permissions import has_capability,require_any_capability
 from arena.services import ArenaReservationService
 from billing.segment_access import require_segment,segment_enabled
 from billing.entitlements import active_subscription,module_enabled,professional_capacity
+from .barber_reception import is_barber_reception
 from healthcare.services import create_record, read_record, assert_clinical_access
 
 
@@ -69,7 +70,6 @@ CATALOG_LINKS={
 }
 
 
-RECEPTION_VISIBLE_RESOURCES=None
 RECEPTION_WRITE_RESOURCES={
     ("agenda","agendamentos"),("agenda","clientes"),("agenda","expedientes"),
     ("agenda","intervalos"),("agenda","folgas"),("financeiro","produtos"),
@@ -79,8 +79,9 @@ RECEPTION_WRITE_RESOURCES={
 
 
 def _role_resource_visible(user,module_slug,resource_slug):
-    # A recepção pode consultar os recursos operacionais liberados ao seu papel.
-    # A escrita continua limitada explicitamente por RECEPTION_WRITE_RESOURCES.
+    from .barber_reception import AGENDA_RESOURCES, is_barber_reception
+    if is_barber_reception(user):
+        return module_slug == "agenda" and resource_slug in AGENDA_RESOURCES
     return True
 
 
@@ -721,6 +722,17 @@ def _resource(module_slug, resource_slug):
 
 
 def _tenant_queryset(model, tenant, user=None):
+    from .barber_reception import assigned_unit, is_barber_reception, today_start, unit_customers
+    if is_barber_reception(user):
+        unit = assigned_unit(user)
+        queryset = model.objects.filter(tenant=tenant)
+        if not unit or unit.tenant_id != tenant.pk:
+            return queryset.none()
+        if model._meta.label_lower == "scheduling.customer":
+            return unit_customers(queryset, unit)
+        if model._meta.label_lower == "scheduling.appointment":
+            return queryset.filter(unit=unit, starts_at__gte=today_start(tenant))
+
     from billing.entitlements import is_healthcare_tenant
     if user is not None and model._meta.label_lower=='scheduling.customer' and user.role in {'professional','healthcare'} and is_healthcare_tenant(tenant):
         from healthcare.patient_scope import patients_for
@@ -971,6 +983,78 @@ class PhysiotherapyRecordForm(forms.Form):
         return data
 
 
+def _configure_barber_reception_form(form, user, tenant, unit):
+    from .barber_reception import is_barber_reception, unit_customers
+    if not is_barber_reception(user):
+        return
+    if "customer" in form.fields:
+        form.fields["customer"].queryset = unit_customers(form.fields["customer"].queryset, unit)
+    if form.instance._meta.label_lower == "scheduling.appointment":
+        form.fields["unit"].disabled = True
+        form.fields["source"].disabled = True
+        form.fields["status"].choices = [
+            (value, label) for value, label in form.fields["status"].choices
+            if value in {"pending", "confirmed", "cancelled"} or (form.instance.pk and value == form.instance.status)
+        ]
+
+
+def _configure_barber_customer_unit(form, user, tenant, unit):
+    from .barber_reception import is_barber_business
+    if (form.instance._meta.label_lower == "scheduling.customer" and is_barber_business(tenant)
+            and (user.is_superuser or user.role in {"owner", "manager", "tenant-admin", "barber-manager"})):
+        form.fields["customer_home_unit"] = forms.ModelChoiceField(
+            queryset=tenant.units.filter(active=True).order_by("name"), required=False,
+            label="Unidade de cadastro",
+            initial=form.instance.registered_unit_id if form.instance.pk else unit,
+        )
+
+
+def _validate_reception_booking(appointment, user, tenant):
+    from .barber_reception import is_barber_reception, today_start
+    from scheduling.models import Appointment, Professional
+    from scheduling.availability import AvailabilityService
+
+    if not isinstance(appointment, Appointment) or not is_barber_reception(user):
+        return
+    type(appointment.unit).objects.select_for_update().get(pk=appointment.unit_id, tenant=tenant)
+    previous = Appointment.objects.select_for_update().filter(pk=appointment.pk, tenant=tenant).first()
+    if previous and appointment.status == Appointment.Status.CANCELLED:
+        return
+    if previous and all(getattr(previous, field) == getattr(appointment, field)
+                        for field in ("starts_at", "ends_at", "professional_id", "service_id")):
+        return
+    if appointment.starts_at < today_start(tenant):
+        raise ValidationError("Selecione um horário de hoje ou de uma data futura.")
+    if not appointment.professional_id:
+        raise ValidationError("Selecione o profissional para consultar a disponibilidade dele.")
+    professional = Professional.objects.select_for_update().get(
+        pk=appointment.professional_id, tenant=tenant, unit_id=appointment.unit_id,
+    )
+    availability = AvailabilityService()
+    if not availability.professional_offers(tenant, professional.pk, appointment.service_id) or not availability.is_available(
+        tenant, professional, appointment.starts_at, appointment.ends_at,
+        exclude_appointment_id=appointment.pk, public_rules=False, service=appointment.service,
+    ):
+        raise ValidationError("Este profissional não está disponível no horário escolhido.")
+
+
+def _save_queue_customer(entry, *, tenant, unit, user):
+    from scheduling.models import Customer
+    if not entry.customer_id:
+        customer = Customer(
+            tenant=tenant, registered_unit=unit, registered_by=user,
+            name=entry.customer_name, phone=entry.customer_phone,
+        )
+        try:
+            customer.full_clean()
+        except ValidationError as error:
+            raise ValidationError(error.messages) from error
+        customer.save()
+        entry.customer = customer
+    entry.customer_name = entry.customer.name
+    entry.customer_phone = entry.customer.phone
+
+
 def _save_special(obj, *, resource, request, tenant, is_new):
     if is_new and obj._meta.label_lower=="scheduling.customer":
         obj.registered_by=request.user
@@ -1190,6 +1274,9 @@ def setup_checklist(request):
 
 @login_required
 def home(request):
+    from .barber_reception import is_barber_reception
+    if is_barber_reception(request.user):
+        return redirect("reception-panel")
     from healthcare.navigation import workspace_enabled, dental_workspace
     if workspace_enabled(request):return redirect("dental-dashboard" if dental_workspace(request.user.tenant) else "physio-dashboard")
     if request.user.role=="professional" and not request.user.is_superuser:
@@ -1295,6 +1382,17 @@ def operation_diagnostics(request):
 
 
 class ReceptionAccessForm(forms.Form):
+    unit = forms.ModelChoiceField(queryset=None, label="Unidade da recepção", required=False)
+
+    def __init__(self, *args, tenant, **kwargs):
+        super().__init__(*args, **kwargs)
+        from .barber_reception import is_barber_business
+        if is_barber_business(tenant):
+            self.fields["unit"].queryset = tenant.units.filter(active=True).order_by("name")
+            self.fields["unit"].required = True
+        else:
+            self.fields.pop("unit")
+
     first_name=forms.CharField(label="Nome da recepção",max_length=150,
         help_text="Aparece nos registros do prontuário e do caixa no lugar do e-mail.")
     email=forms.EmailField(label="E-mail da recepção")
@@ -1321,10 +1419,34 @@ def reception_access(request):
     tenant=_require_tenant(request) if request.user.is_superuser else request.user.tenant
     if not tenant:
         return redirect("portal-home")
-    if not (request.user.is_superuser or request.user.role in {"owner","manager","tenant-admin"}):
+    from .barber_reception import is_barber_business
+    barber_business = is_barber_business(tenant)
+    roles_allowed = {"owner", "manager", "tenant-admin"}
+    if barber_business:
+        roles_allowed.add("barber-manager")
+    if not (request.user.is_superuser or request.user.role in roles_allowed):
         raise PermissionDenied("Somente a gestão pode cadastrar a recepção.")
     User=apps.get_model("accounts","User")
     team=User.objects.filter(tenant=tenant,deleted_at__isnull=True).exclude(role__in={"customer","professional"}).order_by("role","email")
+    if request.method == "POST" and request.POST.get("action") == "assign-unit":
+        from core.audit import append_audit
+        from django.db.models import F
+
+        if not barber_business:
+            raise PermissionDenied
+        member = get_object_or_404(team, pk=request.POST.get("user"), role="reception")
+        unit = get_object_or_404(tenant.units.filter(active=True), pk=request.POST.get("unit"))
+        before = member.reception_unit_id
+        if before != unit.pk:
+            with transaction.atomic():
+                member.reception_unit = unit
+                member.session_version = F("session_version") + 1
+                member.save(update_fields=["reception_unit", "session_version"])
+                append_audit(request=request, tenant=tenant, user=request.user,
+                             action="team.reception.unit.changed", entity_type="User",
+                             entity_id=member.pk, before={"unit_id": before}, after={"unit_id": unit.pk})
+        messages.success(request, f"Acesso vinculado à unidade {unit.name}.")
+        return redirect("reception-access")
     if request.method=="POST" and request.POST.get("action")=="rename":
         member=team.filter(pk=request.POST.get("user") or 0).first()
         if member is None:
@@ -1341,7 +1463,7 @@ def reception_access(request):
                          entity_id=member.pk,before={"name":before},after={"name":name})
             messages.success(request,f"Nome salvo: {name}.")
         return redirect("reception-access")
-    form=ReceptionAccessForm(request.POST or None)
+    form=ReceptionAccessForm(request.POST or None, tenant=tenant)
     if request.method=="POST" and form.is_valid():
         data=form.cleaned_data
         User=apps.get_model("accounts","User")
@@ -1349,12 +1471,14 @@ def reception_access(request):
             form.add_error("email","Este e-mail já pertence a uma conta.")
         else:
             user=User.objects.create_user(email=data["email"].lower(),password=data["password1"],tenant=tenant,
-                role="reception",is_active=data["active"],must_change_password=True,first_name=data["first_name"].strip())
+                role="reception",is_active=data["active"],must_change_password=True,first_name=data["first_name"].strip(),
+                reception_unit=data.get("unit"))
             messages.success(request,f"Acesso de recepção criado para {user.first_name} ({user.email}).")
             return redirect("reception-access")
     roles={"owner":"Gestor","tenant-admin":"Gestor","manager":"Gerente","reception":"Recepção"}
-    members=[{"user":m,"role":roles.get(m.role,m.role)} for m in team]
-    return render(request,"portal/reception_access.html",{"tenant":tenant,"form":form,"members":members})
+    members=[{"user":m,"role":roles.get(m.role,m.role)} for m in team.select_related("reception_unit")]
+    return render(request,"portal/reception_access.html",{"tenant":tenant,"form":form,"members":members,
+        "reception_units": tenant.units.filter(active=True).order_by("name") if barber_business else None})
 
 
 def available_modules(user,tenant):
@@ -1447,6 +1571,8 @@ def resource_list(request,module_slug,resource_slug):
     if model._meta.label_lower=="scheduling.appointment":
         qs=qs.select_related("customer","service","professional","vehicle").prefetch_related("product_reservations__product")
     from core.unit_scope import selected_unit as resolve_unit,scope_queryset
+    from .barber_reception import is_barber_reception
+    barber_front_desk = is_barber_reception(request.user)
     unit=resolve_unit(request,tenant)
     if model._meta.label_lower=="scheduling.tenantschedulesettings" and unit:
         return redirect(reverse("unit-schedule-settings")+f"?unit={unit.pk}")
@@ -1454,7 +1580,7 @@ def resource_list(request,module_slug,resource_slug):
     if not manage_barber_units:
         qs=scope_queryset(qs,unit)
     selected_unit=str(unit.pk) if unit else ""
-    unit_choices=[] if manage_barber_units else list(tenant.units.filter(active=True).order_by("-is_primary","name"))
+    unit_choices=[] if manage_barber_units or barber_front_desk else list(tenant.units.filter(active=True).order_by("-is_primary","name"))
     q=(request.GET.get("q") or "").strip()
     if q:
         lookup=Q()
@@ -1471,6 +1597,8 @@ def resource_list(request,module_slug,resource_slug):
             qs=qs.filter(lookup)
     agenda_filters=(module_slug,resource_slug) in {("agenda","agendamentos"),("arena","reservas")}
     period=request.GET.get("period","") if agenda_filters else ""
+    if barber_front_desk and agenda_filters and period not in {"today", "upcoming"}:
+        period = "today"
     status=request.GET.get("status","") if agenda_filters else ""
     status_choices=model._meta.get_field("status").choices if agenda_filters else []
     if agenda_filters:
@@ -1512,7 +1640,7 @@ def resource_list(request,module_slug,resource_slug):
         "resource_slug":resource_slug,"resource":resource,
         "headers":_headers(model,columns),"rows":rows,"q":q,
         "customer_column":columns.index("customer") if model._meta.label_lower=="scheduling.appointment" else None,
-        "agenda_filters":agenda_filters,"period":period,"status_filter":status,"status_choices":status_choices,
+        "barber_front_desk": barber_front_desk, "agenda_filters":agenda_filters,"period":period,"status_filter":status,"status_choices":status_choices,
         "unit_choices":unit_choices,"selected_unit":selected_unit,
         "can_create":_role_resource_write(request.user,module_slug,resource_slug) and (resource.get("create",True) or bool(resource.get("custom_create"))),
         "can_edit":_role_resource_write(request.user,module_slug,resource_slug) and resource.get("edit",True),
@@ -1615,7 +1743,16 @@ def resource_create(request,module_slug,resource_slug):
         if not resource.get("create",True):
             raise PermissionDenied
         from core.unit_scope import selected_unit
-        form=_model_form(model,resource,request.POST or None,request.FILES or None,tenant=tenant,unit=selected_unit(request,tenant))
+        unit = selected_unit(request, tenant)
+        form=_model_form(model,resource,request.POST or None,request.FILES or None,tenant=tenant,unit=unit)
+        _configure_barber_reception_form(form, request.user, tenant, unit)
+        _configure_barber_customer_unit(form, request.user, tenant, unit)
+        if resource.get("special") == "barber_queue":
+            form.fields["customer"].queryset = form.fields["customer"].queryset.filter(active=True)
+            form.fields["customer"].label = "Cliente cadastrado"
+            form.fields["customer"].empty_label = "Cadastrar novo cliente"
+            form.fields["customer_name"].required = False
+            form.fields["customer_phone"].label = "Telefone com DDD"
         barber_unit_price = _barber_unit_price(tenant, model)
         if barber_unit_price is not None:
             _add_barber_unit_confirmation(form, barber_unit_price, request.user)
@@ -1649,14 +1786,19 @@ def resource_create(request,module_slug,resource_slug):
                         "Unidade e quantidade desejadas: "))
         if request.method=="POST" and form.is_valid():
             obj=form.save(commit=False)
-            obj=_save_special(obj,resource=resource,request=request,tenant=tenant,is_new=True)
             try:
+                obj=_save_special(obj,resource=resource,request=request,tenant=tenant,is_new=True)
                 with transaction.atomic():
                     if barber_unit_price is not None:
                         obj.tenant = type(tenant).objects.select_for_update().get(pk=tenant.pk)
                         _validate_barber_unit_activation(obj.tenant, obj, form)
-                    elif model._meta.label_lower in {"scheduling.professional","scheduling.customer","arena.court"}:
+                    elif model._meta.label_lower in {"scheduling.professional","scheduling.customer","arena.court","barber.barberqueueentry"}:
                         obj.tenant=type(tenant).objects.select_for_update().get(pk=tenant.pk)
+                    if model._meta.label_lower == "scheduling.customer":
+                        obj.registered_unit = form.cleaned_data.get("customer_home_unit") if "customer_home_unit" in form.fields else unit
+                    if resource.get("special") == "barber_queue":
+                        _save_queue_customer(obj, tenant=tenant, unit=unit, user=request.user)
+                    _validate_reception_booking(obj, request.user, tenant)
                     obj.full_clean()
                     obj.save()
                     form.save_m2m()
@@ -1669,6 +1811,8 @@ def resource_create(request,module_slug,resource_slug):
     return render(request,"portal/physiotherapy_record_form.html" if is_physio else "portal/form.html",{
         "tenant":tenant,"module_slug":module_slug,"module":module,
         "resource_slug":resource_slug,"resource":resource,"form":form,
+        "inline_queue_customer": resource.get("special") == "barber_queue",
+        "barber_appointment_slots": resource.get("special") == "appointment" and is_barber_reception(request.user),
         "title":f"Novo — {resource['title']}",
         "professional_capacity":professional_capacity(tenant) if model._meta.label_lower=="scheduling.professional" else None,
         "unit_billing_notice":_unit_billing_notice(tenant,module_slug,resource_slug),
@@ -1700,6 +1844,8 @@ def resource_edit(request,module_slug,resource_slug,pk):
     obj = get_object_or_404(queryset, pk=pk)
     professional_existing_active=model._meta.label_lower=="scheduling.professional" and obj.active
     form=_model_form(model,resource,request.POST or None,request.FILES or None,instance=obj,tenant=tenant,unit=unit)
+    _configure_barber_reception_form(form, request.user, tenant, unit)
+    _configure_barber_customer_unit(form, request.user, tenant, unit)
     if barber_unit_price is not None:
         _add_barber_unit_confirmation(form, barber_unit_price, request.user)
     if request.user.role=="reception" and model._meta.label_lower=="finance.product":
@@ -1707,14 +1853,17 @@ def resource_edit(request,module_slug,resource_slug,pk):
         form.fields.pop("commission_value",None)
     if request.method=="POST" and form.is_valid():
         obj=form.save(commit=False)
-        obj=_save_special(obj,resource=resource,request=request,tenant=tenant,is_new=False)
         try:
+            obj=_save_special(obj,resource=resource,request=request,tenant=tenant,is_new=False)
             with transaction.atomic():
                 if barber_unit_price is not None:
                     obj.tenant = type(tenant).objects.select_for_update().get(pk=tenant.pk)
                     _validate_barber_unit_activation(obj.tenant, obj, form)
                 elif model._meta.label_lower in {"scheduling.professional","scheduling.customer","arena.court"}:
                     obj.tenant=type(tenant).objects.select_for_update().get(pk=tenant.pk)
+                if "customer_home_unit" in form.fields:
+                    obj.registered_unit = form.cleaned_data["customer_home_unit"]
+                _validate_reception_booking(obj, request.user, tenant)
                 obj.full_clean()
                 obj.save()
                 form.save_m2m()
@@ -1726,6 +1875,7 @@ def resource_edit(request,module_slug,resource_slug,pk):
         "tenant":tenant,"module_slug":module_slug,"module":module,
         "resource_slug":resource_slug,"resource":resource,"form":form,
         "title":f"Editar — {resource['title']}",
+        "barber_appointment_slots": resource.get("special") == "appointment" and is_barber_reception(request.user),
         "professional_capacity":professional_capacity(tenant) if model._meta.label_lower=="scheduling.professional" else None,
         "professional_existing_active":professional_existing_active,
         "appointment_identity":obj if model._meta.label_lower=="scheduling.appointment" else None,

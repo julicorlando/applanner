@@ -20,6 +20,7 @@ from tenants.models import Unit
 from .portal import _require_tenant, available_modules, _role_resource_write
 from .unit_scope import selected_unit
 from .audit import append_audit
+from .barber_reception import is_barber_reception, today_start
 
 
 def access(request):
@@ -105,6 +106,9 @@ def calendar(request):
             raise ValueError
     except ValueError:
         day = today
+    front_desk = is_barber_reception(request.user)
+    if front_desk:
+        day = max(day, today)
     mode = request.GET.get('mode', 'week')
     if mode not in {'day', 'week', 'month'}:
         mode = 'week'
@@ -151,6 +155,9 @@ def calendar(request):
         resources = resources.filter(pk=resource.pk)
         rows = rows.filter(**{"court" if arena else "professional": resource})
         blocks = blocks.filter(**{'court' if arena else 'professional': resource})
+    if front_desk:
+        rows = rows.filter(starts_at__gte=today_start(tenant))
+        blocks = blocks.filter(ends_at__gt=today_start(tenant))
     rows = list(rows.order_by("starts_at"))
     blocks = list(blocks)
     resources = list(resources.order_by('name'))
@@ -163,7 +170,7 @@ def calendar(request):
                 "day": value,
                 "today": value == today,
                 "outside": mode == 'month' and value.month != day.month,
-                "windows": windows.get(value, []),
+                "windows": windows.get(value, []) if not front_desk or value >= today else [],
                 "rows": [
                     row for row in rows if row.starts_at.astimezone(tz).date() == value
                 ],
@@ -221,7 +228,7 @@ def calendar(request):
         request,
         "portal/calendar.html",
         {
-            "grid": grid,
+            "grid": grid, "barber_front_desk": front_desk,
             "reminders": reminders,
             "modes": [("day", "Dia"), ("week", "Semana"), ("month", "Mês")],
             "weekday_names": ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"],
@@ -286,6 +293,8 @@ def move(request, pk):
         with transaction.atomic():
             Unit.objects.select_for_update().get(pk=unit.pk, tenant=tenant, active=True)
             original = get_object_or_404(Appointment, pk=pk, tenant=tenant, unit=unit)
+            if is_barber_reception(request.user) and original.starts_at < today_start(tenant):
+                raise PermissionDenied("A recepção gerencia agendamentos de hoje em diante.")
             professional = get_object_or_404(
                 Professional.objects.select_for_update(),
                 pk=original.professional_id,
