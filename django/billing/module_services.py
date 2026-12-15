@@ -12,6 +12,7 @@ from .models import (
     SubscriptionModuleAdjustment, TenantModule, TenantModuleAddon,
 )
 from .payment_services import platform_provider
+from .barber_plan import included_unit_pricing
 
 logger=logging.getLogger(__name__)
 
@@ -333,6 +334,8 @@ def cancel_module_addon(*,addon,user):
     subscription=_subscription(addon.tenant)
     if not subscription:
         raise ValidationError("Assinatura não encontrada.")
+    if addon.module.slug == "multiunit" and included_unit_pricing(subscription) is not None:
+        raise ValidationError("Para reduzir a cobrança, desative a filial em Agenda → Unidades.")
     months=_cycle_months(subscription.billing_cycle)
     monthly_before=_merged_monthly(addon.tenant)
     previous=Decimal(subscription.contracted_price or Decimal("0.00")).quantize(Decimal("0.01"))
@@ -467,25 +470,30 @@ def sync_per_unit_addon_pricing(tenant_id):
     previous=Decimal(subscription.contracted_price or Decimal("0.00")).quantize(Decimal("0.01"))
     delta_monthly=Decimal("0.00")
     changed=[]
+    active_units = tenant.units.filter(active=True).count()
+    barber_unit_price = included_unit_pricing(subscription)
     for addon in addons:
-        unit_price=Decimal(addon.pricing_components[0]) if addon.pricing_components else Decimal(addon.module.addon_monthly_price or 0)
-        target=(unit_price*max(tenant.units.filter(active=True).count(),1)).quantize(Decimal("0.01"))
-        current=Decimal(addon.monthly_price or Decimal("0.00")).quantize(Decimal("0.01"))
-        if target!=current:
-            delta_monthly+=target-current
-            changed.append((addon,target))
+        included_pricing = addon.module.slug == "multiunit" and barber_unit_price is not None
+        unit_price = Decimal(addon.pricing_components[0]) if addon.pricing_components else Decimal(addon.module.addon_monthly_price or 0)
+        units = max(active_units - 1, 0) if included_pricing else max(active_units, 1)
+        target = (unit_price * units).quantize(Decimal("0.01"))
+        current = Decimal(addon.monthly_price or Decimal("0.00")).quantize(Decimal("0.01"))
+        if target != current or (included_pricing and units != addon.quantity):
+            delta_monthly += target - current
+            changed.append((addon, target, units if included_pricing else addon.quantity))
     if not changed:
         return subscription
 
     new_total=(previous+delta_monthly*months).quantize(Decimal("0.01"))
     gateway=_gateway_for(subscription)
-    if gateway:
+    if gateway and delta_monthly:
         platform_provider(gateway).update_subscription_amount(
             subscription.provider_subscription_id,new_total
         )
-    for addon,target in changed:
-        addon.monthly_price=target
-        addon.save(update_fields=["monthly_price","updated_at"])
+    for addon, target, quantity in changed:
+        addon.monthly_price = target
+        addon.quantity = quantity
+        addon.save(update_fields=["monthly_price", "quantity", "updated_at"])
         if addon.module_request_id:
             ModuleRequest.objects.filter(pk=addon.module_request_id).update(
                 quoted_monthly_price=target,updated_at=timezone.now()
@@ -496,5 +504,6 @@ def sync_per_unit_addon_pricing(tenant_id):
     ).quantize(Decimal("0.01"))
     subscription.contracted_price=new_total
     subscription.save(update_fields=["addon_contracted_price","contracted_price","updated_at"])
-    invalidate_pending_subscription_charges(subscription)
+    if delta_monthly:
+        invalidate_pending_subscription_charges(subscription)
     return subscription

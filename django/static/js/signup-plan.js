@@ -24,6 +24,9 @@
     const money = value => new Intl.NumberFormat('pt-BR', {style:'currency', currency:'BRL'}).format(Number(value));
     if (offer) document.getElementById('signup-plan-price').textContent = `Total do ciclo ${labels[cycle.value]}: ${money(offer.amount)}${offer.months ? `. Promoção por ${offer.months} meses após o teste; depois ${money(offer.regular)}/mês.` : '.'}${Number(offer.saving) > 0 ? ` Economia por ciclo: ${money(offer.saving)}.` : ''}`;
     document.getElementById('signup-plan-composition').textContent = plan ? `Plano: ${offer ? money(offer.amount) : '—'} · Unidades incluídas: ${plan.included_units} · Profissionais incluídos: ${plan.included_professionals ?? 'Consultar'}. Adicionais pagos: R$ 0,00. Unidades, profissionais e módulos extras só são cobrados após contratação adicional.` : '';
+    if (plan?.additional_unit_monthly_price) {
+      document.getElementById('signup-plan-composition').textContent = `A primeira unidade está incluída. Cada filial ativa adicional custa ${money(plan.additional_unit_monthly_price)} por mês.`;
+    }
     const explanation = document.getElementById('signup-payment-explanation');
     if (explanation) explanation.textContent = plan?.days && plan.withoutCard
       ? 'Você não informa dados do cartão nem paga agora. A forma escolhida será usada para continuar após o teste; nenhuma cobrança é feita por este formulário.'
@@ -31,6 +34,14 @@
       : 'Após criar a conta, confira e conclua o pagamento para liberar o acesso. Este formulário não efetua a cobrança.';
     document.getElementById('signup-plan-billing').textContent = !plan ? '' : plan.days && plan.withoutCard ? 'Para continuar após o teste, será necessário pagar o ciclo escolhido.' : plan.days ? 'Este plano exige configurar o pagamento para iniciar o teste. Confira as condições de cobrança no checkout.' : 'Pagamento necessário para liberar o acesso.';
   }
+  category.addEventListener('change', () => {
+    const barberPlan = catalog.find(item => item.barber_plan);
+    if (barberPlan && ['barbearia', 'salao'].includes(category.value)
+        && !document.getElementById('id_proposal_token').value) {
+      select.value = barberPlan.id;
+      update();
+    }
+  });
   select.addEventListener('change', update);
   cycle.addEventListener('change', update);
   update();

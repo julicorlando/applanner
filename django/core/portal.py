@@ -90,10 +90,40 @@ def _role_resource_write(user,module_slug,resource_slug):
     return (module_slug,resource_slug) in RECEPTION_WRITE_RESOURCES
 
 
+def _barber_unit_price(tenant, model):
+    if model._meta.label_lower == "tenants.unit":
+        from billing.barber_plan import included_unit_pricing
+        return included_unit_pricing(active_subscription(tenant))
+    return None
+
+
+def _add_barber_unit_confirmation(form, price, user):
+    if not (user.is_superuser or user.role in {"owner", "tenant-admin", "manager", "barber-manager"}):
+        raise PermissionDenied("Somente a gestão pode alterar as unidades da barbearia.")
+    from django.utils.formats import number_format
+    monthly_price = number_format(price, decimal_pos=2, use_l10n=True)
+    form.fields["confirm_unit_billing"] = forms.BooleanField(
+        required=False,
+        label=f"Confirmo o adicional de R$ {monthly_price} por mês para esta filial ativa",
+        help_text="A primeira unidade ativa está incluída no plano. Confirme ao criar ou reativar uma filial adicional.",
+    )
+
+
+def _validate_barber_unit_activation(tenant, unit, form):
+    active_units = tenant.units.filter(active=True)
+    already_active = unit.pk and active_units.filter(pk=unit.pk).exists()
+    if unit.active and not already_active and active_units.exists() and not form.cleaned_data["confirm_unit_billing"]:
+        raise ValidationError("Confirme a cobrança mensal para ativar esta unidade adicional.")
+
+
 def _unit_billing_notice(tenant,module_slug,resource_slug):
     if (module_slug,resource_slug)!=("agenda","unidades"):
         return ""
+    from billing.barber_plan import included_unit_pricing
     from billing.models import TenantModuleAddon
+    sub = active_subscription(tenant)
+    if included_unit_pricing(sub) is not None:
+        return "O plano inclui uma unidade ativa. A assinatura é atualizada ao ativar ou desativar filiais adicionais."
     addon=TenantModuleAddon.objects.filter(
         tenant=tenant,module__slug="multiunit",module__per_unit_billing=True,
         status=TenantModuleAddon.Status.ACTIVE,
@@ -101,8 +131,6 @@ def _unit_billing_notice(tenant,module_slug,resource_slug):
     if not addon or addon.module.addon_monthly_price is None:
         return ""
     count=tenant.units.filter(active=True).count()
-    from billing.entitlements import active_subscription
-    sub=active_subscription(tenant)
     unit_price=Decimal(addon.pricing_components[0]) if addon.pricing_components else addon.module.addon_monthly_price
     projected=(sub.contracted_price+unit_price*{"monthly":1,"quarterly":3,"semiannual":6,"annual":12}[sub.billing_cycle]) if sub and sub.contracted_price is not None else None
     preview=f" Ao adicionar uma unidade ativa, o total previsto será R$ {projected:.2f} por ciclo {sub.get_billing_cycle_display().lower()}." if projected is not None else ""
@@ -1422,9 +1450,11 @@ def resource_list(request,module_slug,resource_slug):
     unit=resolve_unit(request,tenant)
     if model._meta.label_lower=="scheduling.tenantschedulesettings" and unit:
         return redirect(reverse("unit-schedule-settings")+f"?unit={unit.pk}")
-    qs=scope_queryset(qs,unit)
+    manage_barber_units = _barber_unit_price(tenant, model) is not None
+    if not manage_barber_units:
+        qs=scope_queryset(qs,unit)
     selected_unit=str(unit.pk) if unit else ""
-    unit_choices=list(tenant.units.filter(active=True).order_by("-is_primary","name"))
+    unit_choices=[] if manage_barber_units else list(tenant.units.filter(active=True).order_by("-is_primary","name"))
     q=(request.GET.get("q") or "").strip()
     if q:
         lookup=Q()
@@ -1586,6 +1616,9 @@ def resource_create(request,module_slug,resource_slug):
             raise PermissionDenied
         from core.unit_scope import selected_unit
         form=_model_form(model,resource,request.POST or None,request.FILES or None,tenant=tenant,unit=selected_unit(request,tenant))
+        barber_unit_price = _barber_unit_price(tenant, model)
+        if barber_unit_price is not None:
+            _add_barber_unit_confirmation(form, barber_unit_price, request.user)
         if (request.method=="GET" and model._meta.label_lower=="scheduling.appointment" and request.GET.get("customer","").isdigit()
                 and "customer" in form.fields and form.fields["customer"].queryset.filter(pk=int(request.GET["customer"])).exists()):
             form.initial["customer"]=int(request.GET["customer"])
@@ -1619,7 +1652,10 @@ def resource_create(request,module_slug,resource_slug):
             obj=_save_special(obj,resource=resource,request=request,tenant=tenant,is_new=True)
             try:
                 with transaction.atomic():
-                    if model._meta.label_lower in {"scheduling.professional","scheduling.customer","arena.court"}:
+                    if barber_unit_price is not None:
+                        obj.tenant = type(tenant).objects.select_for_update().get(pk=tenant.pk)
+                        _validate_barber_unit_activation(obj.tenant, obj, form)
+                    elif model._meta.label_lower in {"scheduling.professional","scheduling.customer","arena.court"}:
                         obj.tenant=type(tenant).objects.select_for_update().get(pk=tenant.pk)
                     obj.full_clean()
                     obj.save()
@@ -1657,9 +1693,15 @@ def resource_edit(request,module_slug,resource_slug,pk):
         raise PermissionDenied
     from core.unit_scope import selected_unit,scope_queryset
     unit=selected_unit(request,tenant)
-    obj=get_object_or_404(scope_queryset(_tenant_queryset(model,tenant,request.user),unit),pk=pk)
+    barber_unit_price = _barber_unit_price(tenant, model)
+    queryset = _tenant_queryset(model, tenant, request.user)
+    if barber_unit_price is None:
+        queryset = scope_queryset(queryset, unit)
+    obj = get_object_or_404(queryset, pk=pk)
     professional_existing_active=model._meta.label_lower=="scheduling.professional" and obj.active
     form=_model_form(model,resource,request.POST or None,request.FILES or None,instance=obj,tenant=tenant,unit=unit)
+    if barber_unit_price is not None:
+        _add_barber_unit_confirmation(form, barber_unit_price, request.user)
     if request.user.role=="reception" and model._meta.label_lower=="finance.product":
         form.fields.pop("commission_type",None)
         form.fields.pop("commission_value",None)
@@ -1668,7 +1710,10 @@ def resource_edit(request,module_slug,resource_slug,pk):
         obj=_save_special(obj,resource=resource,request=request,tenant=tenant,is_new=False)
         try:
             with transaction.atomic():
-                if model._meta.label_lower in {"scheduling.professional","scheduling.customer","arena.court"}:
+                if barber_unit_price is not None:
+                    obj.tenant = type(tenant).objects.select_for_update().get(pk=tenant.pk)
+                    _validate_barber_unit_activation(obj.tenant, obj, form)
+                elif model._meta.label_lower in {"scheduling.professional","scheduling.customer","arena.court"}:
                     obj.tenant=type(tenant).objects.select_for_update().get(pk=tenant.pk)
                 obj.full_clean()
                 obj.save()

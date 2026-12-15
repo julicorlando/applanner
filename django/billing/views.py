@@ -21,6 +21,10 @@ from tenants.models import Tenant,Unit,TenantOnboarding
 from .models import Module,ModuleRequest,Plan,Subscription,SubscriptionHistory,TenantModuleAddon,PixCharge,Payment,PaymentGateway
 from .payment_services import create_platform_subscription,create_platform_pix_charge,platform_provider
 from .module_services import cancel_module_addon,module_monthly_price,request_module
+from .barber_plan import (
+    ADDITIONAL_UNIT_MONTHLY_PRICE, ADDITIONAL_UNIT_PRICE_KEY, BARBER_CATEGORIES,
+    BARBER_PLAN_SLUG, included_unit_pricing, start_barber_unit_billing,
+)
 from commercial.models import Proposal
 from applanner.transactional_email import account_values,queue_email
 
@@ -181,6 +185,12 @@ class SignupForm(forms.Form):
                 ).exists()
             ):
                 self.add_error("category","O segmento Médico / Clínica ainda não está disponível.")
+        if plan and category in BARBER_CATEGORIES:
+            if plan.slug == BARBER_PLAN_SLUG:
+                if not Module.objects.filter(slug="multiunit", active=True, per_unit_billing=True).exists():
+                    self.add_error("plan", "O plano Barbearia / Salão está temporariamente indisponível.")
+            elif not token and self.fields["plan"].queryset.filter(slug=BARBER_PLAN_SLUG).exists():
+                self.add_error("plan", "Selecione Barbearia / Salão para conferir as condições e continuar.")
         if plan and category:
             segment={"barbearia":"barbearia","salao":"barbearia","auto":"auto",
                      "arena":"arena","clinica":"saude"}.get(category)
@@ -291,6 +301,8 @@ def signup(request):
     from .commercial_pricing import offer,quote_payload
     from django.core import signing
     plan_conditions=[{"id":str(plan.pk),"name":plan.name,"days":plan.trial_days,"withoutCard":plan.trial_without_card,
+        "barber_plan": plan.slug == BARBER_PLAN_SLUG,
+        "additional_unit_monthly_price": ADDITIONAL_UNIT_MONTHLY_PRICE if plan.slug == BARBER_PLAN_SLUG else None,
         "included_units":(plan.features or {}).get("units",1),"included_professionals":"Não se aplica" if "arena" in (plan.features or {}).get("segments",[]) else (plan.features or {}).get("professionals"),
         "quotes":{cycle:signing.dumps(quote_payload(plan,cycle),salt="subscription-offer") for cycle,_ in Subscription.BillingCycle.choices},
         "offers":{cycle:{"amount":str(offer(plan,cycle)["amount"]),"regular":str(offer(plan,cycle)["regular"]),"months":offer(plan,cycle)["promotion_months"],"saving":str(offer(plan,cycle)["saving"])} for cycle,_ in Subscription.BillingCycle.choices},
@@ -348,16 +360,23 @@ def signup(request):
             tenant_admin=PlatformRole.objects.filter(slug="tenant-admin").first()
             if tenant_admin:
                 UserRole.objects.get_or_create(user=user,role=tenant_admin)
+            snapshot = {
+                "base": str(contracted), "regular_base": str(regular), "cycle": cycle,
+                "promotion_months": selected_offer["promotion_months"], "features": plan.features,
+            }
+            if plan.slug == BARBER_PLAN_SLUG and data["category"] in BARBER_CATEGORIES:
+                snapshot[ADDITIONAL_UNIT_PRICE_KEY] = ADDITIONAL_UNIT_MONTHLY_PRICE
             subscription=Subscription.objects.create(
                 tenant=tenant,plan=plan,billing_cycle=cycle,
                 contracted_price=contracted,base_contracted_price=contracted,addon_contracted_price=0,
-                regular_base_price=regular,commercial_snapshot={"base":str(contracted),"regular_base":str(regular),"cycle":cycle,"promotion_months":selected_offer["promotion_months"],"features":plan.features},
+                regular_base_price=regular,commercial_snapshot=snapshot,
                 status=Subscription.Status.TRIAL if trial_days else Subscription.Status.PAST_DUE,
                 started_at=now,trial_started_at=now if trial_days else None,
                 trial_ends_at=trial_end,trial_days_snapshot=trial_days,
                 next_billing_at=trial_end or now,
                 payment_method=data.get("payment_method") or "card",
             )
+            start_barber_unit_billing(subscription)
             if selected_offer["promotion_months"]:
                 from dateutil.relativedelta import relativedelta
                 from .models import SubscriptionPriceChange
@@ -474,6 +493,7 @@ def subscription_status(request):
         "can_configure_card":bool(subscription and subscription.payment_method=="card" and not subscription.provider_subscription_id and subscription.status in {"trial","active","past_due"}),
         "can_change_payment_method":bool(subscription and request.user.role=="owner" and subscription.status in {"trial","active","past_due"}),
         "price_changes":subscription.price_changes.exclude(status="cancelled").order_by("effective_at") if subscription else [],
+        "barber_unit_price": included_unit_pricing(subscription),
         "unit_usage":{"used":request.user.tenant.units.filter(active=True).count(),"included":(subscription.plan.features or {}).get("units",1),"multiunit":__import__("billing.entitlements",fromlist=["module_enabled"]).module_enabled(request.user.tenant,"multiunit")} if subscription and request.user.tenant_id else None,
         "subscription":subscription,"pix_charge":pix_charge,
         "has_pending_pix":bool(subscription and PixCharge.objects.filter(subscription=subscription,payment__purpose="subscription",payment__status=Payment.Status.PENDING).exists()),
@@ -736,6 +756,7 @@ def subscription_modules(request):
     return render(request,"billing/modules.html",{
         "verification":verification_status(tenant),
         "subscription":subscription,"available":available,
+        "barber_unit_price": included_unit_pricing(subscription),
         "requests":ModuleRequest.objects.filter(tenant=tenant).select_related("module").order_by("-created_at")[:100],
         "active_addons":TenantModuleAddon.objects.filter(
             tenant=tenant,status=TenantModuleAddon.Status.ACTIVE

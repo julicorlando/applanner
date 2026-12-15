@@ -1,6 +1,7 @@
 from django.utils import timezone
 
-from .models import Subscription, TenantModule
+from .barber_plan import included_unit_pricing
+from .models import Module, Subscription, TenantModule
 
 
 def active_subscription(tenant):
@@ -34,6 +35,8 @@ def module_enabled(tenant, module_slug: str) -> bool:
         if subscription.trial_ends_at < timezone.now():
             return False
 
+    if module_slug == "multiunit" and included_unit_pricing(subscription) is not None:
+        return Module.objects.filter(slug=module_slug, active=True).exists()
     return subscription.plan.module_links.filter(
         module__slug=module_slug,
         module__active=True,
