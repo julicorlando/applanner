@@ -41,9 +41,9 @@ def statement(request):
             competence_at__gte=form.cleaned_data["start"],
             competence_at__lte=form.cleaned_data["end"],
         ).exclude(status="cancelled")
-        from core.unit_scope import selected_unit
+        from core.unit_scope import view_unit
 
-        unit = selected_unit(request, tenant)
+        unit = view_unit(request, tenant)
         if unit:
             qs = qs.filter(unit=unit)
         rows = list(

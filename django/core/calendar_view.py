@@ -18,12 +18,12 @@ from scheduling.models import (
 from scheduling.availability import AvailabilityService
 from tenants.models import Unit
 from .portal import _require_tenant, available_modules, _role_resource_write
-from .unit_scope import selected_unit
+from .unit_scope import selected_unit, view_unit
 from .audit import append_audit
 from .barber_reception import is_barber_reception, today_start
 
 
-def access(request):
+def access(request, overview=False):
     tenant = _require_tenant(request)
     if not tenant:
         raise PermissionDenied
@@ -46,7 +46,7 @@ def access(request):
         else ("agenda", "agendamentos") not in routes
     ):
         raise PermissionDenied
-    return tenant, selected_unit(request, tenant), arena
+    return tenant, (view_unit(request, tenant) if overview else selected_unit(request, tenant)), arena
 
 
 def _safe_reverse(name, args):
@@ -69,7 +69,7 @@ def _reception_reminders(request, tenant, unit, tz, today, raw):
     if request.user.role in {"professional", "healthcare"}:
         return {}
     now = timezone.now()
-    base = Appointment.objects.filter(tenant=tenant, unit=unit).select_related("customer", "professional", "service")
+    base = Appointment.objects.filter(tenant=tenant, **({"unit": unit} if unit else {})).select_related("customer", "professional", "service")
     if raw.isdigit():
         base = base.filter(professional_id=int(raw))
     day_end = datetime.combine(today + timedelta(days=1), time.min, tz)
@@ -97,7 +97,8 @@ def _reception_reminders(request, tenant, unit, tz, today, raw):
 @login_required
 @require_safe
 def calendar(request):
-    tenant, unit, arena = access(request)
+    tenant, unit, arena = access(request, overview=True)
+    by_unit = {"unit": unit} if unit else {}
     tz = ZoneInfo(tenant.timezone or "America/Recife")
     today = timezone.now().astimezone(tz).date()
     try:
@@ -127,19 +128,20 @@ def calendar(request):
     if arena:
         from arena.models import Reservation, Court, CourtBlock
 
-        resources = Court.objects.filter(tenant=tenant, unit=unit, active=True)
+        by_court = {"court__unit": unit} if unit else {}
+        resources = Court.objects.filter(tenant=tenant, active=True, **by_unit)
         rows = Reservation.objects.filter(
-            tenant=tenant, court__unit=unit, ends_at__gt=start, starts_at__lt=end
-        ).select_related("court", "customer")
-        blocks = CourtBlock.objects.filter(tenant=tenant, court__unit=unit, status='active', starts_at__lt=end, ends_at__gt=start).select_related('court')
+            tenant=tenant, ends_at__gt=start, starts_at__lt=end, **by_court
+        ).select_related("court", "court__unit", "customer")
+        blocks = CourtBlock.objects.filter(tenant=tenant, status='active', starts_at__lt=end, ends_at__gt=start, **by_court).select_related('court')
     else:
-        resources = Professional.objects.filter(tenant=tenant, unit=unit, active=True)
+        resources = Professional.objects.filter(tenant=tenant, active=True, **by_unit)
         rows = Appointment.objects.filter(
-            tenant=tenant, unit=unit, ends_at__gt=start, starts_at__lt=end
-        ).select_related("professional", "service", "customer")
+            tenant=tenant, ends_at__gt=start, starts_at__lt=end, **by_unit
+        ).select_related("professional", "service", "customer", "unit")
         blocks = ProfessionalTimeOff.objects.filter(
             tenant=tenant,
-            professional__unit=unit,
+            **({"professional__unit": unit} if unit else {}),
             status="active",
             starts_at__lt=end,
             ends_at__gt=start,
@@ -214,7 +216,7 @@ def calendar(request):
     if not arena:
         now_start = datetime.combine(today, time.min, tz)
         waiting_rows = Appointment.objects.filter(
-            tenant=tenant, unit=unit, starts_at__gte=now_start, starts_at__lt=now_start + timedelta(days=1),
+            tenant=tenant, **by_unit, starts_at__gte=now_start, starts_at__lt=now_start + timedelta(days=1),
             status__in=["waiting", "in_progress"],
         ).select_related("customer", "professional", "service").order_by("starts_at")
         if request.user.role in {'professional', 'healthcare'}:
@@ -244,6 +246,8 @@ def calendar(request):
             if request.user.role in {"owner", "tenant-admin", "manager"} else "",
             "tenant": tenant,
             "unit": unit,
+            "unit_overview": unit is None,
+            "unit_param": unit.pk if unit else "all",
             "arena": arena,
             "professional_mode": request.user.role in {'professional','healthcare'},
             "columns": columns,
@@ -258,7 +262,7 @@ def calendar(request):
             "window_count": sum(len(items) for items in windows.values()),
             "can_create_appointment": not arena and request.user.role not in {'professional','healthcare'}
             and _role_resource_write(request.user, "agenda", "agendamentos"),
-            "can_move": not arena and request.user.role not in {'professional','healthcare'}
+            "can_move": unit is not None and not arena and request.user.role not in {'professional','healthcare'}
             and _role_resource_write(request.user, "agenda", "agendamentos"),
         },
     )

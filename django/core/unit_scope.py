@@ -4,6 +4,40 @@ from tenants.models import Unit
 from .barber_reception import assigned_unit, is_barber_reception
 
 
+OVERVIEW_ROLES = {"owner", "manager", "tenant-admin", "barber-manager", "arena-manager", "auto-manager"}
+
+
+def _overview_key(tenant):
+    return f"operation_unit_all_{tenant.pk}"
+
+
+def can_view_all_units(user, tenant):
+    """Managers of a company with more than one active unit may read every unit at once."""
+    if not (tenant and user and user.is_authenticated) or is_barber_reception(user):
+        return False
+    if not (user.is_superuser or user.role in OVERVIEW_ROLES):
+        return False
+    return tenant.units.filter(active=True).count() > 1
+
+
+def view_unit(request, tenant):
+    """Unit for read-only screens. None means "Todas as unidades" (manager overview).
+
+    Screens that write (cash, forms) keep using selected_unit, which always returns a real unit.
+    """
+    request.unit_overview_supported = True
+    if can_view_all_units(request.user, tenant):
+        raw = request.GET.get("unit") or None
+        if raw == "all":
+            request.session[_overview_key(tenant)] = True
+            request.unit_overview = True
+            return None
+        if raw is None and request.session.get(_overview_key(tenant)):
+            request.unit_overview = True
+            return None
+    return selected_unit(request, tenant)
+
+
 def selected_unit(request,tenant):
     if is_barber_reception(request.user):
         unit = assigned_unit(request.user)
@@ -21,6 +55,7 @@ def selected_unit(request,tenant):
         else:
             unit=get_object_or_404(Unit,tenant=tenant,active=True,pk=int(raw))
             request.session[key]=unit.pk
+            request.session.pop(_overview_key(tenant),None)
             return unit
     stored=request.session.get(key)
     return (Unit.objects.filter(tenant=tenant,active=True,pk=stored).first()
@@ -55,4 +90,7 @@ def operation_unit_context(request):
         unit = assigned_unit(request.user)
         return {"operation_units": [unit] if unit else [], "operation_selected_unit": unit}
     return {"operation_units":tenant.units.filter(active=True).order_by("-is_primary","name"),
-            "operation_selected_unit":selected_unit(request,tenant)}
+            "operation_selected_unit":selected_unit(request,tenant),
+            "operation_overview_supported":bool(getattr(request,"unit_overview_supported",False)
+                                                and can_view_all_units(request.user,tenant)),
+            "operation_all_units":bool(getattr(request,"unit_overview",False))}

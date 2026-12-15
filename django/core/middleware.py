@@ -30,8 +30,11 @@ class TenantContextMiddleware:
         if tenant is None:
             tenant=_tenant_from_host(request)
         token=_current_tenant.set(tenant)
+        from . import request_device
+        device_token=request_device.bind(request)
         request.tenant=tenant
         try:
             return self.get_response(request)
         finally:
+            request_device.reset(device_token)
             _current_tenant.reset(token)

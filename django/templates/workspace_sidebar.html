@@ -3,6 +3,7 @@
 <button class="workspace-backdrop" type="button" data-sidebar-close aria-label="Fechar menu" hidden></button>
 <aside class="workspace-sidebar" id="workspace-sidebar" aria-label="Áreas de trabalho">
   <button class="workspace-close" type="button" data-sidebar-close aria-label="Fechar menu">×</button>
+  <button class="workspace-collapse" type="button" data-sidebar-collapse aria-controls="workspace-sidebar" aria-expanded="true" title="Ocultar o menu lateral">« Ocultar menu</button>
   <div class="workspace-identity"><a href="/" aria-label="ApPlanner início" class="workspace-brand-logo">{% include "platform_logo.html" %}</a><div><strong>ApPlanner</strong><small>{% if workspace_master %}Central Master{% elif request.user.role == 'professional' %}Área do profissional{% else %}{{ workspace_tenant.name|default:'Sua conta' }}{% endif %}</small></div></div>
   {% if workspace_tenant %}<div class="workspace-company">{% if workspace_tenant.logo %}<img src="{% url 'workspace-company-logo' %}" width="44" height="44" alt="Logo {{ workspace_tenant.name }}">{% endif %}<strong>{{ workspace_tenant.name }}</strong></div>{% endif %}
   <label class="workspace-search-label" for="workspace-search">Encontrar uma função</label>

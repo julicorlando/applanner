@@ -56,3 +56,29 @@
 .bulk-work-choices input[type="checkbox"] { width: 20px; height: 20px; flex: 0 0 20px; }
 .bulk-work-form input[type="time"] { width: 100%; min-height: 44px; box-sizing: border-box; }
 .bulk-work-form .form-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+
+/* Desktop: the person can hide the side menu and bring it back with the Menu button. */
+.workspace-collapse { display:none; }
+@media(min-width:1201px) {
+ .has-workspace .workspace-collapse { display:inline-flex; align-items:center; gap:6px; margin:0 0 16px; min-height:36px; padding:6px 12px; border-radius:10px; border:1px solid #40546c; background:transparent; color:#dbe7f5; font-size:.78rem; font-weight:650; cursor:pointer; }
+ .has-workspace .workspace-collapse:hover { background:#253d56; }
+ body.has-workspace.workspace-collapsed { padding-left:0 !important; }
+ body.has-workspace.workspace-collapsed .workspace-sidebar { display:none !important; }
+ body.has-workspace.workspace-collapsed .workspace-launcher { display:block; position:fixed; top:12px; left:12px; z-index:42; background:var(--paper); color:var(--ink); border:1px solid var(--line); border-radius:12px; min-height:40px; padding:6px 16px; font-weight:700; box-shadow:0 4px 14px #0002; cursor:pointer; }
+ body.has-workspace.workspace-collapsed #conteudo { padding-top:64px; }
+}
+@media print { .workspace-collapse { display:none !important; } }
+
+/* Device that made the booking: iOS, Android or computer. */
+.booking-device { display:inline-flex; align-items:center; gap:3px; vertical-align:middle; margin-left:6px; padding:1px 6px 1px 4px; border-radius:999px; font-size:10px; line-height:16px; font-weight:700; letter-spacing:.01em; white-space:nowrap; border:1px solid currentColor; }
+.booking-device svg { width:12px; height:12px; fill:none; stroke:currentColor; stroke-width:1.6; flex-shrink:0; }
+.booking-device b { font-weight:700; }
+.booking-device--ios { color:#5b6475; background:#eef1f6; }
+.booking-device--android { color:#1f7a3f; background:#e8f6ec; }
+.booking-device--desktop { color:#1d5fbf; background:#e9f1fd; }
+:root[data-theme="dark"] .booking-device--ios, .physio-reference .booking-device--ios { color:#d2d8e3; background:#2a3342; }
+:root[data-theme="dark"] .booking-device--android, .physio-reference .booking-device--android { color:#7fe0a0; background:#173726; }
+:root[data-theme="dark"] .booking-device--desktop, .physio-reference .booking-device--desktop { color:#8fbcff; background:#16294a; }
+.ag-ev .booking-device { margin-left:4px; padding:0 4px; font-size:9px; line-height:14px; }
+.ag-ev .booking-device b, .ag-month-ev .booking-device b { display:none; }
+.ag-month-ev .booking-device { padding:0 3px; margin-left:3px; }

@@ -7,7 +7,7 @@ from .mobile_delivery import queue_push
 
 @receiver(post_save, sender=UserNotification)
 def notify_user_device(sender, instance, created, **kwargs):
-    if not created:
+    if not created or getattr(instance, "_skip_push", False):
         return
     url = (
         instance.action_url
@@ -23,7 +23,8 @@ def notify_user_device(sender, instance, created, **kwargs):
             f"user-notification:{instance.pk}",
             {
                 "title": "ApPlanner",
-                "body": "Você tem uma nova notificação. Abra o aplicativo para conferir.",
+                # Only the notice title: it never carries customer data or amounts.
+                "body": (instance.title or "Você tem uma nova notificação.")[:120],
                 "url": url,
                 "tag": f"notice-{instance.pk}",
             },

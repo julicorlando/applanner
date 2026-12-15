@@ -19,15 +19,15 @@ from scheduling.models import Appointment,Customer,Professional
 from scheduling.settlement import settle_appointment
 from finance.platform_dashboard import PeriodForm
 from .portal import _require_tenant
-from .unit_scope import selected_unit,scope_queryset
+from .unit_scope import selected_unit,scope_queryset,view_unit
 from .audit import append_audit
 
 
-def context(request):
+def context(request,overview=False):
     tenant=_require_tenant(request)
     if not tenant: return None,None
     require_any_capability(request.user,'arena.manage' if segment_enabled(tenant,'arena') else 'agenda.manage')
-    return tenant,selected_unit(request,tenant)
+    return tenant,(view_unit(request,tenant) if overview else selected_unit(request,tenant))
 
 
 def day_bounds(tenant,day):
@@ -36,7 +36,7 @@ def day_bounds(tenant,day):
 
 @login_required
 def today(request):
-    tenant,unit=context(request)
+    tenant,unit=context(request,overview=True)
     if not tenant: return redirect('portal-home')
     now=timezone.now()
     day=now.astimezone(ZoneInfo(tenant.timezone or 'America/Recife')).date()
@@ -55,7 +55,7 @@ def today(request):
         from arena.models import Reservation
         rows=list(scope_queryset(Reservation.objects.filter(tenant=tenant,starts_at__gte=start,starts_at__lt=end),unit).select_related('customer','court').order_by('starts_at'))
     else:
-        rows=list(scope_queryset(Appointment.objects.filter(tenant=tenant,starts_at__gte=start,starts_at__lt=end),unit).select_related('customer','professional','service').order_by('starts_at'))
+        rows=list(scope_queryset(Appointment.objects.filter(tenant=tenant,starts_at__gte=start,starts_at__lt=end),unit).select_related('customer','professional','service','unit').order_by('starts_at'))
     for row in rows:
         row.late=row.starts_at<now and row.status in {'pending','confirmed','pending_payment'}
         row.can_start=row.starts_at<=now and row.status in {'pending','confirmed','waiting'}
@@ -63,9 +63,12 @@ def today(request):
     queue=[]
     if day==actual_day and not arena and segment_enabled(tenant,'barbearia') and has_capability(request.user,'barber.manage'):
         from barber.models import BarberQueueEntry
-        queue=BarberQueueEntry.objects.filter(tenant=tenant,status__in=['waiting','called','in_service']).filter(
-            Q(assigned_professional__unit=unit)|Q(assigned_professional__isnull=True,preferred_professional__unit=unit)|
-            Q(assigned_professional__isnull=True,preferred_professional__isnull=True,service__unit=unit)).select_related('service')[:50]
+        queue=BarberQueueEntry.objects.filter(tenant=tenant,status__in=['waiting','called','in_service'])
+        if unit is not None:
+            queue=queue.filter(
+                Q(assigned_professional__unit=unit)|Q(assigned_professional__isnull=True,preferred_professional__unit=unit)|
+                Q(assigned_professional__isnull=True,preferred_professional__isnull=True,service__unit=unit))
+        queue=queue.select_related('service')[:50]
     counts=Counter(row.status for row in rows)
     return render(request,'portal/today.html',{'tenant':tenant,'unit':unit,'rows':rows,'queue':queue,'day':day,'actual_day':actual_day,'week_days':week_days,'arena':arena,
         'total':len(rows),'late':sum(r.late for r in rows),'waiting':counts['waiting'],'progress':counts['in_progress'],'completed':counts['completed']})
@@ -73,7 +76,7 @@ def today(request):
 @login_required
 @require_POST
 def appointment_action(request,pk):
-    tenant,unit=context(request)
+    tenant,unit=context(request,overview=True)
     if not tenant: raise PermissionDenied
     action=request.POST.get('action')
     try:
@@ -181,7 +184,7 @@ def performance_rows(tenant,resources,start,end,arena=False):
 
 @login_required
 def performance(request):
-    tenant,unit=context(request)
+    tenant,unit=context(request,overview=True)
     if not tenant: return redirect('portal-home')
     if not request.user.is_superuser and request.user.role not in {'owner','manager','tenant-admin','barber-manager','arena-manager','auto-manager'}:
         raise PermissionDenied('Indicadores disponíveis à gestão.')
