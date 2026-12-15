@@ -17,7 +17,7 @@ def fill_business_date(apps, schema_editor):
 class Migration(migrations.Migration):
     """Aditiva: caixa por profissional e por dia."""
 
-    dependencies = [("finance", "0015_clinic_cash_sheet"), ("scheduling", "__latest__")]
+    dependencies = [("finance", "0015_clinic_cash_sheet"), ("scheduling", "0028_customer_registered_by")]
 
     operations = [
         migrations.AddField(model_name="cashsession", name="professional", field=models.ForeignKey(
