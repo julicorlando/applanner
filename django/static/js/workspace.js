@@ -13,7 +13,18 @@
     triggers.forEach(button => { button.setAttribute('aria-expanded', String(open)); button.setAttribute('aria-controls', sidebar.id); });
     if (open) input.focus(); else if (opener) opener.focus();
   };
-  triggers.forEach(button => button.addEventListener('click', () => { opener = button; setOpen(!document.body.classList.contains('workspace-open')); }));
+  const desktop = () => window.matchMedia('(min-width: 1201px)').matches;
+  const collapse = document.querySelector('[data-sidebar-collapse]');
+  const setCollapsed = collapsed => {
+    document.body.classList.toggle('workspace-collapsed', collapsed);
+    collapse?.setAttribute('aria-expanded', String(!collapsed));
+    try { localStorage.setItem('applanner.menu.collapsed', collapsed ? '1' : '0'); } catch (error) { /* Optional preference. */ }
+  };
+  collapse?.addEventListener('click', () => { setCollapsed(true); triggers[0]?.focus(); });
+  triggers.forEach(button => button.addEventListener('click', () => {
+    if (desktop() && document.body.classList.contains('workspace-collapsed')) { setCollapsed(false); input.focus(); return; }
+    opener = button; setOpen(!document.body.classList.contains('workspace-open'));
+  }));
   document.querySelectorAll('[data-sidebar-close]').forEach(button => button.addEventListener('click', () => setOpen(false)));
   document.addEventListener('keydown', event => {
     if (!document.body.classList.contains('workspace-open')) return;

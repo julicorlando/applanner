@@ -15,7 +15,7 @@
         {% for visit in visits %}
           <a class="barber-visit" href="{% url 'portal-resource-edit' 'agenda' 'agendamentos' visit.pk %}">
             <time datetime="{{ visit.starts_at|date:'c' }}">{{ visit.starts_at|date:"H:i" }}</time>
-            <span><strong>{{ visit.customer_display_name }}</strong><small>{{ visit.service.name }} · {{ visit.professional.name|default:"Sem profissional" }}</small></span>
+            <span><strong>{{ visit.customer_display_name }}</strong>{% include "includes/booking_device.html" with appointment=visit only %}<small>{{ visit.service.name }} · {{ visit.professional.name|default:"Sem profissional" }}</small></span>
             <span>{{ visit.get_status_display }}</span>
           </a>
         {% empty %}<p>Nenhum atendimento hoje.</p>{% endfor %}

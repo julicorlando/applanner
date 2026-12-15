@@ -330,6 +330,13 @@ class Appointment(TimeStampedModel):
     service_completed_at=models.DateTimeField(null=True,blank=True)
     reminder_24h_sent_at=models.DateTimeField(null=True,blank=True)
     reminder_2h_sent_at=models.DateTimeField(null=True,blank=True)
+    class BookingDevice(models.TextChoices):
+        IOS="ios","iPhone/iPad (iOS)"
+        ANDROID="android","Android"
+        DESKTOP="desktop","Computador"
+
+    booking_device=models.CharField("Dispositivo do agendamento",max_length=12,choices=BookingDevice.choices,
+                                    blank=True,default="",editable=False)
     created_by=models.ForeignKey(settings.AUTH_USER_MODEL,null=True,blank=True,on_delete=models.SET_NULL)
 
     @property
@@ -346,6 +353,9 @@ class Appointment(TimeStampedModel):
     def save(self,*args,**kwargs):
         if self._state.adding and not self.customer_name_snapshot and self.customer_id:
             self.customer_name_snapshot=self.customer.name
+        if self._state.adding and not self.booking_device:
+            from core.request_device import current_device
+            self.booking_device=current_device()
         from django.db import transaction
         staged = self.service_id and self.service.stages.exists()
         if staged:

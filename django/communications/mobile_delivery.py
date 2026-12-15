@@ -388,6 +388,32 @@ def appointment_event(appointment, created=False):
         })
     if appointment.status in {"confirmed", "cancelled"}:
         queue_sms(appointment, appointment.status)
+    # Recovery holds (barbearia) are temporary until the customer accepts; they are not bookings yet.
+    recovery_hold = appointment.notes.startswith("Reserva temporária de recuperação")
+    if created and appointment.source in ONLINE_SOURCES and appointment.status in {"pending", "confirmed"} and not recovery_hold:
+        notify_staff_new_booking(appointment, staff_ids)
+
+
+ONLINE_SOURCES = {"public": "pelo site", "professional_link": "pelo link do profissional",
+                  "whatsapp": "pelo WhatsApp", "campaign": "por campanha", "api": "pela integração"}
+
+
+def notify_staff_new_booking(appointment, staff_ids):
+    """Bell notice for online bookings. The device push above already alerts the phone."""
+    from .models import UserNotification
+    tz = ZoneInfo(appointment.tenant.timezone or "America/Recife")
+    start = appointment.starts_at.astimezone(tz)
+    origin = ONLINE_SOURCES.get(appointment.source, "online")
+    if appointment.booking_device:
+        origin += " · " + appointment.get_booking_device_display()
+    message = f"{start:%d/%m %H:%M} · {appointment.service.name} · {appointment.customer_display_name} ({origin})"
+    url = "/app/calendario/?mode=day&date=" + start.date().isoformat() + (
+        f"&unit={appointment.unit_id}" if appointment.unit_id else "")
+    for user_id in dict.fromkeys(staff_ids):
+        notice = UserNotification(tenant=appointment.tenant, user_id=user_id, type="appointment_online",
+                                  title="Novo agendamento online", message=message[:500], action_url=url)
+        notice._skip_push = True
+        notice.save()
 
 
 def arena_event(reservation, created=False):

@@ -3,13 +3,13 @@
 {% block content %}{% timezone tenant.timezone %}<link rel="stylesheet" href="{% static 'css/agenda-grid.css' %}?v=20261124b">
 <main class="ag" aria-labelledby="ag-title">
 <header class="ag-head">
-  <div><h1 id="ag-title">Agenda</h1><p>{% if arena %}Quadras{% else %}Equipe{% endif %} · {{ unit.name|default:"Selecione uma unidade" }}</p></div>
+  <div><h1 id="ag-title">Agenda</h1><p>{% if arena %}Quadras{% else %}Equipe{% endif %} · {% if unit_overview %}Todas as unidades{% else %}{{ unit.name|default:"Selecione uma unidade" }}{% endif %}</p></div>
   <span class="ag-unit">{{ tenant.name }}</span>
 </header>
 <div class="ag-layout">
 <aside class="ag-side" aria-label="Painel da agenda">
   <section class="ag-card">
-    <form method="get" class="ag-pro"><input type="hidden" name="unit" value="{{ unit.pk|default:'' }}"><input type="hidden" name="date" value="{{ day|date:'Y-m-d' }}"><input type="hidden" name="mode" value="{{ mode }}">
+    <form method="get" class="ag-pro"><input type="hidden" name="unit" value="{{ unit_param }}"><input type="hidden" name="date" value="{{ day|date:'Y-m-d' }}"><input type="hidden" name="mode" value="{{ mode }}">
       <span class="ag-avatar" aria-hidden="true">{% if selected_resource %}{{ selected_resource.name|slice:':1'|upper }}{% else %}★{% endif %}</span>
       <label class="sr-only" for="ag-resource">{% if arena %}Quadra{% else %}Profissional{% endif %}</label>
       <select id="ag-resource" name="resource" onchange="this.form.submit()"><option value="">{% if arena %}Todas as quadras{% else %}Todos os profissionais{% endif %}</option>{% for row in resources %}<option value="{{ row.pk }}"{% if resource == row.pk|stringformat:'s' %} selected{% endif %}>{{ row.name }}</option>{% endfor %}</select>
@@ -45,12 +45,12 @@
 
 <section class="ag-main" aria-label="Calendário">
   <div class="ag-toolbar">
-    <div class="ag-tools-left"><a class="ag-btn" href="?date={{ today|date:'Y-m-d' }}&mode={{ mode }}&unit={{ unit.pk|default:'' }}&resource={{ resource }}">Hoje</a>
-      <nav class="ag-modes" aria-label="Visualização">{% for value, label in modes %}<a href="?mode={{ value }}&date={{ day|date:'Y-m-d' }}&unit={{ unit.pk|default:'' }}&resource={{ resource }}"{% if mode == value %} class="is-on" aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</nav></div>
-    <div class="ag-period"><a href="?date={{ previous|date:'Y-m-d' }}&mode={{ mode }}&unit={{ unit.pk|default:'' }}&resource={{ resource }}" aria-label="Período anterior">‹</a>
+    <div class="ag-tools-left"><a class="ag-btn" href="?date={{ today|date:'Y-m-d' }}&mode={{ mode }}&unit={{ unit_param }}&resource={{ resource }}">Hoje</a>
+      <nav class="ag-modes" aria-label="Visualização">{% for value, label in modes %}<a href="?mode={{ value }}&date={{ day|date:'Y-m-d' }}&unit={{ unit_param }}&resource={{ resource }}"{% if mode == value %} class="is-on" aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</nav></div>
+    <div class="ag-period"><a href="?date={{ previous|date:'Y-m-d' }}&mode={{ mode }}&unit={{ unit_param }}&resource={{ resource }}" aria-label="Período anterior">‹</a>
       <div><strong>{% if mode == 'month' %}Mês{% elif mode == 'week' %}Semana{% else %}Dia{% endif %}</strong><span>{% if mode == 'month' %}{{ day|date:'F \d\e Y' }}{% elif mode == 'week' %}{{ columns.0.day|date:'d/m' }} – {% with last=columns|last %}{{ last.day|date:'d/m/Y' }}{% endwith %}{% else %}{{ day|date:'l, d/m/Y' }}{% endif %}</span></div>
-      <a href="?date={{ next|date:'Y-m-d' }}&mode={{ mode }}&unit={{ unit.pk|default:'' }}&resource={{ resource }}" aria-label="Próximo período">›</a></div>
-    <div class="ag-tools-right"><form method="get" class="ag-jump"><input type="hidden" name="mode" value="{{ mode }}"><input type="hidden" name="unit" value="{{ unit.pk|default:'' }}"><input type="hidden" name="resource" value="{{ resource }}"><label class="sr-only" for="ag-date">Ir para a data</label><input id="ag-date" type="date" name="date" value="{{ day|date:'Y-m-d' }}" onchange="this.form.submit()"></form>
+      <a href="?date={{ next|date:'Y-m-d' }}&mode={{ mode }}&unit={{ unit_param }}&resource={{ resource }}" aria-label="Próximo período">›</a></div>
+    <div class="ag-tools-right"><form method="get" class="ag-jump"><input type="hidden" name="mode" value="{{ mode }}"><input type="hidden" name="unit" value="{{ unit_param }}"><input type="hidden" name="resource" value="{{ resource }}"><label class="sr-only" for="ag-date">Ir para a data</label><input id="ag-date" type="date" name="date" value="{{ day|date:'Y-m-d' }}" onchange="this.form.submit()"></form>
       {% if can_create_appointment %}<a class="ag-btn is-primary" href="{% url 'portal-resource-create' 'agenda' 'agendamentos' %}">+ Novo agendamento</a>{% endif %}</div>
   </div>
   {% if services %}<ul class="ag-legend" aria-label="Cores por serviço">{% for s in services %}<li><span style="--c:{{ s.colour }}"></span>{{ s.name }}</li>{% endfor %}<li class="ag-legend-status"><span class="is-pending"></span>Não confirmado</li><li class="ag-legend-status"><span class="is-done"></span>Confirmado</li></ul>{% endif %}
@@ -61,7 +61,7 @@
   <div class="ag-scroll" role="region" aria-label="Agenda {{ columns.0.day|date:'d/m' }}" tabindex="0">
   <div class="ag-grid calendar-board calendar-board--{{ mode }}" style="--days:{{ columns|length }};--slots:{{ grid.slots }};grid-template-columns:{{ grid.template }}">
     <div class="ag-corner"></div>
-    {% for column in columns %}<div class="ag-dayhead{% if column.today %} is-today{% endif %}"><a href="?mode=day&date={{ column.day|date:'Y-m-d' }}&unit={{ unit.pk|default:'' }}&resource={{ resource }}"{% if column.today %} aria-current="date"{% endif %}><span>{{ column.day|date:'D' }}</span> {{ column.day|date:'d/m' }}</a></div>{% endfor %}
+    {% for column in columns %}<div class="ag-dayhead{% if column.today %} is-today{% endif %}"><a href="?mode=day&date={{ column.day|date:'Y-m-d' }}&unit={{ unit_param }}&resource={{ resource }}"{% if column.today %} aria-current="date"{% endif %}><span>{{ column.day|date:'D' }}</span> {{ column.day|date:'d/m' }}</a></div>{% endfor %}
     <div class="ag-times" aria-hidden="true">{% for label in grid.labels %}<span class="{% if label.full %}is-hour{% endif %}">{{ label.text }}</span>{% endfor %}</div>
     {% for column in columns %}<div class="ag-col{% if column.today %} is-today{% endif %}" data-calendar-date="{{ column.day|date:'Y-m-d' }}" data-first-hour="{{ grid.first_hour }}" data-slots="{{ grid.slots }}">
       <div class="ag-col-inner" data-live-agenda="day-{{ column.day|date:'Y-m-d' }}">
@@ -72,8 +72,8 @@
         {% if can_move and row.status == 'confirmed' or can_move and row.status == 'pending' %}draggable="true" data-appointment="{{ row.pk }}" data-time="{{ row.starts_at|date:'H:i' }}"{% endif %}
         title="{{ row.starts_at|date:'H:i' }}–{{ row.ends_at|date:'H:i' }} · {% if arena %}{{ row.customer_name }}{% else %}{{ row.customer_display_name }} · {{ row.service.name }} · {{ row.professional.name|default:'Sem profissional' }}{% endif %} · {{ row.get_status_display }}">
         <strong>{% if row.status == 'confirmed' or row.status == 'completed' %}<span aria-hidden="true">✓ </span>{% endif %}{% if arena %}{{ row.court.name }}{% else %}{{ row.service.name }}{% endif %} · {{ row.starts_at|date:'H:i' }}–{{ row.ends_at|date:'H:i' }}</strong>
-        <span>{% if arena %}{{ row.customer_name }}{% else %}{{ row.customer_display_name }}{% endif %}</span>
-        {% if not arena and not selected_resource %}<small>{{ row.professional.name|default:'Sem profissional' }}</small>{% endif %}
+        <span>{% if arena %}{{ row.customer_name }}{% else %}{{ row.customer_display_name }}{% include "includes/booking_device.html" with appointment=row only %}{% endif %}</span>
+        {% if not arena and not selected_resource %}<small>{{ row.professional.name|default:'Sem profissional' }}{% if unit_overview and row.unit %} · {{ row.unit.name }}{% endif %}</small>{% elif unit_overview %}<small>{% if arena %}{{ row.court.unit.name }}{% else %}{{ row.unit.name|default:'' }}{% endif %}</small>{% endif %}
         <small class="ag-ev-status">{{ row.get_status_display }}</small></a>{% endwith %}{% endfor %}
       </div>
       {% if column.today and grid.now is not None %}<div class="ag-now" style="--top:{{ grid.now|stringformat:'.3f' }}" aria-hidden="true"></div>{% endif %}
@@ -83,9 +83,9 @@
   <div class="ag-month calendar-board calendar-board--month" role="region" aria-label="Mês {{ day|date:'F Y' }}">
     {% for name in weekday_names %}<div class="ag-month-head">{{ name }}</div>{% endfor %}
     {% for column in columns %}<section class="ag-month-day{% if column.today %} is-today{% endif %}{% if column.outside %} is-outside{% endif %}" data-calendar-date="{{ column.day|date:'Y-m-d' }}">
-      <a class="ag-month-num" href="?mode=day&date={{ column.day|date:'Y-m-d' }}&unit={{ unit.pk|default:'' }}&resource={{ resource }}"{% if column.today %} aria-current="date"{% endif %}>{{ column.day|date:'j' }}</a>
-      <div data-live-agenda="day-{{ column.day|date:'Y-m-d' }}">{% for row in column.rows|slice:':4' %}<a class="ag-month-ev is-{{ row.status }}" href="{% if arena %}{% url 'portal-resource-edit' 'arena' 'reservas' row.pk %}{% elif professional_mode %}{% url 'professional-appointment' row.pk %}{% else %}{% url 'portal-resource-edit' 'agenda' 'agendamentos' row.pk %}{% endif %}">{{ row.starts_at|date:'H:i' }} {% if arena %}{{ row.customer_name }}{% else %}{{ row.customer_display_name }}{% endif %}</a>{% endfor %}
-      {% if column.rows|length > 4 %}<a class="ag-month-more" href="?mode=day&date={{ column.day|date:'Y-m-d' }}&unit={{ unit.pk|default:'' }}&resource={{ resource }}">+{{ column.rows|length|add:'-4' }} agendamento(s)</a>{% endif %}
+      <a class="ag-month-num" href="?mode=day&date={{ column.day|date:'Y-m-d' }}&unit={{ unit_param }}&resource={{ resource }}"{% if column.today %} aria-current="date"{% endif %}>{{ column.day|date:'j' }}</a>
+      <div data-live-agenda="day-{{ column.day|date:'Y-m-d' }}">{% for row in column.rows|slice:':4' %}<a class="ag-month-ev is-{{ row.status }}" href="{% if arena %}{% url 'portal-resource-edit' 'arena' 'reservas' row.pk %}{% elif professional_mode %}{% url 'professional-appointment' row.pk %}{% else %}{% url 'portal-resource-edit' 'agenda' 'agendamentos' row.pk %}{% endif %}">{{ row.starts_at|date:'H:i' }} {% if arena %}{{ row.customer_name }}{% else %}{{ row.customer_display_name }}{% include "includes/booking_device.html" with appointment=row only %}{% endif %}</a>{% endfor %}
+      {% if column.rows|length > 4 %}<a class="ag-month-more" href="?mode=day&date={{ column.day|date:'Y-m-d' }}&unit={{ unit_param }}&resource={{ resource }}">+{{ column.rows|length|add:'-4' }} agendamento(s)</a>{% endif %}
       {% if column.blocks %}<small class="ag-month-off">Bloqueio</small>{% endif %}</div>
     </section>{% endfor %}
   </div>

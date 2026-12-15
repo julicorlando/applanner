@@ -128,7 +128,7 @@
               <strong>{{ item.starts_at|date:"H:i" }}</strong>
             </time>
             <div class="dashboard-appointment-main">
-              <div class="dashboard-appointment-title"><strong>{{ item.customer_display_name }}</strong><em class="appointment-status appointment-status--{{ item.status }}">{{ item.get_status_display }}</em></div>
+              <div class="dashboard-appointment-title"><strong>{{ item.customer_display_name }}</strong>{% include "includes/booking_device.html" with appointment=item only %}<em class="appointment-status appointment-status--{{ item.status }}">{{ item.get_status_display }}</em></div>
               <span class="dashboard-appointment-meta">{{ item.court.name }}</span>
             </div>
           </article>

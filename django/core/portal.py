@@ -1570,16 +1570,17 @@ def resource_list(request,module_slug,resource_slug):
         qs=clinical_records_for(user=request.user,tenant=tenant)
     if model._meta.label_lower=="scheduling.appointment":
         qs=qs.select_related("customer","service","professional","vehicle").prefetch_related("product_reservations__product")
-    from core.unit_scope import selected_unit as resolve_unit,scope_queryset
+    from core.unit_scope import selected_unit as resolve_unit,scope_queryset,view_unit,can_view_all_units
     from .barber_reception import is_barber_reception
     barber_front_desk = is_barber_reception(request.user)
-    unit=resolve_unit(request,tenant)
+    overview_list=(module_slug,resource_slug) in {("agenda","agendamentos"),("agenda","clientes"),("arena","reservas")}
+    unit=view_unit(request,tenant) if overview_list else resolve_unit(request,tenant)
     if model._meta.label_lower=="scheduling.tenantschedulesettings" and unit:
         return redirect(reverse("unit-schedule-settings")+f"?unit={unit.pk}")
     manage_barber_units = _barber_unit_price(tenant, model) is not None
     if not manage_barber_units:
         qs=scope_queryset(qs,unit)
-    selected_unit=str(unit.pk) if unit else ""
+    selected_unit=str(unit.pk) if unit else ("all" if overview_list else "")
     unit_choices=[] if manage_barber_units or barber_front_desk else list(tenant.units.filter(active=True).order_by("-is_primary","name"))
     q=(request.GET.get("q") or "").strip()
     if q:
@@ -1642,6 +1643,7 @@ def resource_list(request,module_slug,resource_slug):
         "customer_column":columns.index("customer") if model._meta.label_lower=="scheduling.appointment" else None,
         "barber_front_desk": barber_front_desk, "agenda_filters":agenda_filters,"period":period,"status_filter":status,"status_choices":status_choices,
         "unit_choices":unit_choices,"selected_unit":selected_unit,
+        "unit_overview_choice":overview_list and can_view_all_units(request.user,tenant),
         "can_create":_role_resource_write(request.user,module_slug,resource_slug) and (resource.get("create",True) or bool(resource.get("custom_create"))),
         "can_edit":_role_resource_write(request.user,module_slug,resource_slug) and resource.get("edit",True),
         "professional_capacity":professional_capacity(tenant) if model._meta.label_lower=="scheduling.professional" else None,
