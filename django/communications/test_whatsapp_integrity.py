@@ -102,6 +102,16 @@ class ConfirmationReplyTests(TestCase):
                              "id": msg_id, "text": text}), content_type="application/json", HTTP_AUTHORIZATION="Bearer segredo-teste")
         return sent
 
+    def test_confirmation_messages_show_the_date_without_the_time(self):
+        from .tenant_whatsapp import appointment_text
+
+        local = timezone.localtime(self.appointment.starts_at)
+        for kind in ("confirmation", "reminder"):
+            with self.subTest(kind=kind):
+                message = appointment_text(self.appointment, kind)
+                self.assertIn(f"dia {local:%d/%m}", message)
+                self.assertNotIn(f"{local:%H:%M}", message)
+
     def test_reminder_asks_and_reply_1_confirms(self):
         from .tenant_whatsapp import appointment_text
         self.assertIn("Responda *1*", appointment_text(self.appointment, "reminder"))
