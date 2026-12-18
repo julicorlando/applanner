@@ -137,7 +137,7 @@ def appointment_text(appointment,kind):
     name=appointment.customer_display_name.split()[0]
     local=timezone.localtime(appointment.starts_at)
     if kind=="confirmation":
-        return f"Olá, {name}, recebemos o seu agendamento em {appointment.tenant.name} para {local:%d/%m às %H:%M}. Estamos esperando você!"
+        return f"Olá, {name}, recebemos o seu agendamento em {appointment.tenant.name} para o dia {local:%d/%m}. Estamos esperando você!"
     if kind=="reminder":
         link=""
         if appointment.customer_manage_token_encrypted:
@@ -146,7 +146,7 @@ def appointment_text(appointment,kind):
             link=f" Para reagendar ou cancelar: {settings.PUBLIC_BASE_URL.rstrip('/')}{reverse('public-appointment-page',args=[token])}"
         from clinicextras.features import enabled
         if enabled(appointment.tenant,"confirmacao_whatsapp"):
-            return (f"Olá, {name}, lembramos do seu agendamento em {appointment.tenant.name} para {local:%d/%m às %H:%M}. "
+            return (f"Olá, {name}, lembramos do seu agendamento em {appointment.tenant.name} para o dia {local:%d/%m}. "
                     "Responda *1* para confirmar sua presença ou *2* se precisar remarcar.")
         return f"Olá, {name}, lembramos do seu agendamento em {appointment.tenant.name} para {local:%d/%m às %H:%M}.{link} Até breve!"
     if kind=="feedback":
