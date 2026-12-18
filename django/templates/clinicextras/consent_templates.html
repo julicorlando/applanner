@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Termos de consentimento{% endblock %}
+{% block content %}
+<section class="shell portal-page cx-page">
+  <div class="portal-heading"><div><a class="back-link" href="{% url 'extras-hub' %}">← Mais recursos</a><h1>Termos de consentimento</h1>
+    <p>Modelos que o paciente lê e assina na tela, no prontuário. Variáveis: <code>{nome}</code> <code>{cpf}</code> <code>{clinica}</code> <code>{data}</code> <code>{cidade_data}</code>.</p></div></div>
+  <div class="cx-grid">
+    <article class="cx-card"><h2>Novo modelo</h2><form method="post" class="cx-form">{% csrf_token %}<input type="hidden" name="action" value="create">
+      <label>Título<input name="title" maxlength="120" required placeholder="Ex.: Termo para extração"></label><label>Texto<textarea name="text" rows="10" required></textarea></label>
+      <button class="button primary">Salvar modelo</button></form>
+      <form method="post">{% csrf_token %}<input type="hidden" name="action" value="ready"><button class="button">Usar modelo pronto (tratamento odontológico + LGPD)</button></form></article>
+    {% for t in rows %}<article class="cx-card"><form method="post" class="cx-form">{% csrf_token %}<input type="hidden" name="action" value="update"><input type="hidden" name="template" value="{{ t.pk }}">
+      <label>Título<input name="title" maxlength="120" value="{{ t.title }}"></label><label>Texto<textarea name="text" rows="8">{{ t.text }}</textarea></label>
+      <div class="cx-row"><button class="button primary">Salvar</button>{% if not t.active %}<span class="cx-badge">inativo</span>{% endif %}</div></form>
+      <form method="post">{% csrf_token %}<input type="hidden" name="action" value="toggle"><input type="hidden" name="template" value="{{ t.pk }}"><button class="button">{% if t.active %}Desativar{% else %}Reativar{% endif %}</button></form></article>{% endfor %}
+  </div>
+</section>
+{% endblock %}

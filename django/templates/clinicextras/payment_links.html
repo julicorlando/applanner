@@ -1,0 +1,24 @@
+{% extends "base.html" %}{% load display_pt %}
+{% block title %}Cobrança por Pix{% endblock %}
+{% block content %}
+<section class="shell portal-page cx-page">
+  <div class="portal-heading"><div><a class="back-link" href="{% url 'clinic-finance-desk' %}">← Financeiro</a><h1>Cobrança por link Pix</h1>
+    <p>Gere um link com QR Code Pix já com o valor e envie ao paciente pelo WhatsApp. O dinheiro cai direto na conta da clínica; quando o pagamento aparecer no banco, clique em <strong>Recebido</strong>.</p></div></div>
+  {% if manager %}<details class="cx-card"{% if not configured or settings_form.errors %} open{% endif %}><summary><strong>Chave Pix da clínica</strong>{% if configured %} · configurada{% endif %}</summary>
+    <form method="post" class="cx-form">{% csrf_token %}<input type="hidden" name="action" value="settings">{{ settings_form.as_p }}<div class="cx-row"><button class="button primary">Salvar chave Pix</button></div></form></details>{% endif %}
+  {% if configured %}<article class="cx-card"><h2>Novo link de pagamento</h2>
+    <form method="post" class="cx-form">{% csrf_token %}<input type="hidden" name="action" value="create">{% if customer %}<input type="hidden" name="customer" value="{{ customer.pk }}"><p>Paciente: <strong>{{ customer.name }}</strong></p>{% endif %}
+      <label>Valor (R$)<input name="amount" inputmode="decimal" required value="{{ prefill_amount }}" placeholder="Ex.: 150,00"></label>
+      <label>Descrição<input name="description" maxlength="120" value="{{ prefill_description }}" placeholder="Ex.: Parcela 2 do tratamento"></label>
+      <div class="cx-row"><button class="button primary">Gerar link</button></div></form></article>
+  {% else %}<article class="cx-card"><p>{% if manager %}Cadastre a chave Pix acima para gerar links.{% else %}O gestor precisa cadastrar a chave Pix da clínica.{% endif %}</p></article>{% endif %}
+  <div class="table-card"><table class="cx-table"><thead><tr><th>Criado</th><th>Paciente / descrição</th><th>Valor</th><th>Situação</th><th></th></tr></thead><tbody>
+  {% for r in rows %}<tr id="link-{{ r.pk }}"><td>{{ r.created_at|date:'d/m/Y H:i' }}</td><td><strong>{{ r.customer.name|default:'—' }}</strong><br><small class="cx-muted">{{ r.description }}</small></td><td>R$ {{ r.amount|money_pt }}</td>
+    <td>{% if r.status == 'paid' %}<span class="cx-badge is-ok">Pago</span>{% elif r.status == 'cancelled' %}<span class="cx-badge">Cancelado</span>{% else %}<span class="cx-badge is-soon">Aguardando</span>{% endif %}</td>
+    <td>{% if r.status == 'open' %}<div class="cx-row"><a class="button primary" href="{{ r.whatsapp }}" target="_blank" rel="noopener">Enviar no WhatsApp</a><button type="button" class="button" data-copy="{{ r.public_url }}">Copiar link</button>
+      <form method="post">{% csrf_token %}<input type="hidden" name="action" value="paid"><input type="hidden" name="link" value="{{ r.pk }}"><button class="button">Recebido</button></form>
+      <form method="post">{% csrf_token %}<input type="hidden" name="action" value="cancel"><input type="hidden" name="link" value="{{ r.pk }}"><button class="button">Cancelar</button></form></div>{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="5" class="cx-muted">Nenhum link gerado ainda.</td></tr>{% endfor %}</tbody></table></div>
+</section>
+<script>document.querySelectorAll('[data-copy]').forEach(function(b){b.addEventListener('click',function(){var t=b.dataset.copy;(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){b.textContent='Copiado!';},function(){window.prompt('Copie o link:',t);});});});</script>
+{% endblock %}

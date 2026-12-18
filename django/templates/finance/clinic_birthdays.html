@@ -1,0 +1,35 @@
+{% extends 'base.html' %}{% load static %}{% block title %}Mensagem de aniversário{% endblock %}{% block content %}<link rel="stylesheet" href="{% static 'finance/cash-panel.css' %}">
+<main class="cp" aria-labelledby="bd-title">
+<header class="cp-head"><div><p class="cp-eyebrow"><a href="{% url 'clinic-birthdays-today' %}">Aniversariantes do dia</a> · Personalizar</p><h1 id="bd-title">Mensagem de aniversário</h1>
+<p>O sistema verifica os aniversariantes a cada hora e envia no dia do aniversário, no fuso da clínica, a partir do horário escolhido e até 20h59.</p></div>
+<div class="cp-actions"><a class="cp-btn" href="{% url 'clinic-birthdays-today' %}">Aniversariantes do dia</a>{% if can_connect %}<a class="cp-btn {% if not connected %}is-primary{% endif %}" href="{% url 'tenant-whatsapp-settings' %}">{% if connected %}WhatsApp conectado{% else %}Conectar WhatsApp{% endif %}</a>{% endif %}</div></header>
+
+<div class="bd-grid">
+<section class="cp-panel" aria-labelledby="bd-form"><header><h2 id="bd-form">Personalização</h2></header>
+<form method="post" class="bd-form">{% csrf_token %}{{ form.as_p }}<button class="cp-btn is-primary">Salvar mensagem</button></form></section>
+
+<section class="cp-panel" aria-labelledby="bd-vars"><header><h2 id="bd-vars">Variáveis da mensagem</h2></header>
+<p class="cp-hint" style="margin-top:0">Escreva a variável com as chaves, do jeito que aparece aqui. Na hora do envio, ela é trocada pelos dados do paciente.</p>
+<div class="cp-table-wrap"><table class="cp-table"><thead><tr><th>Variável</th><th class="is-left">O que aparece</th><th class="is-left">Exemplo</th></tr></thead><tbody>
+{% for code, label, example in variables %}<tr><td><code>{{ code }}</code></td><td class="is-left">{{ label }}</td><td class="is-left">{{ example }}</td></tr>{% endfor %}
+</tbody></table></div>
+<h3 class="bd-sub">Como fica (exemplo)</h3><p class="bd-preview">{{ preview }}</p>
+<ul class="cp-hint bd-rules"><li>Só recebe quem tem data de nascimento e autorização para mensagens no cadastro.</li><li>Uma felicitação por paciente por ano. Nascidos em 29/02 recebem em 28/02 nos anos sem essa data.</li><li>WhatsApp da clínica: {{ connected|yesno:'conectado,não conectado' }}. O e-mail usa o SMTP já configurado.</li></ul>
+</section></div>
+
+<section class="cp-panel" aria-labelledby="bd-hist"><header><h2 id="bd-hist">Histórico de envios</h2></header>
+{% if rows %}<div class="cp-table-wrap"><table class="cp-table"><thead><tr><th class="is-left">Dia</th><th class="is-left">Paciente</th><th class="is-left">Canal</th><th class="is-left">Situação</th><th>Enviada em</th></tr></thead><tbody>
+{% for row in rows %}<tr><td class="is-left">{{ row.day|date:'d/m/Y' }}</td><td class="is-left">{{ row.customer.name }}</td><td class="is-left">{{ row.notification.get_channel_display }}</td><td class="is-left">{{ row.notification.get_status_display }}</td><td>{% if row.notification.sent_at %}{{ row.notification.sent_at|date:'d/m/Y H:i' }}{% else %}—{% endif %}</td></tr>{% endfor %}
+</tbody></table></div>{% else %}<p class="cp-hint">Nenhuma felicitação enviada ainda.</p>{% endif %}</section>
+</main>
+<style>
+.bd-grid{display:grid;grid-template-columns:1.1fr 1fr;gap:16px;margin-bottom:16px}
+.bd-form label{display:block;font-weight:600;font-size:14px;margin-bottom:4px}
+.bd-form :is(input:not([type=checkbox]),select,textarea){display:block;width:100%;min-height:40px;padding:8px 10px;border:1px solid var(--cp-line);border-radius:9px;background:var(--cp-surface);color:inherit;font:inherit}
+.bd-form .helptext{display:block;color:var(--cp-muted);font-size:13px;margin-top:4px}
+.bd-form p{margin:0 0 14px}
+.bd-sub{font-size:14px;margin:16px 0 6px}
+.bd-preview{padding:12px 14px;border-radius:12px;background:color-mix(in srgb,#22c55e 14%,transparent);border:1px solid color-mix(in srgb,#22c55e 40%,transparent);white-space:pre-wrap}
+.bd-rules{padding-left:18px}
+@media(max-width:900px){.bd-grid{grid-template-columns:1fr}}
+</style>{% endblock %}

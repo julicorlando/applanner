@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Perguntas da central de ajuda — Master{% endblock %}
+{% block content %}
+<section class="shell portal-page">
+<div class="portal-heading"><div><a class="back-link" href="{% url 'master-resource-list' 'ajuda-artigos' %}">← Tutoriais da ajuda</a><span class="eyebrow">CENTRAL DE AJUDA</span><h1>Perguntas dos usuários</h1><p>O que as clínicas digitaram no botão Ajuda. As pendentes não acharam tutorial ou disseram que não resolveu: crie ou melhore um tutorial (palavras-chave) para elas.</p></div>
+<div class="actions"><a class="button{% if only == 'pendentes' %} primary{% endif %}" href="?filtro=pendentes">Pendentes</a><a class="button{% if only == 'todas' %} primary{% endif %}" href="?filtro=todas">Todas</a><a class="button" href="{% url 'master-resource-create' 'ajuda-artigos' %}">Novo tutorial</a></div></div>
+<div class="table-card"><table class="portal-table"><thead><tr><th>Quando</th><th>Empresa</th><th>Pergunta</th><th>Tela</th><th>Tutorial mostrado</th><th>Origem</th><th>Resolveu?</th></tr></thead><tbody>
+{% for q in rows %}<tr><td>{{ q.created_at|date:'d/m/Y H:i' }}</td><td>{{ q.tenant.name|default:'—' }}</td><td><strong>{{ q.question }}</strong></td><td><small>{{ q.path|default:'—' }}</small></td><td>{% if q.article %}<a href="{% url 'master-resource-edit' 'ajuda-artigos' q.article.pk %}">{{ q.article.title }}</a>{% else %}—{% endif %}</td><td>{{ q.get_source_display }}</td><td>{% if q.helpful is None %}—{% elif q.helpful %}Sim{% else %}Não{% endif %}</td></tr>
+{% empty %}<tr><td colspan="7" class="empty-table">Nenhuma pergunta {% if only == 'pendentes' %}pendente{% endif %}.</td></tr>{% endfor %}
+</tbody></table></div>
+<h2 style="margin-top:28px">Tutoriais</h2>
+<div class="table-card"><table class="portal-table"><thead><tr><th>Tutorial</th><th>Aberto</th><th>Resolveu</th><th>Não resolveu</th><th></th></tr></thead><tbody>
+{% for a in articles %}<tr><td>{{ a.title }}{% if not a.active %} <small>(inativo)</small>{% endif %}</td><td>{{ a.views }}</td><td>{{ a.helpful_yes }}</td><td>{{ a.helpful_no }}</td><td class="table-actions"><a href="{% url 'master-resource-edit' 'ajuda-artigos' a.pk %}">Editar</a></td></tr>{% endfor %}
+</tbody></table></div>
+</section>
+{% endblock %}

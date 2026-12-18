@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Entregas no WhatsApp{% endblock %}
+{% block content %}
+<section class="shell portal-page cx-page">
+  <div class="portal-heading"><div><a class="back-link" href="{% url 'tenant-whatsapp-settings' %}">← WhatsApp da empresa</a><h1>Entregas no WhatsApp</h1>
+    <p>Cada mensagem enviada passa por três conferências: o texto é verificado antes de sair (variável sem preencher, acento quebrado), o WhatsApp confirma que recebeu exatamente o mesmo texto, e o celular do paciente devolve o recibo de entregue e de lida.</p></div></div>
+  <div class="cx-grid">
+    <article class="cx-card"><span class="cx-muted">Enviadas (7 dias)</span><span class="cx-stat">{{ stats.total }}</span></article>
+    <article class="cx-card"><span class="cx-muted">Entregues no celular</span><span class="cx-stat">{{ stats.delivered }}{% if stats.rate is not None %} <small class="cx-muted">({{ stats.rate }}%)</small>{% endif %}</span></article>
+    <article class="cx-card"><span class="cx-muted">Lidas</span><span class="cx-stat">{{ stats.read }}</span></article>
+    <article class="cx-card"><span class="cx-muted">Sem confirmação há {{ pending_hours }}h+</span><span class="cx-stat"{% if stats.unconfirmed %} style="color:#b45309"{% endif %}>{{ stats.unconfirmed }}</span></article>
+    <article class="cx-card"><span class="cx-muted">Falharam ou bloqueadas</span><span class="cx-stat"{% if stats.failed or stats.blocked %} style="color:#dc2626"{% endif %}>{{ stats.failed|add:stats.blocked }}</span></article>
+  </div>
+  <nav class="cx-tabs">{% for key, label in filters.items %}<a href="?ver={{ key }}" class="{% if view == key %}is-active{% endif %}">{{ label }}</a>{% endfor %}</nav>
+  <div class="table-card"><table class="cx-table"><thead><tr><th>Quando</th><th>Para</th><th>Tipo</th><th>Mensagem</th><th>Situação</th><th></th></tr></thead><tbody>
+  {% for r in page %}<tr><td>{{ r.created_at|date:'d/m H:i' }}</td><td>{{ r.destination }}</td><td>{{ r.purpose }}</td><td><small>{{ r.preview }}{% if r.length > 140 %}…{% endif %}</small></td>
+    <td>{% if r.status == 'read' %}<span class="cx-badge is-ok">✓✓ Lida</span><br><small class="cx-muted">{{ r.read_at|date:'d/m H:i' }}</small>
+      {% elif r.status == 'delivered' %}<span class="cx-badge is-ok">✓✓ Entregue</span><br><small class="cx-muted">{{ r.delivered_at|date:'d/m H:i' }}</small>
+      {% elif r.status == 'server' %}<span class="cx-badge{% if r.waiting %} is-soon{% endif %}">✓ No WhatsApp, aguardando o celular</span>
+      {% elif r.status == 'sent' %}<span class="cx-badge{% if r.waiting %} is-soon{% endif %}">Enviada</span>
+      {% else %}<span class="cx-badge is-late">{{ r.get_status_display }}</span>{% endif %}
+      {% if r.error %}<br><small class="cx-muted">{{ r.error }}</small>{% endif %}{% if r.waiting %}<br><small class="cx-muted">Sem recibo do celular: aparelho desligado, sem internet ou número desatualizado.</small>{% endif %}</td>
+    <td>{% if not r.resent_as_id and r.status != 'blocked' and r.status != 'delivered' and r.status != 'read' %}{% if r.status == 'failed' or r.status == 'corrupted' or r.waiting %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="resend"><input type="hidden" name="log" value="{{ r.pk }}"><button class="button">Reenviar</button></form>{% endif %}{% elif r.resent_as_id %}<small class="cx-muted">Reenviada</small>{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="6" class="cx-muted">Nenhuma mensagem neste filtro.</td></tr>{% endfor %}</tbody></table></div>
+  {% if page.has_other_pages %}<nav class="cx-row">{% if page.has_previous %}<a href="?ver={{ view }}&page={{ page.previous_page_number }}">Anteriores</a>{% endif %}<span>Página {{ page.number }} de {{ page.paginator.num_pages }}</span>{% if page.has_next %}<a href="?ver={{ view }}&page={{ page.next_page_number }}">Próximas</a>{% endif %}</nav>{% endif %}
+</section>
+{% endblock %}

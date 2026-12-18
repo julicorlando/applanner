@@ -1,0 +1,73 @@
+{
+  "source_branch": "home-clinicas",
+  "source_commit": "a295c7cb8697cd12718134b089c776a52cfab260",
+  "captured_on": "2026-12-05",
+  "environment": "Disposable SQLite database and Chromium in GitHub Actions (scripts/capture_clinic_previews.py), no production access",
+  "synthetic_data": true,
+  "assets": [
+    {
+      "file": "clinic-fisio-agenda-20261205-1440.webp",
+      "sha256": "be62b7389754d8af229cd63c38ec5ac828512cff9115353d9fc19236bc1b0e30"
+    },
+    {
+      "file": "clinic-fisio-agenda-20261205-960.webp",
+      "sha256": "54416457737a67384006ea828a0cfa0d37c3dd5d84ba64df076ab04b8a322482"
+    },
+    {
+      "file": "clinic-fisio-avaliacao-20261205-1440.webp",
+      "sha256": "dd15393b13f80983c5e088dfc934028e451416875743397a2e4899c9a6133b89"
+    },
+    {
+      "file": "clinic-fisio-avaliacao-20261205-960.webp",
+      "sha256": "7d278f82bad0535bbc5014094393dd2d62b7702ef6046a881df7a372afc0b56d"
+    },
+    {
+      "file": "clinic-fisio-dashboard-20261205-1440.webp",
+      "sha256": "8118e72d7a02788f0b64b81665b497b151f0a9629a5d627e6021f7111788998a"
+    },
+    {
+      "file": "clinic-fisio-dashboard-20261205-960.webp",
+      "sha256": "cff994c6017838484b6b852cabbbd78e0545912d38af0c922e2899452ea1cbeb"
+    },
+    {
+      "file": "clinic-fisio-mapa-celular-20261205-780.webp",
+      "sha256": "64fa6057b0c090dd7451ec24c6d21637852ca2a841f32a0c11ac6318c2a23d8f"
+    },
+    {
+      "file": "clinic-odonto-agenda-20261205-1440.webp",
+      "sha256": "e570f1fed3e8c3672ffc74c12014c4d89979982425de4920285a0c542482bfce"
+    },
+    {
+      "file": "clinic-odonto-agenda-20261205-960.webp",
+      "sha256": "e69e50fdc97eba2abad446d622df70920e27fcd071e28b7c7eca99eac915a237"
+    },
+    {
+      "file": "clinic-odonto-dashboard-20261205-1440.webp",
+      "sha256": "f4dc25f02fa6b10974dc1c843481ae4125af27bc21f191c490a97e1978e6c609"
+    },
+    {
+      "file": "clinic-odonto-dashboard-20261205-960.webp",
+      "sha256": "227d25a347d01aac9ff28aa86a8776e22087927050e242cc4dc4b953e87633bd"
+    },
+    {
+      "file": "clinic-odonto-odontograma-celular-20261205-780.webp",
+      "sha256": "37a84b36044945870f7fd21363b97679f66ca359acd84ef8271790849da26b57"
+    },
+    {
+      "file": "clinic-odonto-prontuario-20261205-1440.webp",
+      "sha256": "7211ba43a6d16be0a7cfe5931ab70be96ca0738b5cb4d9ecd9eb80371e24f959"
+    },
+    {
+      "file": "clinic-odonto-prontuario-20261205-960.webp",
+      "sha256": "606fad6304c7479f87c1361272d7afdd9ded19a953e1d57b7e7e35a68280314b"
+    },
+    {
+      "file": "clinic-odonto-recepcao-20261205-1440.webp",
+      "sha256": "4af3e7decfb746e4bd98413cc79aebb9be5589c80200bf23f700828b1d2800cc"
+    },
+    {
+      "file": "clinic-odonto-recepcao-20261205-960.webp",
+      "sha256": "8b8711ee2044fcb0fe0046c9e32de2016517964df9789f3af2ca32524dc8c5ec"
+    }
+  ]
+}
