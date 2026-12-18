@@ -115,6 +115,7 @@ http.createServer(async(req,res)=>{
   const match=/^\/tenant\/([1-9]\d{0,9})\/(status|connect|disconnect|send)$/.exec(req.url||'');
   if(!match)return reply(res,404,{error:'Rota não encontrada.'});
   const session=await getSession(match[1]);
+  let phase=match[2];
   try{
     if(req.method==='GET'&&match[2]==='status')return reply(res,200,{state:session.state,qr:session.qr,pending:session.pending.length,callbackError:session.error,lastError:session.lastError});
     if(req.method==='POST'&&match[2]==='connect'){
@@ -129,7 +130,11 @@ http.createServer(async(req,res)=>{
       await fs.rm(`${root}/${session.id}/auth`,{recursive:true,force:true});return reply(res,200,{state:session.state});
     }
     if(req.method==='POST'&&match[2]==='send'){
+      if(session.state==='connecting'||session.state==='reconnecting'){
+        return reply(res,503,{error:'O WhatsApp está reconectando. Tente novamente em instantes.'});
+      }
       if(session.state!=='connected'||!session.socket)return reply(res,409,{error:'Conecte o WhatsApp antes de enviar.'});
+      const socket=session.socket;
       let body='';for await(const chunk of req){body+=chunk;if(body.length>8192)return reply(res,413,{error:'Mensagem muito longa.'});}
       const data=JSON.parse(body),to=String(data.to||'');
       const jid=jidPattern.test(to)?to:phonePattern.test(to)?`${to}@s.whatsapp.net`:'';
@@ -141,21 +146,25 @@ http.createServer(async(req,res)=>{
       const send=async()=>{
         const directory=`${root}/${session.id}/flow-receipts`,filename=key?`${directory}/${hash}.json`:'';
         if(filename){try{
+          phase='read_receipt';
           const saved=JSON.parse(await fs.readFile(filename,'utf8'));
           if(saved.digest!==digest)throw new Error('Chave reutilizada com conteúdo diferente.');
           return saved.result;
         }catch(error){if(error.code!=='ENOENT')throw error;}}
         let recipient=jid;
         if(jid.endsWith('@s.whatsapp.net')){
-          const [found]=await session.socket.onWhatsApp(jid);
+          phase='check_recipient';
+          const [found]=await socket.onWhatsApp(jid);
           if(!found?.exists)throw new Error('Número não encontrado no WhatsApp.');
           recipient=found.jid||jid;
         }
-        const sent=await session.socket.sendMessage(recipient,{text:data.text},key?{messageId:hash.slice(0,32).toUpperCase()}:undefined);
+        phase='send_message';
+        const sent=await socket.sendMessage(recipient,{text:data.text},key?{messageId:hash.slice(0,32).toUpperCase()}:undefined);
         if(!sent?.key?.id)throw new Error('Envio não confirmado.');
         // SHA-256 do texto exatamente como entrou no envio: o sistema compara com o que gerou.
         const result={id:sent.key.id,to:recipient,sha256:crypto.createHash('sha256').update(data.text,'utf8').digest('hex')};
         if(filename){
+          phase='write_receipt';
           await fs.mkdir(directory,{recursive:true,mode:0o700});
           const temp=filename+'.'+crypto.randomUUID()+'.tmp';
           await fs.writeFile(temp,JSON.stringify({digest,result}),{mode:0o600});await fs.rename(temp,filename);
@@ -174,7 +183,10 @@ http.createServer(async(req,res)=>{
     return reply(res,405,{error:'Método não permitido.'});
   }catch(error){
     if(error?.message==='Número não encontrado no WhatsApp.')return reply(res,422,{error:'Este número não tem WhatsApp.'});
-    logger.error({error,id:session.id},'Tenant gateway error');return reply(res,503,{error:'WhatsApp indisponível no momento.'});}
+    const statusCode=error?.output?.statusCode??error?.statusCode;
+    logger.error({id:session.id,operation:match[2],phase,state:session.state,errorName:error?.name,
+      statusCode:Number.isInteger(statusCode)?statusCode:undefined},'Tenant gateway error');
+    return reply(res,503,{error:'WhatsApp indisponível no momento.'});}
 }).listen(3100,'0.0.0.0');
 try{for(const id of await fs.readdir(root)){if(!/^\d+$/.test(id))continue;const session=await getSession(id);try{await fs.access(`${root}/${id}/auth/creds.json`);await connect(session);}catch{}}}catch{}
 setInterval(()=>{for(const session of sessions.values())flush(session).catch(()=>{});},5000).unref();
