@@ -18,6 +18,12 @@
 {% if rows %}<div class="cp-table-wrap"><table class="cp-table"><thead><tr><th class="is-left">Paciente</th><th>Idade</th><th class="is-left">Telefone</th><th class="is-left">Mensagem automática</th><th>Horário</th></tr></thead><tbody>
 {% for r in rows %}<tr><td class="is-left"><a href="{% url 'customer-history' r.customer.pk %}">{{ r.customer.name }}</a><br><small class="cp-hint bt-text" title="{{ r.text }}">{{ r.text|truncatechars:90 }}</small></td><td>{{ r.age }} anos</td><td class="is-left">{{ r.phone|default:'—' }}</td>
 <td class="is-left"><span class="cp-badge {% if r.tone == 'ok' %}s-open{% elif r.tone == 'wait' %}s-closed{% else %}s-overdue{% endif %}">{{ r.status }}</span></td>
-<td>{% if r.when %}{% if r.tone == 'ok' %}Enviada às {{ r.when|date:'H:i' }}{% else %}Programada ≈ {{ r.when|date:'H:i' }}{% endif %}{% else %}—{% endif %}</td></tr>{% endfor %}
+<td>{% if r.when %}{% if r.tone == 'ok' %}Enviada às {{ r.when|date:'H:i' }}{% else %}Programada ≈ {{ r.when|date:'H:i' }}{% endif %}{% else %}—{% endif %}
+{% if r.retry_delivery %}<form method="post">
+  {% csrf_token %}<input type="hidden" name="delivery" value="{{ r.retry_delivery }}">
+  <label>Horário de hoje <input type="time" name="send_at" max="20:59"></label>
+  <small class="cp-hint">Em branco, entra na fila agora.</small>
+  <button type="submit" class="cp-btn">Reprogramar envio</button>
+</form>{% endif %}</td></tr>{% endfor %}
 </tbody></table></div>{% else %}<div class="cp-empty"><strong>Nenhum aniversariante hoje</strong>Pacientes com data de nascimento no cadastro aparecem aqui no dia do aniversário.</div>{% endif %}</section>
 </main><style>.bt-text{display:block;max-width:520px;white-space:normal;margin:2px 0 0}</style>{% endblock %}

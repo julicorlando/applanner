@@ -1,5 +1,6 @@
 """Birthday opt-in uses the existing notification queue and tenant-owned gateway."""
 from calendar import isleap
+from datetime import datetime
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from django import forms
 from django.conf import settings
@@ -7,7 +8,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.shortcuts import render,redirect
+from django.shortcuts import get_object_or_404,render,redirect
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from billing.access import current_subscription,subscription_allows_access
@@ -99,17 +100,71 @@ def queue_tenant(tenant_id):
     return count
 
 
+def delivery_is_eligible(row, notification, config, when):
+    return (
+        row.tenant_id == notification.tenant_id == row.customer.tenant_id == config.tenant_id
+        and row.customer.active and row.customer.consent_marketing
+        and notification.customer_id == row.customer_id
+        and when.date() == row.day and is_birthday(row.customer.birth_date, row.day)
+        and config.hour <= when.hour < 21 and config.channel == notification.channel
+        and destination(row.customer, config.channel) == notification.destination
+    )
+
+
 def validate_delivery(notification):
-    row=BirthdayDelivery.objects.select_related('customer','tenant').filter(notification=notification,tenant_id=notification.tenant_id).first()
-    config=BirthdaySettings.objects.filter(tenant_id=notification.tenant_id).select_related('tenant').first()
-    valid=bool(row and config and usable(config) and row.customer.tenant_id==row.tenant_id
-        and row.customer.active and row.customer.consent_marketing and notification.customer_id==row.customer_id
-        and local_now(row.tenant).date()==row.day and is_birthday(row.customer.birth_date,row.day)
-        and config.hour<=local_now(row.tenant).hour<21 and config.channel==notification.channel
-        and destination(row.customer,config.channel)==notification.destination)
-    if not valid:
-        notification.status='skipped';notification.save(update_fields=['status'])
-    return row if valid else None
+    row = BirthdayDelivery.objects.select_related('customer', 'tenant').filter(
+        notification=notification, tenant_id=notification.tenant_id,
+    ).first()
+    config = BirthdaySettings.objects.filter(tenant_id=notification.tenant_id).select_related('tenant').first()
+    if row and config and usable(config) and delivery_is_eligible(row, notification, config, local_now(row.tenant)):
+        return row
+    notification.status = Notification.Status.SKIPPED
+    notification.save(update_fields=['status'])
+    return None
+
+
+def can_requeue(notification):
+    return (
+        notification.template_key == 'customer_birthday'
+        and notification.status == Notification.Status.FAILED
+        and not (notification.sent_at or notification.delivered_at or notification.provider_reference)
+    )
+
+
+class BirthdayRetryForm(forms.Form):
+    delivery = forms.IntegerField(min_value=1, widget=forms.HiddenInput)
+    send_at = forms.TimeField(required=False)
+
+
+@transaction.atomic
+def requeue_birthday(request, tenant, config, form):
+    now = local_now(tenant)
+    row = get_object_or_404(
+        BirthdayDelivery.objects.filter(tenant=tenant, day=now.date()).select_related('customer'),
+        pk=form.cleaned_data['delivery'],
+    )
+    notification = get_object_or_404(
+        Notification.objects.select_for_update(), pk=row.notification_id, tenant=tenant,
+    )
+    send_at = form.cleaned_data['send_at']
+    scheduled = datetime.combine(now.date(), send_at, tzinfo=now.tzinfo) if send_at else now
+    if scheduled < now:
+        messages.error(request, 'Escolha um horário futuro ou deixe o campo em branco para enfileirar agora.')
+    elif not can_requeue(notification) or not usable(config) or not delivery_is_eligible(row, notification, config, scheduled):
+        messages.error(request, 'A mensagem não pôde ser reprogramada. Confira a autorização, o canal e a janela de envio de hoje.')
+    else:
+        notification.status = Notification.Status.QUEUED
+        notification.scheduled_at = scheduled
+        notification.error_message = ''
+        notification.save(update_fields=['status', 'scheduled_at', 'error_message'])
+        append_audit(
+            tenant=tenant, user=request.user, request=request, action='clinic.birthday.delivery.requeued',
+            entity_type='Notification', entity_id=notification.pk,
+            before={'status': Notification.Status.FAILED},
+            after={'status': Notification.Status.QUEUED, 'scheduled_at': scheduled.isoformat()},
+        )
+        messages.success(request, 'Mensagem de aniversário reprogramada. Acompanhe a entrega nesta página.')
+    return redirect('clinic-birthdays-today')
 
 
 def send_birthday_whatsapp(notification,row):
@@ -189,6 +244,15 @@ def today(request):
     if not (can_configure(request.user) or can_connect_whatsapp(request.user)):
         raise PermissionDenied('O gestor não liberou os aniversariantes para a recepção.')
     config,_=BirthdaySettings.objects.get_or_create(tenant=tenant)
+    may_requeue = can_configure(request.user)
+    if request.method == 'POST':
+        if not may_requeue:
+            raise PermissionDenied
+        form = BirthdayRetryForm(request.POST)
+        if form.is_valid():
+            return requeue_birthday(request, tenant, config, form)
+        messages.error(request, 'Informe um horário válido para reprogramar a mensagem.')
+        return redirect('clinic-birthdays-today')
     now=local_now(tenant);day=now.date()
     connected=TenantWhatsAppConnection.objects.filter(tenant=tenant,enabled=True).exists()
     working=usable(config)
@@ -229,7 +293,10 @@ def today(request):
         else:
             status,tone,when='Programada','wait',planned
         rows.append({'customer':customer,'age':day.year-customer.birth_date.year,'phone':customer.phone,
-                     'status':status,'tone':tone,'when':when,'text':render_message(config.message,customer,tenant,day)})
+                     'status':status,'tone':tone,'when':when,
+                     'retry_delivery': delivery.pk if (may_requeue and working and notice and can_requeue(notice)
+                         and delivery_is_eligible(delivery, notice, config, now)) else None,
+                     'text': notice.payload.get('text', '') if notice else render_message(config.message,customer,tenant,day)})
     return render(request,'finance/clinic_birthdays_today.html',{
         'rows':rows,'config':config,'day':day,'now':now,'connected':connected,'working':working,'next_check':nxt,
         'planned':planned,'can_configure':can_configure(request.user),'can_connect':can_connect_whatsapp(request.user),
