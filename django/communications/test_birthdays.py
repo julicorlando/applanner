@@ -126,6 +126,34 @@ class BirthdayTodayTests(TestCase):
         self.assertContains(page,'Enviada às')
         self.assertEqual(page.context['sent'],1)
 
+    def test_reprograms_original_message_once_and_respects_consent(self):
+        self.client.force_login(self.owner)
+        url = reverse('clinic-birthdays-today')
+        queue_tenant(self.tenant.pk)
+        delivery = BirthdayDelivery.objects.get()
+        notice = delivery.notification
+        original = notice.payload
+        notice.status = Notification.Status.FAILED
+        notice.save(update_fields=['status'])
+        self.assertContains(self.client.get(url), 'Reprogramar envio')
+        self.customer.consent_marketing = False
+        self.customer.save(update_fields=['consent_marketing'])
+        self.client.post(url, {'delivery': delivery.pk, 'send_at': '20:00'})
+        notice.refresh_from_db()
+        self.assertEqual(notice.status, Notification.Status.FAILED)
+        self.customer.consent_marketing = True
+        self.customer.save(update_fields=['consent_marketing'])
+        self.client.post(url, {'delivery': delivery.pk, 'send_at': '20:00'})
+        notice.refresh_from_db()
+        self.assertEqual(notice.status, Notification.Status.QUEUED)
+        self.assertEqual(timezone.localtime(notice.scheduled_at, ZoneInfo(self.tenant.timezone)).hour, 20)
+        self.assertEqual(notice.payload, original)
+        scheduled = notice.scheduled_at
+        self.client.post(url, {'delivery': delivery.pk, 'send_at': '20:30'})
+        notice.refresh_from_db()
+        self.assertEqual(notice.scheduled_at, scheduled)
+        self.assertEqual(Notification.objects.count(), 1)
+
     def test_reception_needs_the_manager_permission(self):
         from finance import reception_permissions as perms
         self.client.force_login(self.reception)
