@@ -143,13 +143,13 @@ def calendar(request):
         ).select_related("court", "court__unit", "customer")
         blocks = CourtBlock.objects.filter(tenant=tenant, status='active', starts_at__lt=end, ends_at__gt=start, **by_court).select_related('court')
     else:
-        resources = Professional.objects.filter(tenant=tenant, active=True, **by_unit)
+        resources = Professional.objects.filter(tenant=tenant, active=True).for_unit(unit)
         rows = Appointment.objects.filter(
             tenant=tenant, ends_at__gt=start, starts_at__lt=end, **by_unit
         ).select_related("professional", "service", "customer", "unit")
         blocks = ProfessionalTimeOff.objects.filter(
             tenant=tenant,
-            **({"professional__unit": unit} if unit else {}),
+            **({"professional__in": Professional.objects.filter(tenant=tenant).for_unit(unit)} if unit else {}),
             status="active",
             starts_at__lt=end,
             ends_at__gt=start,

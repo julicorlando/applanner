@@ -22,7 +22,7 @@ def activation_status(tenant, unit):
         add('Horários das quadras',unit and scope_queryset(CourtHours.objects.filter(tenant=tenant,active=True,court__active=True),unit).exists(),reverse('portal-resource-list',args=['arena','horarios-quadras']))
     else:
         from scheduling.availability import AvailabilityService
-        staff=list(Professional.objects.filter(tenant=tenant,unit=unit,active=True)) if unit else []
+        staff=list(Professional.objects.filter(tenant=tenant,active=True).for_unit(unit)) if unit else []
         services=list(scope_queryset(Service.objects.filter(tenant=tenant,active=True),unit)) if unit else []
         add('Equipe ativa',staff,reverse('portal-resource-list',args=['agenda','profissionais']))
         add('Serviços com profissional responsável',any(AvailabilityService().professional_offers(tenant,p.pk,s.pk) for p in staff for s in services),reverse('portal-resource-list',args=['agenda','servicos']))

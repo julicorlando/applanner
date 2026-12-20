@@ -32,7 +32,7 @@ class AvailabilityAPIView(APIView):
         if is_barber_reception(request.user):
             unit = assigned_unit(request.user)
             if (not unit or unit.tenant_id != tenant.pk or not has_capability(request.user, "agenda.manage")
-                    or not Professional.objects.filter(pk=professional_id, tenant=tenant, unit=unit, active=True).exists()
+                    or not Professional.objects.filter(pk=professional_id, tenant=tenant, active=True).for_unit(unit).exists()
                     or not Service.objects.filter(pk=service_id, tenant=tenant, active=True)
                     .filter(Q(unit=unit) | Q(unit__isnull=True)).exists()):
                 return Response({"detail": "Serviço ou profissional indisponível na sua unidade."},

@@ -110,9 +110,7 @@ def _unit_selection_invalid(tenant,raw,unit):
 
 
 def _professional_queryset_for_unit(tenant,unit,*,lock=False):
-    qs=Professional.objects.filter(tenant=tenant,active=True)
-    if unit is not None:
-        qs=qs.filter(unit=unit)
+    qs=Professional.objects.filter(tenant=tenant,active=True).for_unit(unit)
     if lock:
         qs=qs.select_for_update()
     return qs
@@ -131,7 +129,7 @@ def _candidate_professionals(tenant,service,unit=None):
     # by AvailabilityService before a candidate is exposed or selected.
     qs=Professional.objects.filter(tenant=tenant,active=True)
     if unit:
-        qs=qs.filter(unit=unit)
+        qs=qs.for_unit(unit)
     return qs.order_by("name","pk")
 
 

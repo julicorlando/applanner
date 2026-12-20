@@ -79,7 +79,7 @@ FIELD_LABELS = {
     "idle_slot_hours_before": "Antecedência de horário vago (horas)", "indoor": "Coberta",
     "internal_notes": "Observações internas", "interval_minutes": "Intervalo (minutos)",
     "ip_address": "Endereço IP", "is_active": "Ativo", "is_custom": "Plano personalizado",
-    "is_primary": "Principal", "is_secret": "Sigiloso", "is_staff": "Acesso administrativo",
+    "is_manager": "Gestor que também atende", "is_primary": "Principal", "is_secret": "Sigiloso", "is_staff": "Acesso administrativo",
     "job": "Ordem de serviço", "joined_at": "Entrou em", "key": "Chave",
     "keys_received": "Chaves recebidas", "label": "Rótulo", "last_message_at": "Última mensagem em",
     "last_payment_at": "Último pagamento em", "last_seen_at": "Última ocorrência em",

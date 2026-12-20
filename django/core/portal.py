@@ -179,7 +179,7 @@ PORTAL_MODULES = {
             "profissionais": {
                 "model": "scheduling.Professional",
                 "title": "Profissionais",
-                "fields": ["unit","name","public_slug","photo","email","phone","specialty","commission_percent","active"],
+                "fields": ["unit","name","public_slug","photo","email","phone","specialty","commission_percent","is_manager","active"],
                 "columns": ["name","specialty","phone","active"],
                 "order": "name",
             },
@@ -812,6 +812,13 @@ def _model_form(model, resource, *args, tenant=None, unit=None, **kwargs):
             if not unit and not form.is_bound and not getattr(form.instance,"unit_id",None):
                 form.fields["unit"].initial=units[0].pk
             form.fields["unit"].help_text="A unidade define a agenda e os indicadores financeiros deste lançamento."
+    if model._meta.label_lower=="scheduling.professional" and "is_manager" in form.fields:
+        from .barber_reception import is_barber_business
+        if not tenant or not is_barber_business(tenant):
+            del form.fields["is_manager"]
+        else:
+            form.fields["is_manager"].help_text=("Para o gestor que também atende: aparece na agenda e na página de agendamento "
+                                                 "de todas as unidades e não ocupa vaga de profissional do plano.")
     if model._meta.label_lower=="scheduling.customer" and "phone" in form.fields:
         form.fields["phone"].required=True
         form.fields["phone"].label="Telefone com DDD"
@@ -1067,7 +1074,7 @@ def _save_special(obj, *, resource, request, tenant, is_new):
     if special=="appointment":
         if not obj.unit_id:
             obj.unit=tenant.units.filter(active=True).order_by("-is_primary","name").first()
-        if obj.professional_id and obj.professional.unit_id and obj.unit_id!=obj.professional.unit_id:
+        if obj.professional_id and not obj.professional.works_in(obj.unit):
             raise ValidationError({"professional":"O profissional selecionado pertence a outra unidade."})
         if obj.service_id and obj.starts_at:
             obj.ends_at=obj.starts_at+timedelta(minutes=obj.service.duration_minutes)
@@ -1342,9 +1349,9 @@ def operation_health(tenant,unit=None):
     services=Service.objects.filter(tenant=tenant,active=True)
     hours=ProfessionalAvailability.objects.filter(tenant=tenant,active=True,professional__active=True)
     if unit:
-        team=team.filter(unit=unit)
+        team=team.for_unit(unit)
         services=services.filter(Q(unit=unit)|Q(unit__isnull=True))
-        hours=hours.filter(professional__unit=unit)
+        hours=hours.filter(Q(professional__unit=unit)|Q(professional__is_manager=True))
     team_exists=team.exists()
     checks.append({"key":"team","label":"Equipe","ok":team_exists and not capacity["exceeded"],
         "detail":(f"Equipe acima do limite: {capacity['used']} ativos para {capacity['limit']} autorizados. Os cadastros existentes foram preservados; solicite ampliação ou desative um profissional." if capacity["exceeded"] else "Há profissional ativo dentro do limite contratado." if team_exists else "Cadastre pelo menos um profissional."),"url":reverse("portal-resource-list",args=["agenda","profissionais"])})
