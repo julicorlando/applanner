@@ -38,6 +38,7 @@ CATALOG = {
     "agendamentos": ("dia", "Agendamentos", "Lista completa, filtros e edição", "list"),
     "fila de atendimento": ("dia", "Fila de atendimento", "Quem chegou e quem está atendendo", "queue"),
     "comandas": ("dia", "Comandas", "Serviços e produtos por cliente", "receipt"),
+    "assistente ia": ("dia", "Assistente IA", "Ficha do cliente, roteiro do dia e diagnóstico", "zap"),
     "minha agenda e ganhos": ("dia", "Minha agenda e ganhos", "Seus horários e quanto você fez", "calendar"),
     "clientes": ("clientes", "Clientes", "Cadastro, histórico e preferências", "users"),
     "agenda inteligente e retorno": ("clientes", "Retorno inteligente", "Quem está na hora de voltar", "repeat"),

@@ -1,6 +1,7 @@
 from healthcare import workspace_views as physio_workspace
 from django.urls import path
 from . import portal, operation_insights, reception_app, barber_customers
+from barber import ai_views as barber_ai
 from .branding import tenant_branding, workspace_logo
 from .unit_settings import unit_schedule_settings
 from .bulk_work_schedule import bulk_work_schedule
@@ -23,6 +24,9 @@ from contenthub import help_views
 
 urlpatterns = [
     path("agenda/clientes-rapido/", barber_customers.customers, name="barber-customer-quick"),
+    path("profissional/assistente-ia/", barber_ai.assistant, name="barber-ai"),
+    path("profissional/assistente-ia/analisar/", barber_ai.run_start, name="barber-ai-start"),
+    path("profissional/assistente-ia/<int:pk>/", barber_ai.run_status, name="barber-ai-status"),
     path("ajuda/",help_views.center,name="help-center"),
     path("ajuda/sugestoes/",help_views.suggestions,name="help-suggestions"),
     path("ajuda/buscar/",help_views.search,name="help-search"),

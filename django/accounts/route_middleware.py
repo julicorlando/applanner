@@ -18,6 +18,7 @@ RECEPTION_MUTATION_PREFIXES=(
     "/app/relacionamento/inteligencia/",
     "/app/relacionamento/espera/",
     "/app/recepcao/agendamento/",
+    "/app/profissional/assistente-ia/",
 )
 
 
@@ -112,7 +113,9 @@ class CapabilityRouteMiddleware:
                     and view_kwargs.get("resource_slug") in AGENDA_RESOURCES
                     and has_capability(user, "agenda.manage")):
                 return None
-        if name in {"operation-search", "operation-calendar", "operation-calendar-move"} and has_capability(user, "agenda.manage"):
+        if name in {"operation-search", "operation-calendar", "operation-calendar-move", "barber-customer-quick"} and has_capability(user, "agenda.manage"):
+            return None
+        if name in {"barber-ai", "barber-ai-start", "barber-ai-status"}:
             return None
         if name in {"finance-pos", "finance-cash"}:
             return None
