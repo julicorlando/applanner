@@ -59,6 +59,8 @@ class ClinicalIssuedDocument(TimeStampedModel):
     verification_code=models.CharField(max_length=40,unique=True,null=True,blank=True,editable=False)
     # A revised budget points to the issued one it replaces; the old row stays untouched.
     replaces=models.ForeignKey('self',on_delete=models.PROTECT,null=True,blank=True,related_name='revisions')
+    # Day of the visit the document refers to (may be earlier than the emission, which keeps its real date).
+    attendance_date=models.DateField('Data do atendimento',null=True,blank=True)
 
     @property
     def replaced_by(self):

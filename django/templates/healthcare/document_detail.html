@@ -9,6 +9,7 @@
       <p>{{ row.customer.name }} · {{ row.get_kind_display }} · {{ row.professional.name }}</p></div>
     <span class="doc-status {% if row.status == 'finalized' %}is-final{% else %}is-draft{% endif %}">{% if row.status == 'finalized' %}Emitido em {{ row.finalized_at|date:'d/m/Y H:i' }}{% else %}Rascunho{% endif %}</span>
   </header>
+  {% if row.attendance_date %}<p class="doc-tips">Referente ao atendimento de <strong>{{ row.attendance_date|date:'d/m/Y' }}</strong>.{% if row.status == 'draft' %} Confira a data no texto; a emissão sai com a data de hoje.{% endif %}</p>{% endif %}
   {% if row.replaces_id %}<p class="doc-tips">Revisão do orçamento emitido em {{ row.replaces.finalized_at|date:'d/m/Y H:i' }} (código {{ row.replaces.display_code }}). Ao emitir, o anterior passa a constar como substituído na validação pelo QR code.</p>{% endif %}
   {% if replaced_by %}<p class="doc-tips"><strong>Substituído</strong> pela versão revisada emitida em {{ replaced_by.finalized_at|date:'d/m/Y H:i' }}. <a href="{% url 'clinical-document-detail' replaced_by.pk %}">Abrir versão atual</a></p>{% endif %}
   {% if row.status == 'draft' %}

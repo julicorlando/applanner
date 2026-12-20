@@ -222,3 +222,65 @@ class ClinicalDriveTests(ClinicalDocumentDeliveryTests):
         self.config.authorized_at=None;self.config.save()
         with patch('healthcare.drive_tasks.send_patient_drive_backup.delay') as dispatch:
             self.assertEqual(enqueue_company(self.config.pk),0);dispatch.assert_not_called()
+
+
+class AttendanceDateDocumentTests(TestCase):
+    """Atestado pedido no dia seguinte: o texto traz o dia do atendimento, a emissão fica com a data real."""
+    def create(self,**kwargs):
+        return fixtures.ClinicalSecurityTests.create(self,**kwargs)
+    def setUp(self):
+        ClinicalDocumentDeliveryTests.setUp(self)
+        from datetime import datetime,time,timedelta
+        from zoneinfo import ZoneInfo
+        from scheduling.models import Service,Appointment
+        from .implementation import tenant_today
+        self.today=tenant_today(self.tenant)
+        self.yesterday=self.today-timedelta(days=1)
+        tz=ZoneInfo(self.tenant.timezone)
+        service=Service.objects.create(tenant=self.tenant,name="Consulta fictícia",duration_minutes=60,price=100)
+        start=datetime.combine(self.yesterday,time(14,0),tzinfo=tz)
+        Appointment.objects.create(tenant=self.tenant,customer=self.patient,professional=self.professional,service=service,
+                                   starts_at=start,ends_at=start+timedelta(hours=1),status="completed")
+
+    def test_certificate_text_uses_chosen_day_and_that_days_visit(self):
+        page=self.client.get(reverse('clinical-documents'),{'customer':self.patient.pk,'kind':'certificate','data':self.yesterday.isoformat()})
+        body=page.context['form'].initial['body']
+        self.assertIn(f"no dia {self.yesterday:%d/%m/%Y}, no período de 14h00 às 15h00",body)
+        self.assertEqual(page.context['form'].initial['attendance_date'],self.yesterday)
+
+    def test_without_date_text_uses_today(self):
+        page=self.client.get(reverse('clinical-documents'),{'customer':self.patient.pk,'kind':'declaration'})
+        self.assertIn(f"no dia {self.today:%d/%m/%Y}",page.context['form'].initial['body'])
+
+    def test_future_or_invalid_date_is_ignored_on_link_and_rejected_on_save(self):
+        from datetime import timedelta
+        page=self.client.get(reverse('clinical-documents'),{'customer':self.patient.pk,'kind':'certificate','data':(self.today+timedelta(days=2)).isoformat()})
+        self.assertIn(f"no dia {self.today:%d/%m/%Y}",page.context['form'].initial['body'])
+        result=self.client.post(reverse('clinical-documents'),{'customer':self.patient.pk,'professional':self.professional.pk,'kind':'certificate',
+            'title':'Atestado','body':'Texto','request_id':str(uuid.uuid4()),'attendance_date':(self.today+timedelta(days=1)).isoformat()})
+        self.assertEqual(result.status_code,200)
+        self.assertFalse(ClinicalIssuedDocument.objects.filter(kind='certificate').exists())
+
+    def test_saved_document_keeps_visit_day_and_is_issued_with_real_date(self):
+        result=self.client.post(reverse('clinical-documents'),{'customer':self.patient.pk,'professional':self.professional.pk,'kind':'certificate',
+            'title':'Atestado','body':f'Atendimento no dia {self.yesterday:%d/%m/%Y}.','request_id':str(uuid.uuid4()),
+            'attendance_date':self.yesterday.isoformat()})
+        self.assertEqual(result.status_code,302,result.content[:300])
+        row=ClinicalIssuedDocument.objects.get(kind='certificate')
+        self.assertEqual(row.attendance_date,self.yesterday)
+        self.assertContains(self.client.get(reverse('clinical-document-detail',args=[row.pk])),f"atendimento de <strong>{self.yesterday:%d/%m/%Y}</strong>")
+        save_signature(self.doctor,ClinicalDocumentDeliveryTests.image(self))
+        finalize_document(user=self.doctor,document=row,body=decrypt_text(row.body_encrypted),title=row.title,version=row.version,confirmed=True)
+        row.refresh_from_db()
+        self.assertEqual(row.status,'finalized')
+        from datetime import timedelta
+        self.assertGreater(row.finalized_at,timezone.now()-timedelta(minutes=5))  # emissão com a data real
+        self.assertIn(self.yesterday.isoformat(),decrypt_text(row.entry.content_encrypted))
+
+    def test_template_variable_for_visit_day(self):
+        from .document_models import ClinicalDocumentTemplate
+        from .document_services import text_from_template
+        template=ClinicalDocumentTemplate.objects.create(tenant=self.tenant,name='Comparecimento',kind='declaration',
+            text_encrypted=encrypt_text('Compareceu em {data_atendimento}; emitido em {data}.'),created_by=self.doctor)
+        text=text_from_template(template,self.patient,self.professional,self.tenant,self.yesterday)
+        self.assertEqual(text,f"Compareceu em {self.yesterday:%d/%m/%Y}; emitido em {timezone.localdate():%d/%m/%Y}.")

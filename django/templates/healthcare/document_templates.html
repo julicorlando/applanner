@@ -13,7 +13,7 @@
         <select name="kind" id="id_kind" class="doc-hidden" data-preview-kind tabindex="-1" aria-hidden="true">{% for value, label in form.fields.kind.choices %}<option value="{{ value }}"{% if form.kind.value == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>{{ form.kind.errors }}</div>
       <div class="doc-field"><label for="{{ form.name.id_for_label }}">{{ form.name.label }}</label>{{ form.name }}{{ form.name.errors }}</div>
       <div class="doc-field"><label for="{{ form.text.id_for_label }}">{{ form.text.label }}</label>{{ form.text }}{{ form.text.errors }}</div>
-      <p class="doc-tips">Use <code>{nome_paciente}</code>, <code>{cpf_paciente}</code>, <code>{nome_profissional}</code>, <code>{clinica}</code> e <code>{data}</code>: o sistema troca pelos dados reais ao preparar o documento. <code>Rótulo: valor</code> sai em negrito e <code>##</code> cria um subtítulo.</p>
+      <p class="doc-tips">Use <code>{nome_paciente}</code>, <code>{cpf_paciente}</code>, <code>{nome_profissional}</code>, <code>{clinica}</code>, <code>{data}</code> (dia da emissão) e <code>{data_atendimento}</code> (dia do atendimento escolhido): o sistema troca pelos dados reais ao preparar o documento. <code>Rótulo: valor</code> sai em negrito e <code>##</code> cria um subtítulo.</p>
       {% if admin %}<label class="doc-check">{{ form.shared }}<span>{{ form.shared.label }}</span></label>{% endif %}
       <div class="doc-actions"><button class="doc-btn is-primary" type="submit">Salvar modelo</button></div>
     </form>

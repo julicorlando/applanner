@@ -111,9 +111,13 @@ class PrepareForm(forms.Form):
     title=forms.CharField(label='Título',max_length=150)
     body=forms.CharField(label='Texto do documento',required=False,max_length=20000,widget=forms.Textarea(attrs={'rows':12}),
         help_text='Linhas no formato "Rótulo: valor" saem com o rótulo em negrito; inicie a linha com ## para um subtítulo.')
+    attendance_date=forms.DateField(label='Data do atendimento',required=False,
+        widget=forms.DateInput(format='%Y-%m-%d',attrs={'type':'date','data-attendance-date':''}),
+        help_text='Use quando o documento for de um atendimento de outro dia. A data de emissão continua sendo a de hoje.')
     request_id=forms.UUIDField(widget=forms.HiddenInput)
     def __init__(self,*args,user,**kwargs):
         super().__init__(*args,**kwargs)
+        self.tenant=user.tenant
         team=acts_for_team(user)
         # Gestão e recepção veem todos os pacientes e escolhem o dentista; o dentista emite os próprios.
         self.fields['customer'].queryset=patients_for(user,administrative=team).filter(active=True).order_by('name')
@@ -124,6 +128,17 @@ class PrepareForm(forms.Form):
         self.fields['body'].widget.attrs.update({'data-preview-body':'','rows':16})
         self.fields['template'].widget.attrs['data-preview-template']=''
         self.fields['customer'].widget.attrs.update({'data-preview-patient':'','data-initial':str(self.initial.get('customer') or '')})
+        from .implementation import tenant_today
+        self.fields['attendance_date'].widget.attrs['max']=tenant_today(self.tenant).isoformat()
+
+    def clean_attendance_date(self):
+        from datetime import timedelta
+        from .implementation import tenant_today
+        day=self.cleaned_data.get('attendance_date')
+        today=tenant_today(self.tenant)
+        if day and day>today:raise ValidationError('A data do atendimento não pode ser no futuro.')
+        if day and day<today-timedelta(days=365):raise ValidationError('Escolha um atendimento do último ano.')
+        return day
 
 
 def _own_profile(user):
@@ -145,11 +160,22 @@ def _suggested_professional(tenant,patient):
     return dentists[0] if len(dentists)==1 else None
 
 
+def _visit_date_param(tenant,value):
+    """?data=AAAA-MM-DD from the date field; ignored when invalid, in the future or older than a year."""
+    from datetime import date,timedelta
+    from .implementation import tenant_today
+    try:day=date.fromisoformat(str(value or ''))
+    except ValueError:return None
+    today=tenant_today(tenant)
+    return day if today-timedelta(days=365)<=day<=today else None
+
+
 @login_required
 @never_cache
 def documents(request):
     tenant=staff(request);team=acts_for_team(request.user)
-    initial={'request_id':uuid.uuid4(),'customer':request.GET.get('customer')}
+    visit_date=_visit_date_param(tenant,request.GET.get('data'))
+    initial={'request_id':uuid.uuid4(),'customer':request.GET.get('customer'),'attendance_date':visit_date}
     kind=request.GET.get('kind')
     patient=None
     if str(request.GET.get('customer') or '').isdigit():
@@ -158,14 +184,18 @@ def documents(request):
         initial.update(kind=kind,title=DEFAULT_TITLES[kind])
         if patient:
             profile=_own_profile(request.user) or (_suggested_professional(tenant,patient) if team else None)
+            if team and str(request.GET.get('profissional') or '').isdigit():
+                chosen=Professional.objects.filter(tenant=tenant,active=True,user__isnull=False,pk=int(request.GET['profissional'])).first()
+                profile=chosen or profile
             if profile:initial.update(professional=profile.pk)
             # The front desk prepares it for a professional to review; the text already carries the patient's data.
-            initial.update(body=default_body(kind=kind,user=request.user,patient=patient,professional=profile))
+            initial.update(body=default_body(kind=kind,user=request.user,patient=patient,professional=profile,visit_date=visit_date))
     form=PrepareForm(request.POST or None,user=request.user,initial=initial)
     if request.method=='POST' and form.is_valid():
         data=form.cleaned_data;profile=data['professional'];patient=data['customer'];template=data['template']
         if template and template.professional_id and template.professional_id!=profile.pk:raise PermissionDenied
-        body=data['body'] or (text_from_template(template,patient,profile,tenant) if template else '')
+        visit_date=data.get('attendance_date')
+        body=data['body'] or (text_from_template(template,patient,profile,tenant,visit_date) if template else '')
         if not body.strip():form.add_error('body','Digite o texto ou selecione um modelo.')
         else:
             with transaction.atomic():
@@ -177,7 +207,8 @@ def documents(request):
                     row=existing
                 else:
                     row=ClinicalIssuedDocument.objects.create(tenant=tenant,customer=patient,professional=profile,template=template,
-                        kind=template.kind if template else data['kind'],title=data['title'],body_encrypted=encrypt_text(body),created_by=request.user,request_id=data['request_id'])
+                        kind=template.kind if template else data['kind'],title=data['title'],body_encrypted=encrypt_text(body),created_by=request.user,request_id=data['request_id'],
+                        attendance_date=visit_date)
                     append_audit(tenant=tenant,user=request.user,request=request,action='clinical.document.prepared',entity_type='ClinicalIssuedDocument',entity_id=row.pk)
             return redirect('clinical-document-detail',pk=row.pk)
     rows=ClinicalIssuedDocument.objects.filter(tenant=tenant)
