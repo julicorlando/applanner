@@ -160,8 +160,6 @@ def _suggested_professional(tenant,patient):
     return dentists[0] if len(dentists)==1 else None
 
 
-@login_required
-@never_cache
 def _visit_date_param(tenant,value):
     """?data=AAAA-MM-DD from the date field; ignored when invalid, in the future or older than a year."""
     from datetime import date,timedelta
@@ -172,6 +170,8 @@ def _visit_date_param(tenant,value):
     return day if today-timedelta(days=365)<=day<=today else None
 
 
+@login_required
+@never_cache
 def documents(request):
     tenant=staff(request);team=acts_for_team(request.user)
     visit_date=_visit_date_param(tenant,request.GET.get('data'))
