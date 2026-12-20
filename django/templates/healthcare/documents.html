@@ -18,6 +18,10 @@
         <div class="doc-field"><label for="{{ form.customer.id_for_label }}">{{ form.customer.label }}</label>{{ form.customer }}{{ form.customer.errors }}</div>
         <div class="doc-field"><label for="{{ form.professional.id_for_label }}">{{ form.professional.label }}</label>{{ form.professional }}{{ form.professional.errors }}</div>
       </div>
+      <div class="doc-row doc-row-date">
+        <div class="doc-field"><label for="{{ form.attendance_date.id_for_label }}">{{ form.attendance_date.label }} <small>(opcional)</small></label>{{ form.attendance_date }}{{ form.attendance_date.errors }}</div>
+        <p class="doc-date-help" id="doc-date-help">{{ form.attendance_date.help_text }}</p>
+      </div>
       <div class="doc-row">
         <div class="doc-field"><label for="{{ form.title.id_for_label }}">{{ form.title.label }}</label>{{ form.title }}{{ form.title.errors }}</div>
         <div class="doc-field"><label for="{{ form.template.id_for_label }}">{{ form.template.label }}</label>{{ form.template }}{{ form.template.errors }}</div>
@@ -36,4 +40,39 @@
   </section>
 </main>
 <script src="{% static 'healthcare/document-preview.js' %}" defer></script>
+<script>
+(function () {
+  // Trocar a data do atendimento reescreve o texto padrão com a data e o horário da consulta daquele dia.
+  var input = document.querySelector('[data-attendance-date]');
+  var body = document.querySelector('[data-preview-body]');
+  if (!input || !body) return;
+  input.setAttribute('aria-describedby', 'doc-date-help');
+  var original = body.value;
+  var previous = input.value;
+  function br(iso) { var p = (iso || '').split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : ''; }
+  function today() { return input.getAttribute('max') || ''; }
+  input.addEventListener('change', function () {
+    var day = input.value || today();
+    if (input.max && day > input.max) return;
+    var kind = document.querySelector('[data-preview-kind]');
+    var customer = document.querySelector('[name="customer"]');
+    var professional = document.querySelector('[name="professional"]');
+    if (body.value === original && customer && customer.value && kind && kind.value) {
+      var url = new URL(location.href);
+      url.searchParams.set('customer', customer.value);
+      url.searchParams.set('kind', kind.value);
+      if (professional && professional.value) url.searchParams.set('profissional', professional.value);
+      url.searchParams.set('data', day);
+      location.href = url.toString();
+      return;
+    }
+    var before = br(previous || today()), after = br(day);
+    if (before && after && body.value.indexOf(before) >= 0) {
+      body.value = body.value.split(before).join(after);
+      body.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    previous = day;
+  });
+})();
+</script>
 {% endblock %}

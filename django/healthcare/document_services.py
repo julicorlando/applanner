@@ -208,6 +208,7 @@ def finalize_document(*,user,document,body,title,version,confirmed,base_url=''):
     row.signature_snapshot_encrypted=encrypt_json({**snapshot,'image_sha256':signature.sha256 if signature else '', 'issued_at':now.isoformat(),
                                                    **({'issued_by':issued_by} if issued_by else {})})
     content={'document_id':row.pk,'kind':row.kind,'body':body,'sha256':row.sha256,'signature':snapshot}
+    if row.attendance_date:content['attendance_date']=row.attendance_date.isoformat()
     if issued_by:content['issued_by']=issued_by
     # The clinical ledger entry is the professional's (their signature); the front-desk issuer is kept inside it.
     row.entry=create_record(tenant=user.tenant,customer=row.customer,professional=profile,user=author,title=title,
@@ -218,10 +219,12 @@ def finalize_document(*,user,document,body,title,version,confirmed,base_url=''):
     return row
 
 
-def text_from_template(template,patient,professional,tenant):
+def text_from_template(template,patient,professional,tenant,visit_date=None):
     text=decrypt_text(template.text_encrypted)
+    today=timezone.localdate()
     variables={'nome_paciente':patient.name,'cpf_paciente':patient.cpf,'nome_profissional':professional.name,
-        'clinica':tenant.name,'data':timezone.localdate().strftime('%d/%m/%Y')}
+        'clinica':tenant.name,'data':today.strftime('%d/%m/%Y'),
+        'data_atendimento':(visit_date or today).strftime('%d/%m/%Y')}
     for key,value in variables.items():text=text.replace('{'+key+'}',str(value or ''))
     return text
 
@@ -236,11 +239,11 @@ def brl(value):
     return 'R$ '+text.replace(',','X').replace('.',',').replace('X','.')
 
 
-def _today_visit(patient,professional):
+def _today_visit(patient,professional,day=None):
     from scheduling.models import Appointment
     from .implementation import tenant_today
     from finance.clinic_services import day_bounds
-    start,end=day_bounds(patient.tenant,tenant_today(patient.tenant))
+    start,end=day_bounds(patient.tenant,day or tenant_today(patient.tenant))
     return Appointment.objects.filter(tenant_id=patient.tenant_id,customer=patient,professional=professional,
         starts_at__gte=start,starts_at__lt=end).exclude(status__in=['cancelled','canceled','no_show']).order_by('starts_at').first()
 
@@ -276,8 +279,21 @@ def _identity(patient):
     return ''.join(line+'\n' for line in lines)+'\n'
 
 
-def default_body(*,kind,user,patient,professional):
-    """Editable starting text mirroring the clinic's paper models; the professional reviews before emission."""
+def visit_phrase(patient,professional,day=None):
+    """'no dia 19/12/2026, no período de 14h00 às 15h00' using that day's appointment when there is one."""
+    from .implementation import tenant_today
+    day=day or tenant_today(patient.tenant)
+    visit=_today_visit(patient,professional,day) if professional else None
+    period=(f"no período de {timezone.localtime(visit.starts_at):%Hh%M} às {timezone.localtime(visit.ends_at):%Hh%M}"
+            if visit else "no período de __h às __h")
+    return f"no dia {day:%d/%m/%Y}, {period}"
+
+
+def default_body(*,kind,user,patient,professional,visit_date=None):
+    """Editable starting text mirroring the clinic's paper models; the professional reviews before emission.
+
+    visit_date: day of the appointment the document refers to (e.g. a certificate requested the next day).
+    The emission date printed at the bottom is always the real one."""
     name=patient.name
     identity=_identity(patient)
     if kind=='report':
@@ -297,13 +313,11 @@ def default_body(*,kind,user,patient,professional):
                 'Tomar 01 comprimido de 08/08 horas durante 07 dias.\n')
     if kind=='certificate':
         return (f"Atesto para fins trabalhistas que o(a) paciente {name}, esteve sob meus cuidados neste consultório "
+                f"{visit_phrase(patient,professional,visit_date)}, "
                 "e deverá se afastar de suas atividades pelo período de 01 (um) dia, por motivo de CID ____.")
     if kind=='declaration':
-        visit=_today_visit(patient,professional)
-        period=(f"no período de {timezone.localtime(visit.starts_at):%Hh%M} às {timezone.localtime(visit.ends_at):%Hh%M}"
-                if visit else "no período de __h às __h")
         return (f"Declaro para os devidos fins que o(a) paciente {name}, esteve sob meus cuidados neste consultório "
-                f"{period} em razão de atendimento odontológico.")
+                f"{visit_phrase(patient,professional,visit_date)}, em razão de atendimento odontológico.")
     if kind=='budget':
         plan,lines=latest_budget_lines(user,patient)
         rows=['## Procedimentos','']
