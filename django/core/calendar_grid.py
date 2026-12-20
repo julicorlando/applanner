@@ -14,6 +14,18 @@ def colour(service_id):
     return PALETTE[(service_id or 0) % len(PALETTE)]
 
 
+# Uma cor bem distinta para cada profissional (ordem de cadastro na empresa), sempre a mesma em todo o sistema.
+PROFESSIONAL_PALETTE = ("#6d35d8", "#0f7bd1", "#e4572e", "#12884a", "#db2777", "#0891b2", "#d97706", "#4f46e5",
+                        "#b91c1c", "#0f766e", "#65a30d", "#c026d3", "#475569", "#a16207")
+NO_PROFESSIONAL = "#94a3b8"
+
+
+def professional_colours(tenant_id):
+    from scheduling.models import Professional
+    ids = Professional.objects.filter(tenant_id=tenant_id).order_by("pk").values_list("pk", flat=True)
+    return {pk: PROFESSIONAL_PALETTE[index % len(PROFESSIONAL_PALETTE)] for index, pk in enumerate(ids)}
+
+
 def hour_range(columns, tz, default=(8, 18)):
     first, last = default
     for column in columns:
@@ -66,7 +78,7 @@ def now_line(tz, first_hour, last_hour):
     return minutes / SLOT if 0 <= minutes < (last_hour - first_hour) * 60 else None
 
 
-def build(columns, tz, first_hour, last_hour):
+def build(columns, tz, first_hour, last_hour, professional_palette=None):
     """Adds positioned 'events', 'free' and 'off' lists to each day column and returns the hour labels."""
     for column in columns:
         day, events = column["day"], []
@@ -74,7 +86,9 @@ def build(columns, tz, first_hour, last_hour):
             spot = _place(day, row.starts_at, row.ends_at, tz, first_hour, last_hour)
             if spot:
                 events.append({"row": row, "top": spot[0], "height": spot[1],
-                               "colour": colour(getattr(row, "service_id", None)), "lane": 0, "lanes": 1})
+                               "colour": (professional_palette.get(getattr(row, "professional_id", None), NO_PROFESSIONAL)
+                                          if professional_palette is not None else colour(getattr(row, "service_id", None))),
+                               "lane": 0, "lanes": 1})
         column["events"] = _lanes(events)
         for item in column["events"]:
             item["width"] = 100 / item["lanes"]

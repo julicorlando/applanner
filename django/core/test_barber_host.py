@@ -157,3 +157,41 @@ class BarberMenuTests(TestCase):
         self.assertEqual(sections["clientes"]["items"][0]["hint"], "Cadastro, histórico e preferências")
         self.assertTrue(sections["dinheiro"]["items"][0]["active"])
         self.assertEqual(sections["mais"]["items"][0]["url"], "/n/")
+
+
+@override_settings(BARBER_HOST=BARBER, MAIN_HOST=MAIN, ALLOWED_HOSTS=[MAIN, BARBER, "testserver"],
+                   CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}})
+class ProfessionalColourTests(TestCase):
+    def setUp(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from scheduling.models import Appointment, Customer, Professional, Service
+        from tenants.models import Unit
+        from core.calendar_grid import PROFESSIONAL_PALETTE
+        self.palette = PROFESSIONAL_PALETTE
+        self.tenant = Tenant.objects.create(name="Navalha", slug="navalha", category="Barbearia", status="active", onboarding_step=99)
+        unit = Unit.objects.create(tenant=self.tenant, name="Centro", is_primary=True)
+        self.owner = User.objects.create_user("dono@navalha.test", "senha-de-teste-forte-123", role="owner", tenant=self.tenant)
+        service = Service.objects.create(tenant=self.tenant, unit=unit, name="Corte", duration_minutes=30, price=40)
+        customer = Customer.objects.create(tenant=self.tenant, name="Cliente", phone="81999990000")
+        self.pros = [Professional.objects.create(tenant=self.tenant, unit=unit, name=name) for name in ("Ana", "Bruno")]
+        start = timezone.localtime().replace(hour=10, minute=0, second=0, microsecond=0)
+        for index, pro in enumerate(self.pros):
+            at = start + timedelta(hours=index)
+            Appointment.objects.create(tenant=self.tenant, unit=unit, customer=customer, professional=pro, service=service,
+                                       starts_at=at, ends_at=at + timedelta(minutes=30), status="confirmed")
+        self.client.force_login(self.owner)
+
+    def test_each_professional_gets_its_own_colour_on_barber_host(self):
+        response = self.client.get(f"/app/calendario/?mode=day&unit={self.pros[0].unit_id}", HTTP_HOST=BARBER)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["colour_by"], "professional")
+        legend = {row["name"]: row["colour"] for row in response.context["services"]}
+        self.assertEqual(legend, {"Ana": self.palette[0], "Bruno": self.palette[1]})
+        self.assertContains(response, "Cores por profissional")
+
+    def test_switch_back_to_service_colours_is_remembered(self):
+        self.client.get("/app/calendario/?cor=servico", HTTP_HOST=BARBER)
+        response = self.client.get("/app/calendario/?mode=day", HTTP_HOST=BARBER)
+        self.assertEqual(response.context["colour_by"], "service")
+        self.assertEqual([row["name"] for row in response.context["services"]], ["Corte"])

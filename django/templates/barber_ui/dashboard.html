@@ -62,7 +62,7 @@
     <div class="bx-stack">
       {% if bx_occupancy %}<section class="bx-card bx-box" aria-labelledby="bx-occ">
         <h2 id="bx-occ">Ocupação da equipe hoje <a href="{% url 'operation-calendar' %}?mode=day">Agenda do dia →</a></h2>
-        {% for pro in bx_occupancy %}<div class="bx-occ"><span class="bx-occ-nm"><span class="bx-av" style="background:{{ pro.colour }}">{{ pro.name|initials }}</span><span>{{ pro.name }}</span></span><span class="bx-occ-tr"><i style="width:{{ pro.pct }}%"></i></span><span class="bx-occ-p">{{ pro.pct }}%</span></div>{% endfor %}
+        {% for pro in bx_occupancy %}<div class="bx-occ"><span class="bx-occ-nm"><span class="bx-av" style="background:{{ pro.colour }}">{{ pro.name|initials }}</span><span>{{ pro.name }}</span></span><span class="bx-occ-tr"><i style="width:{{ pro.pct }}%;background:{{ pro.colour }}"></i></span><span class="bx-occ-p">{{ pro.pct }}%</span></div>{% endfor %}
       </section>{% endif %}
       <section class="bx-card bx-box" aria-labelledby="bx-back">
         <h2 id="bx-back">Hora de chamar de volta {% if bx_overdue_total %}<a href="{% url 'beauty-intelligence' %}">Ver {{ bx_overdue_total }} →</a>{% endif %}</h2>

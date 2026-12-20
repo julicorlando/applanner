@@ -8,6 +8,8 @@ from django.db import transaction
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.utils import timezone
+
+from . import calendar_grid
 from django.views.decorators.http import require_POST, require_safe
 from scheduling.models import (
     Appointment,
@@ -98,6 +100,12 @@ def _reception_reminders(request, tenant, unit, tz, today, raw):
 @require_safe
 def calendar(request):
     tenant, unit, arena = access(request, overview=True)
+    # No domínio de barbearias e salões cada profissional tem sua cor (?cor=servico volta às cores por serviço).
+    if request.GET.get("cor") in {"servico", "profissional"}:
+        request.session["agenda_cor"] = request.GET["cor"]
+    colour_by = ("professional" if getattr(request, "barber_host", False) and not arena
+                 and request.session.get("agenda_cor") != "servico" else "service")
+    professional_palette = calendar_grid.professional_colours(tenant.pk) if colour_by == "professional" else None
     by_unit = {"unit": unit} if unit else {}
     tz = ZoneInfo(tenant.timezone or "America/Recife")
     today = timezone.now().astimezone(tz).date()
@@ -187,12 +195,11 @@ def calendar(request):
         )
     grid = None
     if mode != 'month':
-        from . import calendar_grid
         if mode == 'week':
             # Saturday and Sunday only appear when something happens or can be booked on them.
             columns = [c for c in columns if c["day"].weekday() < 5 or c["rows"] or c["blocks"] or c["windows"] or c["today"]]
         first_hour, last_hour = calendar_grid.hour_range(columns, tz)
-        grid = {"labels": calendar_grid.build(columns, tz, first_hour, last_hour), "first_hour": first_hour,
+        grid = {"labels": calendar_grid.build(columns, tz, first_hour, last_hour, professional_palette), "first_hour": first_hour,
                 "slots": (last_hour - first_hour) * 4, "now": calendar_grid.now_line(tz, first_hour, last_hour)}
         # A day with appointments side by side gets a wider column, so each one stays readable.
         widths = []
@@ -202,9 +209,15 @@ def calendar(request):
         grid["template"] = "58px " + " ".join(widths)
     services = {}
     for row in rows:
-        if not arena and row.service_id and row.service_id not in services:
-            from .calendar_grid import colour
-            services[row.service_id] = {"name": row.service.name, "colour": colour(row.service_id)}
+        if arena:
+            continue
+        if professional_palette is not None:
+            key = row.professional_id or 0
+            if key not in services:
+                services[key] = {"name": row.professional.name if row.professional_id else "Sem profissional",
+                                 "colour": professional_palette.get(row.professional_id, calendar_grid.NO_PROFESSIONAL)}
+        elif row.service_id and row.service_id not in services:
+            services[row.service_id] = {"name": row.service.name, "colour": calendar_grid.colour(row.service_id)}
     focus = [row for row in rows if row.starts_at.astimezone(tz).date() == day]
     stats = {
         "scheduled": sum(1 for row in focus if row.status not in {"cancelled", "no_show"}),
@@ -234,7 +247,8 @@ def calendar(request):
             "reminders": reminders,
             "modes": [("day", "Dia"), ("week", "Semana"), ("month", "Mês")],
             "weekday_names": ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"],
-            "services": list(services.values()),
+            "services": sorted(services.values(), key=lambda item: item["name"]) if professional_palette is not None else list(services.values()),
+            "colour_by": colour_by,
             "stats": stats,
             "waiting": waiting,
             "selected_resource": selected,
