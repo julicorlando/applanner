@@ -34,7 +34,7 @@ class AvailabilityService:
         if not professional:
             return False
         service=self.service(tenant,service_id)
-        if not service or service.unit_id not in (None,professional.unit_id):
+        if not service or (service.unit_id not in (None,professional.unit_id) and not professional.is_manager):
             return False
         if not professional.services_restricted and not professional.services.exists():
             return True
@@ -47,7 +47,7 @@ class AvailabilityService:
         if start.date()!=end.date() or end<=start:
             return False
 
-        if professional.unit_id:
+        if professional.unit_id and not professional.is_manager:
             hours=professional.unit.business_hours.filter(weekday=start.isoweekday(),active=True).first()
             if hours and (hours.closed or not hours.opens_at or not hours.closes_at
                           or start.time()<hours.opens_at or end.time()>hours.closes_at):

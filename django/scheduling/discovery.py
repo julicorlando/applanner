@@ -48,7 +48,7 @@ def today_slot(tenant, unit):
         .order_by("duration_minutes", "pk")
     )
     professionals = list(
-        Professional.objects.filter(tenant=tenant, unit=unit, active=True)
+        Professional.objects.filter(tenant=tenant, active=True).for_unit(unit)
         .prefetch_related("services")
         .order_by("pk")
     )

@@ -101,6 +101,13 @@ class Service(TimeStampedModel):
 
 
 class ProfessionalQuerySet(models.QuerySet):
+    def for_unit(self, unit):
+        """Equipe de uma unidade: os profissionais dela e o gestor que atende em todas."""
+        if unit is None:
+            return self
+        unit_id = getattr(unit, "pk", unit)
+        return self.filter(models.Q(unit_id=unit_id) | models.Q(is_manager=True))
+
     def _guard_capacity_writes(self, fields, objs=None):
         if not {"active", "tenant", "tenant_id", "user", "user_id"}.intersection(fields):
             return
@@ -151,10 +158,16 @@ class Professional(TimeStampedModel):
     active=models.BooleanField(default=True)
     services=models.ManyToManyField(Service,through="ProfessionalService",related_name="professionals",blank=True)
     services_restricted=models.BooleanField(default=False)
+    is_manager=models.BooleanField("Gestor que também atende",default=False,
+        help_text="Atende em todas as unidades e não ocupa vaga de profissional do plano.")
+
+    def works_in(self, unit):
+        return self.is_manager or not self.unit_id or unit is None or self.unit_id == getattr(unit, "pk", unit)
 
     def clean(self):
         super().clean()
-        from billing.entitlements import validate_professional_capacity
+        from billing.entitlements import validate_manager_professional, validate_professional_capacity
+        validate_manager_professional(self)
         validate_professional_capacity(self)
         if self.unit_id and self.tenant_id and self.unit.tenant_id!=self.tenant_id:
             from django.core.exceptions import ValidationError
@@ -392,7 +405,7 @@ class Appointment(TimeStampedModel):
         if self.unit_id and self.unit.tenant_id!=self.tenant_id:
             from django.core.exceptions import ValidationError
             raise ValidationError({"unit":"A unidade deve pertencer à mesma empresa do agendamento."})
-        if self.professional_id and self.professional.unit_id and self.unit_id and self.professional.unit_id!=self.unit_id:
+        if self.professional_id and self.unit_id and not self.professional.works_in(self.unit_id):
             from django.core.exceptions import ValidationError
             raise ValidationError({"professional":"O profissional não pertence à unidade selecionada."})
         if self.vehicle_id and self.customer_id and (

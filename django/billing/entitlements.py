@@ -94,7 +94,8 @@ def professional_capacity(tenant, subscription=None):
         if plan_limit is not None else None
     )
     effective=None if unlimited else positive_limit(override) if overridden else automatic_limit
-    used=tenant.professionals.filter(active=True).count()
+    # O gestor que também atende (barbearias e salões) não ocupa vaga do plano.
+    used=tenant.professionals.filter(active=True,is_manager=False).count()
 
     return {
         "plan_limit":plan_limit,
@@ -158,6 +159,8 @@ def validate_professional_capacity(professional):
                 "O gestor pode adicionar +1 profissional em Assinatura › Profissionais do plano; o valor entra na mensalidade."
             )
         return
+    if getattr(professional,"is_manager",False):
+        return  # vaga do gestor validada em validate_manager_professional
     capacity=professional_capacity(professional.tenant)
     if capacity["limit"] is not None and capacity["used"]>=capacity["limit"]:
         raise ValidationError(
@@ -205,3 +208,23 @@ def validate_reservation_capacity(tenant,start):
     if used>=limit:
         label="reserva" if limit==1 else "reservas"
         raise ValidationError(f"Limite de {limit} {label} neste mês atingido. Entre em contato com a arena para verificar uma liberação.")
+
+
+MANAGER_ROLES={"owner","manager","tenant-admin","barber-manager"}
+
+
+def validate_manager_professional(professional):
+    """Gestor que atende: só em barbearias/salões e no máximo um por gestor cadastrado na empresa."""
+    from django.core.exceptions import ValidationError
+    if not getattr(professional,"is_manager",False) or not professional.tenant_id:
+        return
+    from core.barber_reception import is_barber_business
+    if not is_barber_business(professional.tenant):
+        raise ValidationError({"is_manager":"Disponível apenas para barbearias e salões."})
+    if not professional.active:
+        return
+    from django.contrib.auth import get_user_model
+    allowed=max(1,get_user_model().objects.filter(tenant_id=professional.tenant_id,is_active=True,role__in=MANAGER_ROLES).count())
+    others=type(professional).objects.filter(tenant_id=professional.tenant_id,active=True,is_manager=True).exclude(pk=professional.pk).count()
+    if others>=allowed:
+        raise ValidationError({"is_manager":f"A empresa tem {allowed} acesso(s) de gestão; cada gestor pode ter um perfil de atendimento sem ocupar vaga."})

@@ -52,7 +52,8 @@ def plan_sequence(tenant, unit, items, start):
     plan = []
     cursor = start
     professionals = list(
-        Professional.objects.filter(tenant=tenant, unit=unit, active=True).order_by(
+        (Professional.objects.filter(tenant=tenant, active=True).for_unit(unit) if unit
+         else Professional.objects.filter(tenant=tenant, unit=None, active=True)).order_by(
             "pk"
         )
     )
@@ -160,7 +161,7 @@ class BundleAPIView(APIView):
                 # The shared unit lock serializes group and individual bookings.
                 list(
                     Professional.objects.select_for_update()
-                    .filter(tenant=tenant, unit=unit, active=True)
+                    .filter(tenant=tenant, active=True).for_unit(unit)
                     .order_by("pk")
                 )
                 existing = AppointmentBundle.objects.filter(
@@ -253,7 +254,8 @@ def bundle_page(request, slug):
 
     if unit:
         services = services.filter(Q(unit=unit) | Q(unit__isnull=True))
-    professionals = Professional.objects.filter(tenant=tenant, unit=unit, active=True)
+    professionals = (Professional.objects.filter(tenant=tenant, active=True).for_unit(unit) if unit
+                     else Professional.objects.filter(tenant=tenant, unit=unit, active=True))
     settings = AvailabilityService().settings(tenant, unit)
     return render(
         request,
