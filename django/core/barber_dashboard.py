@@ -7,7 +7,7 @@ from urllib.parse import quote
 from django.db.models import Sum
 from django.utils import timezone
 
-from .calendar_grid import colour
+from .calendar_grid import NO_PROFESSIONAL, professional_colours
 
 AVATAR_COLOURS = ("#6d35d8", "#0f7bd1", "#e0479e", "#12884a", "#d9553f", "#8f6bd6", "#5a7d1a", "#0891b2")
 WEEKDAYS = ("Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom")
@@ -63,11 +63,12 @@ def extras(request, tenant, selected_unit=None):
         value = by_day.get(index, Decimal("0"))
         week.append({"label": label, "value": value, "pct": int(value * 100 / top) if value else 0, "today": index == start.weekday()})
 
+    pro_colours = professional_colours(tenant.pk)
     upcoming = []
     for row in today.filter(starts_at__gte=now - timedelta(minutes=30)).exclude(status=Appointment.Status.COMPLETED).select_related(
             "customer", "service", "professional").order_by("starts_at")[:6]:
         minutes = int((row.ends_at - row.starts_at).total_seconds() // 60)
-        upcoming.append({"row": row, "minutes": minutes, "colour": colour(row.service_id),
+        upcoming.append({"row": row, "minutes": minutes, "colour": pro_colours.get(row.professional_id, NO_PROFESSIONAL),
                          "whatsapp": _wa_link(getattr(row.customer, "phone", ""), f"Olá, {row.customer_display_name.split(' ')[0]}! Passando para lembrar do seu horário hoje às {timezone.localtime(row.starts_at):%H:%M}.")})
 
     # ocupação de cada profissional hoje
@@ -87,7 +88,7 @@ def extras(request, tenant, selected_unit=None):
         if not capacity and not booked.get(pro.pk):
             continue
         pct = min(100, int(booked.get(pro.pk, 0) * 100 / capacity)) if capacity else 100
-        occupancy.append({"name": pro.name, "pct": pct, "colour": AVATAR_COLOURS[index % len(AVATAR_COLOURS)]})
+        occupancy.append({"name": pro.name, "pct": pct, "colour": pro_colours.get(pro.pk, NO_PROFESSIONAL)})
 
     # clientes que passaram do intervalo habitual de retorno
     history = defaultdict(list)

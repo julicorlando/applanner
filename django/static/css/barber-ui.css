@@ -234,3 +234,8 @@ body.barber-ui .ag-ev{container-type:size}
 @container (max-height:30px){body.barber-ui .ag-ev>:not(strong){display:none}body.barber-ui .ag-ev strong{white-space:nowrap}}
 @container (max-height:62px){body.barber-ui .ag-ev>small{display:none}}
 @container (max-height:90px){body.barber-ui .ag-ev .ag-ev-status{display:none}}
+body.barber-ui .ag-colour-by{display:inline-flex;align-items:center;gap:4px;margin:0 0 10px;padding:3px;border:1px solid var(--bx-line);border-radius:10px;background:var(--bx-surface2);font-size:12.5px;font-weight:600}
+body.barber-ui .ag-colour-by span{color:var(--bx-muted);padding:0 6px 0 8px}
+body.barber-ui .ag-colour-by a{padding:5px 11px;border-radius:8px;color:var(--bx-muted)!important;text-decoration:none}
+body.barber-ui .ag-colour-by a.is-on{background:var(--bx-brand);color:#fff!important}
+body.barber-ui .ag-legend li span{width:12px;height:12px;border-radius:50%}
