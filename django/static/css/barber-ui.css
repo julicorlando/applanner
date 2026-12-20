@@ -239,3 +239,34 @@ body.barber-ui .ag-colour-by span{color:var(--bx-muted);padding:0 6px 0 8px}
 body.barber-ui .ag-colour-by a{padding:5px 11px;border-radius:8px;color:var(--bx-muted)!important;text-decoration:none}
 body.barber-ui .ag-colour-by a.is-on{background:var(--bx-brand);color:#fff!important}
 body.barber-ui .ag-legend li span{width:12px;height:12px;border-radius:50%}
+/* busca e cadastro rápido de cliente no agendamento */
+.bxc{position:relative;margin:6px 0 4px;font-weight:400}
+select.bxc-hidden-select{position:absolute!important;width:1px!important;height:1px!important;opacity:0!important;pointer-events:none!important;overflow:hidden;clip:rect(0 0 0 0)}
+.bxc-search{display:flex;align-items:center;gap:8px;border:1.5px solid var(--bx-line);border-radius:12px;background:var(--bx-surface);padding:0 12px;color:var(--bx-muted)}
+.bxc-search:focus-within{border-color:var(--bx-brand);box-shadow:0 0 0 4px var(--bx-brand-soft)}
+body.barber-ui #conteudo .bxc-search input.bxc-input{flex:1;border:0!important;background:transparent!important;box-shadow:none!important;outline:none!important;padding:12px 0!important;min-height:0;font:inherit;font-size:15px;color:var(--bx-ink)}
+.bxc-list{position:absolute;z-index:30;left:0;right:0;top:calc(100% + 6px);margin:0;padding:6px;list-style:none;background:var(--bx-surface);border:1px solid var(--bx-line);border-radius:14px;box-shadow:0 16px 40px rgba(20,10,50,.22);max-height:390px;overflow:auto}
+.bxc-list li{display:flex;align-items:center;gap:11px;padding:8px 10px;border-radius:10px;cursor:pointer}
+.bxc-list li.is-active{background:var(--bx-brand-soft)}
+.bxc-list .bxc-head{font-size:10.5px;text-transform:uppercase;letter-spacing:1.1px;color:var(--bx-faint);font-weight:700;padding:6px 10px 4px;cursor:default}
+.bxc-list .bxc-empty{color:var(--bx-muted);font-size:13px;cursor:default}
+.bxc-av{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;flex:none;font-weight:700;font-size:12.5px;color:#fff;background:linear-gradient(135deg,#6d35d8,#c04bd6)}
+.bxc-info{min-width:0;flex:1}.bxc-info b{display:block;font-weight:600;font-size:14px;color:var(--bx-ink)}.bxc-info b strong{color:var(--bx-brand-ink)}
+.bxc-info small{display:block;color:var(--bx-muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bxc-list .bxc-add{border-top:1px solid var(--bx-line);border-radius:0 0 10px 10px;margin-top:4px}
+.bxc-add .bxc-av{background:color-mix(in srgb,var(--bx-ok) 18%,transparent);color:var(--bx-ok);font-size:20px}
+.bxc-add b{color:var(--bx-ok)!important}
+.bxc-chosen{display:flex;align-items:center;gap:11px;border:1.5px solid var(--bx-brand);background:var(--bx-brand-soft);border-radius:12px;padding:9px 12px}
+.bxc-change{border:1px solid var(--bx-line);background:var(--bx-surface);color:var(--bx-ink);border-radius:9px;padding:7px 12px;font:inherit;font-weight:600;font-size:13px;cursor:pointer}
+.bxc-new{margin-top:10px;border:1.5px dashed color-mix(in srgb,var(--bx-ok) 55%,var(--bx-line));border-radius:14px;padding:14px;background:var(--bx-surface2)}
+.bxc-new-title{margin:0 0 10px;font-weight:700;color:var(--bx-ink)}
+.bxc-grid{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:10px}
+.bxc-grid label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;font-weight:600;color:var(--bx-muted)}
+.bxc-grid input{border:1.5px solid var(--bx-line);border-radius:10px;padding:10px 11px;font:inherit;font-size:14px;background:var(--bx-surface);color:var(--bx-ink)}
+.bxc-actions{display:flex;gap:8px;margin-top:12px}
+.bxc-save{background:var(--bx-ok);color:#fff;border:0;border-radius:10px;padding:10px 16px;font:inherit;font-weight:700;cursor:pointer}
+.bxc-save:disabled{opacity:.6}
+.bxc-cancel{background:none;border:1px solid var(--bx-line);color:var(--bx-ink);border-radius:10px;padding:10px 14px;font:inherit;font-weight:600;cursor:pointer}
+.bxc-error{color:var(--bx-danger);font-size:13px;margin:8px 0 0}
+.bxc-note{color:var(--bx-ok);font-size:13px;font-weight:600;margin:6px 0 0}
+@media(max-width:700px){.bxc-grid{grid-template-columns:1fr}}

@@ -165,5 +165,6 @@
   {% block trial_prompt %}{% include "billing/trial_prompt.html" %}{% endblock %}
   {% include "billing/due_popup.html" %}
   <script src="{% static 'js/app-worker-registration.js' %}" data-app-worker-url="{% url 'web-app-worker' %}" defer></script>
+{% if barber_ui and request.user.is_authenticated and request.user.tenant_id and request.path|slice:":13" == "/app/agenda/a" %}<script src="{% static 'js/barber-customer-picker.js' %}?v=20261220" data-url="{% url 'barber-customer-quick' %}"></script>{% endif %}
 </body>
 </html>

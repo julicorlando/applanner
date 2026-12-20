@@ -195,3 +195,48 @@ class ProfessionalColourTests(TestCase):
         response = self.client.get("/app/calendario/?mode=day", HTTP_HOST=BARBER)
         self.assertEqual(response.context["colour_by"], "service")
         self.assertEqual([row["name"] for row in response.context["services"]], ["Corte"])
+
+
+class QuickCustomerTests(TestCase):
+    def setUp(self):
+        from tenants.models import Unit
+        self.tenant = Tenant.objects.create(name="Navalha", slug="navalha", category="Barbearia", status="active", onboarding_step=99)
+        Unit.objects.create(tenant=self.tenant, name="Centro", is_primary=True)
+        self.owner = User.objects.create_user("dono@navalha.test", "senha-de-teste-forte-123", role="owner", tenant=self.tenant)
+        other = Tenant.objects.create(name="Outra", slug="outra", category="Barbearia", status="active")
+        from scheduling.models import Customer
+        Customer.objects.create(tenant=other, name="Cliente de outra empresa", phone="81977776666")
+        self.client.force_login(self.owner)
+        self.url = "/app/agenda/clientes-rapido/"
+
+    def post(self, **data):
+        import json
+        return self.client.post(self.url, json.dumps(data), content_type="application/json")
+
+    def test_creates_customer_and_lists_only_own_tenant(self):
+        response = self.post(name="Carlos Eduardo", phone="(81) 98888-7777")
+        self.assertEqual(response.status_code, 201)
+        self.assertFalse(response.json()["existing"])
+        names = [row["name"] for row in self.client.get(self.url).json()["results"]]
+        self.assertEqual(names, ["Carlos Eduardo"])
+
+    def test_same_phone_reuses_existing_customer(self):
+        first = self.post(name="Carlos Eduardo", phone="81988887777").json()["customer"]
+        again = self.post(name="Carlos E.", phone="(81) 98888-7777")
+        self.assertEqual(again.status_code, 200)
+        self.assertTrue(again.json()["existing"])
+        self.assertEqual(again.json()["customer"]["id"], first["id"])
+
+    def test_phone_of_another_company_is_not_revealed(self):
+        response = self.post(name="Outro", phone="81977776666")
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.json()["customer"]["name"], "Outro")
+
+    def test_invalid_data_returns_message(self):
+        response = self.post(name="A", phone="123")
+        self.assertEqual(response.status_code, 400)
+        self.assertTrue(response.json()["error"])
+
+    def test_requires_login(self):
+        self.client.logout()
+        self.assertEqual(self.client.get(self.url).status_code, 302)
