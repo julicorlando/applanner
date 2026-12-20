@@ -9,6 +9,7 @@
       {% for p in providers %}<tr><td>{{ p.tenant.name|default:"Todas (geral)" }}</td><td>{{ p.get_kind_display }}</td><td>{{ p.model }}</td><td>{{ p.base_url|default:"—" }}</td><td>{% if p.api_key_encrypted %}guardada{% else %}—{% endif %}</td><td>{{ p.priority }}</td><td>{{ p.active|yesno:"Sim,Não" }}</td>
         <td style="white-space:nowrap"><a href="?provedor={{ p.pk }}">Editar</a>
           <form method="post" style="display:inline">{% csrf_token %}<input type="hidden" name="action" value="test"><input type="hidden" name="provider_id" value="{{ p.pk }}"><button class="button">Testar</button></form>
+          {% if p.kind == "ollama" %}<form method="post" style="display:inline">{% csrf_token %}<input type="hidden" name="action" value="pull"><input type="hidden" name="provider_id" value="{{ p.pk }}"><button class="button">Baixar modelo</button></form>{% endif %}
           <form method="post" style="display:inline" onsubmit="return confirm('Remover este provedor?')">{% csrf_token %}<input type="hidden" name="action" value="delete"><input type="hidden" name="provider_id" value="{{ p.pk }}"><button class="button">Remover</button></form></td></tr>
       {% empty %}<tr><td colspan="8">Nenhum provedor. Cadastre o Ollama do Axion Social (URL interna, ex.: http://ollama-xxxx:11434) ou defina AI_OLLAMA_URL no ambiente.</td></tr>{% endfor %}
       </tbody></table></article>

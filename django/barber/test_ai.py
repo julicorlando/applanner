@@ -96,3 +96,29 @@ class AssistantTests(TestCase):
         doctor = User.objects.create_user("dr@sorriso.test", "senha-de-teste-forte-123", role="owner", tenant=clinic)
         self.client.force_login(doctor)
         self.assertEqual(self.client.get("/app/profissional/assistente-ia/").status_code, 403)
+
+
+@override_settings(AI_OLLAMA_URL="http://ollama:11434", AI_OLLAMA_MODEL="qwen2.5:3b")
+class OwnOllamaTests(TestCase):
+    def test_global_provider_created_and_model_pull_scheduled(self):
+        from .ai_service import ordered_providers
+        tenant = Tenant.objects.create(name="Navalha", slug="navalha", category="Barbearia", status="active")
+        with mock.patch("barber.tasks.pull_ollama_model.delay") as pull, self.captureOnCommitCallbacks(execute=True):
+            rows = ordered_providers(tenant)
+        self.assertEqual([(p.kind, p.base_url, p.model) for p in rows], [("ollama", "http://ollama:11434", "qwen2.5:3b")])
+        pull.assert_called_once_with(rows[0].pk)
+
+    def test_missing_model_triggers_download(self):
+        from .ai_client import AIProviderError
+        tenant = Tenant.objects.create(name="Navalha", slug="navalha", category="Barbearia", status="active")
+        with mock.patch("barber.tasks.pull_ollama_model.delay"), self.captureOnCommitCallbacks(execute=True):
+            from .ai_service import ordered_providers
+            ordered_providers(tenant)
+        run = AIRun.objects.create(tenant=tenant, feature="week", facts="x")
+        with mock.patch("barber.ai_service.generate", side_effect=AIProviderError("nope", 404)), \
+                mock.patch("barber.tasks.pull_ollama_model.delay") as pull:
+            execute(run.pk)
+        run.refresh_from_db()
+        self.assertEqual(run.status, "failed")
+        self.assertIn("primeira vez", run.error)
+        pull.assert_called_once()

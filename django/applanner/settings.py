@@ -178,7 +178,7 @@ SUBSCRIPTION_ACCESS_ENFORCED=True
 OPERATION_SLOW_REQUEST_MS=2000
 
 # Assistente de IA das barbearias e salões (mesmo Ollama gratuito do Axion Social, ou Gemini/OpenAI pelo Master)
-AI_OLLAMA_URL = env("AI_OLLAMA_URL", default="")
+AI_OLLAMA_URL = "" if env("AI_OLLAMA_URL", default="").strip().lower() == "off" else env("AI_OLLAMA_URL", default="").strip()
 AI_OLLAMA_MODEL = env("AI_OLLAMA_MODEL", default="qwen2.5:3b")
 AI_TIMEOUT = env.float("AI_TIMEOUT", default=240.0)
 AI_DEFAULT_MONTHLY_LIMIT = env.int("AI_DEFAULT_MONTHLY_LIMIT", default=200)
