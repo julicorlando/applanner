@@ -37,13 +37,14 @@
 {% block extra_head %}{% endblock %}
 <link rel="stylesheet" href="{% static 'css/responsive.css' %}"><link rel="stylesheet" href="{% static 'css/clinicextras.css' %}"><script src="{% static 'js/responsive.js' %}" defer></script><link rel="stylesheet" href="{% static 'css/patient-suggest.css' %}">{% if request.user.is_authenticated and request.user.tenant_id %}<script src="{% static 'js/patient-suggest.js' %}?v=20261204" data-url="{% url 'patient-suggestions' %}" defer></script>{% endif %}
 {% if physio_workspace %}<link rel="stylesheet" href="{% static 'healthcare/assessment.css' %}"><link rel="stylesheet" href="{% static 'healthcare/physio-workspace.css' %}">{% if dental_workspace %}<link rel="stylesheet" href="{% static 'healthcare/dental-workspace.css' %}"><link rel="stylesheet" href="{% static 'healthcare/dental-design.css' %}">{% endif %}{% endif %}
+{% if barber_ui %}<link rel="stylesheet" href="{% static 'css/barber-ui.css' %}?v=20261219">{% endif %}
 </head>
-<body class="adaptive-ui {% if barber_workspace %}barber-workspace{% endif %} {% if workspace_groups %}has-workspace{% endif %} {% if simple_mode %}simple-mode{% endif %} {% if physio_workspace %}physio-page physio-reference physio-workspace{% if dental_workspace %} dental-workspace{% endif %}{% endif %} {% block body_class %}{% endblock %}">
+<body class="adaptive-ui {% if barber_ui %}barber-ui{% if workspace_groups %} bx-app{% endif %} {% endif %}{% if barber_workspace %}barber-workspace{% endif %} {% if workspace_groups %}has-workspace{% endif %} {% if simple_mode %}simple-mode{% endif %} {% if physio_workspace %}physio-page physio-reference physio-workspace{% if dental_workspace %} dental-workspace{% endif %}{% endif %} {% block body_class %}{% endblock %}">
 {% if workspace_groups and not physio_workspace %}<script>try{if(localStorage.getItem("applanner.menu.collapsed")==="1")document.body.classList.add("workspace-collapsed")}catch(e){}</script>{% endif %}
 {% if clinical_homologation %}<div role="status" style="padding:12px;background:#fef3c7;color:#78350f;text-align:center;font-weight:650">HOMOLOGAÇÃO · somente dados fictícios · pagamentos apenas em sandbox</div>{% endif %}
 
   <a class="skip-link" href="#conteudo">Ir para o conteúdo</a>
-  {% block header %}{% if physio_workspace %}{% include 'healthcare/physio_topbar.html' %}{% elif not workspace_groups %}<header class="topbar">
+  {% block header %}{% if physio_workspace %}{% include 'healthcare/physio_topbar.html' %}{% elif barber_ui and workspace_groups %}{% include "barber_ui/topbar.html" %}{% elif not workspace_groups %}<header class="topbar">
     <a class="brand" href="/" aria-label="ApPlanner início">
       {% if platform_branding.logo_light or platform_branding.logo_dark %}
         <img class="platform-logo platform-logo-custom brand-theme-light" src="{% url 'public-platform-logo' %}?theme=light&amp;v={{ platform_branding.updated_at|date:'U' }}" alt="ApPlanner">
@@ -96,7 +97,7 @@
     </div></details>
     {% include "theme_toggle.html" %}
   </header>{% endif %}{% endblock %}
-  {% block workspace_sidebar %}{% if physio_workspace %}{% include 'healthcare/physio_sidebar.html' %}{% else %}{% include "workspace_sidebar.html" %}{% endif %}{% endblock %}
+  {% block workspace_sidebar %}{% if physio_workspace %}{% include 'healthcare/physio_sidebar.html' %}{% elif barber_ui %}{% include "barber_ui/sidebar.html" %}{% else %}{% include "workspace_sidebar.html" %}{% endif %}{% endblock %}
   {% if request.support_actor %}
     <div class="panel" role="status" style="margin:12px auto;max-width:1100px;padding:14px">
       Acesso assistido ativo por {{ request.support_actor.email }}. Suas ações são registradas.

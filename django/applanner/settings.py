@@ -23,6 +23,15 @@ if MASTER_WHATSAPP_GATEWAY_TOKEN and "web" not in ALLOWED_HOSTS:
     # The gateway calls the web service over the private Compose network.
     ALLOWED_HOSTS.append("web")
 CSRF_TRUSTED_ORIGINS = env.list("DJANGO_CSRF_TRUSTED_ORIGINS", default=[])
+# Barbearias e salões usam o mesmo sistema em um subdomínio próprio, com outro visual.
+BARBER_HOST = env("BARBER_HOST", default="").strip().lower()
+MAIN_HOST = env("APP_MAIN_HOST", default=_public_host or "").strip().lower()
+if BARBER_HOST:
+    if BARBER_HOST not in ALLOWED_HOSTS and "*" not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append(BARBER_HOST)
+    _barber_origin = ("http://" if DEBUG else "https://") + BARBER_HOST
+    if _barber_origin not in CSRF_TRUSTED_ORIGINS:
+        CSRF_TRUSTED_ORIGINS.append(_barber_origin)
 
 INSTALLED_APPS = [
     "django.contrib.admin","django.contrib.auth","django.contrib.contenttypes",
@@ -43,6 +52,7 @@ MIDDLEWARE = [
     "operations.maintenance.MaintenanceModeMiddleware",
     "operations.middleware.SupportImpersonationMiddleware",
     "accounts.middleware.SessionVersionMiddleware",
+    "core.barber_host.BarberHostMiddleware",
     "development.middleware.ClientAccessMiddleware",
     "accounts.master_access.MasterAdminGateMiddleware",
     "billing.access_middleware.SubscriptionAccessMiddleware",
@@ -68,7 +78,7 @@ TEMPLATES=[{
         "healthcare.rooms.room_context",
         "django.contrib.auth.context_processors.auth",
         "django.contrib.messages.context_processors.messages",
-        "core.mobile_workspace.navigation","core.workspace.navigation","core.branding.platform_branding","core.simple_mode.company_context","core.unit_scope.operation_unit_context","billing.access.trial_prompt","billing.reminders.payment_reminder",
+        "core.mobile_workspace.navigation","core.workspace.navigation","core.barber_host.context","core.branding.platform_branding","core.simple_mode.company_context","core.unit_scope.operation_unit_context","billing.access.trial_prompt","billing.reminders.payment_reminder",
     ]},
 }]
 DATABASES={"default":env.db("DATABASE_URL")}

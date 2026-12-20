@@ -172,7 +172,14 @@ def _tenant_dashboard(request):
         arena_upcoming=[]
         arena_today_total=arena_today_pending=courts_count=0
         arena_has_hours=arena_has_prices=False
-    return render(request,"dashboard.html",{
+    template="dashboard.html"
+    barber_context={}
+    if getattr(request,"barber_host",False):
+        from .barber_dashboard import extras
+        template="barber_ui/dashboard.html"
+        barber_context=extras(request,tenant,selected_unit)
+    return render(request,template,{
+        **barber_context,
         "tenant":tenant,
         "today_total":today_qs.count(),
         "today_pending":today_qs.filter(status__in=[

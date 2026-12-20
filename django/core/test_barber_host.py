@@ -1,0 +1,159 @@
+from urllib.parse import parse_qs, urlsplit
+
+from django.core.cache import cache
+from django.test import TestCase, override_settings
+
+from accounts.models import User
+from tenants.models import Tenant
+
+MAIN = "app.example.com"
+BARBER = "barber.example.com"
+
+
+@override_settings(BARBER_HOST=BARBER, MAIN_HOST=MAIN, ALLOWED_HOSTS=[MAIN, BARBER, "testserver"],
+                   CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}})
+class BarberHostTests(TestCase):
+    password = "senha-de-teste-forte-123"
+
+    def setUp(self):
+        cache.clear()
+        self.barber = Tenant.objects.create(name="Navalha", slug="navalha", public_slug="navalha",
+                                            category="Barbearia", status="active", public_enabled=True)
+        self.salon = Tenant.objects.create(name="Bella", slug="bella", category="Salão de beleza", status="active")
+        self.dental = Tenant.objects.create(name="Sorriso", slug="sorriso", public_slug="sorriso",
+                                            category="odontologia", status="active", public_enabled=True)
+        self.barber_user = User.objects.create_user("dono@navalha.test", self.password, role="owner", tenant=self.barber)
+        self.salon_user = User.objects.create_user("dona@bella.test", self.password, role="owner", tenant=self.salon)
+        self.dental_user = User.objects.create_user("dr@sorriso.test", self.password, role="owner", tenant=self.dental)
+
+    def _login(self, user, host=MAIN):
+        return self.client.post("/account/login/", {"email": user.email, "password": self.password}, HTTP_HOST=host)
+
+    def _follow_handoff(self, location):
+        parts = urlsplit(location)
+        return self.client.get(parts.path, parse_qs(parts.query), HTTP_HOST=parts.hostname)
+
+    def test_barber_login_moves_to_barber_host_and_closes_main_session(self):
+        self._login(self.barber_user)
+        response = self.client.get("/", HTTP_HOST=MAIN)
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(response["Location"].startswith(f"https://{BARBER}/account/troca-de-dominio/"))
+        self.assertNotIn("_auth_user_id", self.client.session)
+        landed = self._follow_handoff(response["Location"])
+        self.assertEqual(landed.status_code, 302)
+        self.assertEqual(landed["Location"], "/")
+        self.assertEqual(int(self.client.session["_auth_user_id"]), self.barber_user.pk)
+
+    def test_salon_also_moves(self):
+        self._login(self.salon_user)
+        response = self.client.get("/app/", HTTP_HOST=MAIN)
+        self.assertIn(BARBER, response["Location"])
+        self.assertIn("next=%2Fapp%2F", response["Location"])
+
+    def test_handoff_token_is_single_use(self):
+        self._login(self.barber_user)
+        location = self.client.get("/", HTTP_HOST=MAIN)["Location"]
+        self._follow_handoff(location)
+        self.client.logout()
+        again = self._follow_handoff(location)
+        self.assertEqual(again["Location"], "/account/login/")
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_handoff_rejects_other_host_and_tampering(self):
+        self._login(self.barber_user)
+        location = self.client.get("/", HTTP_HOST=MAIN)["Location"]
+        parts = urlsplit(location)
+        wrong_host = self.client.get(parts.path, parse_qs(parts.query), HTTP_HOST=MAIN)
+        self.assertEqual(wrong_host.status_code, 400)
+        tampered = self.client.get(parts.path, {"t": "x" + parse_qs(parts.query)["t"][0]}, HTTP_HOST=BARBER)
+        self.assertEqual(tampered["Location"], "/account/login/")
+
+    def test_handoff_ignores_external_next(self):
+        self._login(self.barber_user)
+        location = self.client.get("/", HTTP_HOST=MAIN)["Location"]
+        parts = urlsplit(location)
+        query = parse_qs(parts.query)
+        query["next"] = ["https://evil.example/"]
+        landed = self.client.get(parts.path, query, HTTP_HOST=BARBER)
+        self.assertEqual(landed["Location"], "/")
+
+    def test_dental_user_stays_on_main_and_is_sent_back_from_barber(self):
+        self._login(self.dental_user)
+        stay = self.client.get("/", HTTP_HOST=MAIN)
+        self.assertNotIn("troca-de-dominio", stay.get("Location", ""))
+        response = self.client.get("/app/", HTTP_HOST=BARBER)
+        self.assertTrue(response["Location"].startswith(f"https://{MAIN}/account/troca-de-dominio/"))
+
+    def test_login_page_and_home_on_main_are_unchanged_for_visitors(self):
+        self.assertEqual(self.client.get("/account/login/", HTTP_HOST=MAIN).status_code, 200)
+        self.assertEqual(self.client.get("/", HTTP_HOST=MAIN).status_code, 200)
+        self.assertEqual(self.client.get("/", HTTP_HOST=BARBER)["Location"], "/account/login/")
+        self.assertEqual(self.client.get("/account/login/", HTTP_HOST=BARBER).status_code, 200)
+
+    def test_public_pages_follow_the_segment(self):
+        moved = self.client.get("/p/navalha/?unit=1", HTTP_HOST=MAIN)
+        self.assertEqual(moved["Location"], f"https://{BARBER}/p/navalha/?unit=1")
+        back = self.client.get("/p/sorriso/", HTTP_HOST=BARBER)
+        self.assertEqual(back["Location"], f"https://{MAIN}/p/sorriso/")
+
+    def test_posts_and_apis_are_never_redirected(self):
+        self._login(self.barber_user)
+        response = self.client.get("/api/public/navalha/availability/", HTTP_HOST=MAIN)
+        self.assertNotEqual(response.status_code, 302)
+        self.assertIn("_auth_user_id", self.client.session)
+
+    def test_custom_domains_are_untouched(self):
+        self._login(self.barber_user, host="testserver")
+        self.assertNotIn("troca-de-dominio", self.client.get("/", HTTP_HOST="testserver").get("Location", ""))
+
+    @override_settings(BARBER_HOST="")
+    def test_disabled_without_setting(self):
+        self._login(self.barber_user)
+        self.assertNotIn("troca-de-dominio", self.client.get("/", HTTP_HOST=MAIN).get("Location", ""))
+
+
+@override_settings(BARBER_HOST=BARBER, MAIN_HOST=MAIN, ALLOWED_HOSTS=[MAIN, BARBER, "testserver"],
+                   CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}})
+class BarberLayoutTests(TestCase):
+    def setUp(self):
+        self.tenant = Tenant.objects.create(name="Navalha", slug="navalha", public_slug="navalha", category="Barbearia",
+                                            status="active", public_enabled=True, public_booking_enabled=True, onboarding_step=99)
+        self.owner = User.objects.create_user("dono@navalha.test", "senha-de-teste-forte-123", role="owner",
+                                              first_name="Rafael", tenant=self.tenant)
+
+    def test_dashboard_uses_new_layout_only_on_barber_host(self):
+        self.client.force_login(self.owner)
+        response = self.client.get("/", HTTP_HOST=BARBER)
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "barber_ui/dashboard.html")
+        self.assertContains(response, "bx-topbar")
+        self.assertContains(response, "Painel do dia")
+        self.assertContains(response, "barber-ui.")
+
+    def test_public_page_uses_new_hero_on_barber_host(self):
+        response = self.client.get("/p/navalha/", HTTP_HOST=BARBER)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "bxp-hero")
+        self.assertContains(response, "barber-public.")
+
+    def test_other_hosts_keep_the_current_layout(self):
+        with self.settings(BARBER_HOST=""):
+            self.client.force_login(self.owner)
+            response = self.client.get("/", HTTP_HOST=MAIN)
+            self.assertNotContains(response, "bx-topbar")
+            self.assertNotContains(response, "barber-ui.")
+            public = self.client.get("/p/navalha/", HTTP_HOST=MAIN)
+            self.assertNotContains(public, "bxp-hero")
+
+
+class BarberMenuTests(TestCase):
+    def test_menu_regroups_without_losing_items(self):
+        from core.templatetags.barber_ui import barber_menu
+        groups = [{"title": "Agenda", "items": [
+            {"title": "Clientes", "url": "/c/", "icon": "users", "active": False},
+            {"title": "Caixa", "url": "/x/", "icon": "card", "active": True},
+            {"title": "Algo novo", "url": "/n/", "icon": "home", "active": False}]}]
+        sections = {s["key"]: s for s in barber_menu(groups)}
+        self.assertEqual(sections["clientes"]["items"][0]["hint"], "Cadastro, histórico e preferências")
+        self.assertTrue(sections["dinheiro"]["items"][0]["active"])
+        self.assertEqual(sections["mais"]["items"][0]["url"], "/n/")

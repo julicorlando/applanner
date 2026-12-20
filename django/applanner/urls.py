@@ -36,6 +36,7 @@ from scheduling import card_payments
 from communications import mobile_portal
 
 from healthcare import waiting_room, offline, document_validation
+from core.barber_host import handoff as barber_host_handoff
 
 urlpatterns = [
     path("offline/clinica/", offline.shell, name="clinical-offline-shell"),
@@ -80,6 +81,7 @@ urlpatterns = [
     path("", home, name="home"),
     path("admin", admin.site.index),
     path("admin/", admin.site.urls),
+    path("account/troca-de-dominio/", barber_host_handoff, name="barber-host-handoff"),
     path("account/", include("accounts.urls")),
     path("", include("billing.urls")),
     path("legal/", include("legal.urls")),

@@ -1,0 +1,15 @@
+{% load barber_ui %}{% if workspace_groups %}{% barber_menu workspace_groups as sections %}
+<button class="workspace-backdrop" type="button" data-sidebar-close aria-label="Fechar menu" hidden></button>
+<aside class="workspace-sidebar bx-sidebar" id="workspace-sidebar" aria-label="Menu do sistema">
+  <button class="workspace-close" type="button" data-sidebar-close aria-label="Fechar menu">×</button>
+  <div class="bx-msearch">{% include "barber_ui/icon.html" with icon="search" size=15 %}<label class="sr-only" for="workspace-search">Buscar função</label><input id="workspace-search" type="search" placeholder="Buscar função…" autocomplete="off" aria-controls="workspace-sections"><kbd>/</kbd></div>
+  <nav id="workspace-sections" aria-label="Seções">
+    {% for section in sections %}<details class="workspace-group bx-group" open><summary>{{ section.title }}</summary><div>
+      {% for item in section.items %}<a href="{{ item.url }}" data-workspace-link class="bx-mi"{% if item.active %} aria-current="page"{% endif %} title="{{ item.title }}{% if item.hint %} · {{ item.hint }}{% endif %}"><span class="bx-mi-ic">{% include "barber_ui/icon.html" with icon=item.icon size=17 %}</span><span class="bx-mi-tx"><b>{{ item.title }}</b>{% if item.hint %}<small>{{ item.hint }}</small>{% endif %}</span></a>{% endfor %}
+    </div></details>{% endfor %}
+  </nav>
+  <p class="workspace-no-results" hidden role="status">Nenhuma função encontrada. Tente outro termo.</p>
+  <button class="workspace-collapse bx-collapse" type="button" data-sidebar-collapse aria-controls="workspace-sidebar" aria-expanded="true" title="Recolher o menu">« Recolher menu</button>
+</aside>
+<script>document.addEventListener("keydown",function(e){var t=e.target;if(e.key==="/"&&!(t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))){var i=document.getElementById("workspace-search");if(i){e.preventDefault();document.body.classList.remove("workspace-collapsed");i.focus()}}});</script>
+{% endif %}

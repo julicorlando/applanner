@@ -11,6 +11,8 @@ x-app-environment: &app-environment
   TIME_ZONE: ${TIME_ZONE:-America/Recife}
   SECURE_SSL_REDIRECT: ${SECURE_SSL_REDIRECT:-true}
   PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
+  BARBER_HOST: ${BARBER_HOST:-}
+  APP_MAIN_HOST: ${APP_MAIN_HOST:-}
   EMAIL_BACKEND: ${EMAIL_BACKEND:-django.core.mail.backends.smtp.EmailBackend}
   EMAIL_HOST: ${EMAIL_HOST:-}
   EMAIL_PORT: ${EMAIL_PORT:-587}
