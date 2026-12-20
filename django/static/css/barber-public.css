@@ -1,0 +1,96 @@
+/* Página pública de barbearias e salões no domínio barber (layout aprovado em 19/12/2026). */
+body.barber-ui.public-page{--bxp-max:1200px;background:var(--bx-bg)!important;padding-bottom:0}
+.bxp-wrap{max-width:var(--bxp-max);margin:0 auto;padding:0 28px}
+/* cabeçalho sobre o topo roxo */
+.bxp-header{position:absolute;inset:0 0 auto 0;z-index:20;color:#fff}
+.bxp-header .bxp-wrap{display:flex;align-items:center;gap:22px;height:78px}
+.bxp-header a{color:#fff;text-decoration:none}
+.bxp-brand{display:flex;align-items:center;gap:12px;font-weight:800;font-size:17px;margin-right:auto;min-width:0}
+.bxp-brand img,.bxp-mark{width:44px;height:44px;border-radius:12px;background:#fff;color:#2a1460;display:grid;place-items:center;font-weight:900;font-size:15px;object-fit:cover;flex:none}
+.bxp-brand>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bxp-brand small{display:block;font-size:11.5px;font-weight:600;opacity:.75}
+.bxp-header nav{display:flex;gap:20px;font-weight:600;font-size:13.5px}
+.bxp-header nav a{opacity:.86}.bxp-header nav a:hover{opacity:1}
+.bxp-header .theme-toggle{color:#fff!important;background:rgba(255,255,255,.14)!important;border:0!important}
+.bxp-head-cta{background:#fff;color:#4b1fb5!important;border-radius:10px;padding:10px 16px;font-weight:800;font-size:13.5px;white-space:nowrap}
+/* topo */
+.bxp-hero{position:relative;overflow:hidden;color:#fff;padding:128px 0 96px;
+  background:radial-gradient(900px 480px at 82% -10%,#9a3fd0 0,transparent 60%),linear-gradient(135deg,#1b0f3a,#3a1785 55%,#5b2bd6)}
+.bxp-hero::after{content:"";position:absolute;right:-140px;top:-70px;width:640px;height:640px;border-radius:50%;pointer-events:none;
+  background:repeating-linear-gradient(135deg,rgba(255,255,255,.06) 0 18px,transparent 18px 44px)}
+.bxp-hero-grid{position:relative;z-index:1;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:44px;align-items:center}
+.bxp-open{display:inline-flex;gap:9px;align-items:center;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);border-radius:999px;padding:6px 13px;font-weight:700;font-size:12.5px}
+.bxp-open i{width:8px;height:8px;border-radius:50%;background:#3ddc84;box-shadow:0 0 0 4px rgba(61,220,132,.25)}
+.bxp-open.is-closed i{background:#ff7a7a;box-shadow:0 0 0 4px rgba(255,122,122,.25)}
+.bxp-hero h1{font-size:clamp(34px,4.6vw,54px);line-height:1.04;letter-spacing:-1.5px;margin:18px 0 14px;font-weight:800;color:#fff}
+.bxp-hero h1 em{font-style:normal;background:linear-gradient(90deg,#ffd27a,#ff9ec7);-webkit-background-clip:text;background-clip:text;color:transparent}
+.bxp-hero p{font-size:17px;opacity:.86;max-width:540px;line-height:1.55;margin:0}
+.bxp-cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:26px}
+.bxp-btn{display:inline-flex;align-items:center;gap:9px;border-radius:12px;padding:15px 22px;font-weight:800;font-size:15px;text-decoration:none}
+.bxp-btn.is-light{background:#fff;color:#4b1fb5;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.bxp-btn.is-wa{background:#1fae5b;color:#fff}
+.bxp-facts{display:flex;flex-wrap:wrap;gap:10px 22px;margin-top:24px;font-size:13.5px;font-weight:600}
+.bxp-facts>*{display:inline-flex;align-items:center;gap:7px;color:#fff;opacity:.9;text-decoration:none}
+.bxp-promo{background:rgba(255,255,255,.1);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.22);border-radius:20px;padding:22px}
+.bxp-tag{display:inline-block;background:#ffd27a;color:#3a1785;font-weight:800;font-size:11.5px;border-radius:999px;padding:4px 10px;letter-spacing:.3px}
+.bxp-promo h2{font-size:21px;margin:12px 0 12px;color:#fff}
+.bxp-quick{display:grid;gap:8px}
+.bxp-quick button{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;text-align:left;cursor:pointer;
+  background:rgba(255,255,255,.95);color:#24123f;border:0;border-radius:12px;padding:12px 14px;font:inherit;transition:transform .12s}
+.bxp-quick button:hover{transform:translateY(-1px)}
+.bxp-quick b{display:block;font-size:14.5px}.bxp-quick small{color:#6f6a80;font-size:12px}
+.bxp-quick strong{font-size:16px;white-space:nowrap;color:#4b1fb5}
+.bxp-more{display:inline-block;margin-top:12px;color:#fff;font-weight:700;font-size:13px;opacity:.9}
+/* abas e unidade */
+body.barber-ui.public-page .public-tabs-shell{background:transparent;border:0;position:relative;z-index:3;margin-top:-26px}
+body.barber-ui.public-page .public-section-tabs{max-width:calc(var(--bxp-max) - 56px);margin:0 auto;background:var(--bx-surface);border:1px solid var(--bx-line);border-radius:16px;box-shadow:var(--bx-shadow);padding:10px 12px;display:flex;gap:6px;overflow-x:auto}
+body.barber-ui.public-page .public-section-tabs a{border-radius:10px;padding:9px 14px;font-weight:700;font-size:13.5px;color:var(--bx-muted)!important;background:none!important;border:0!important;white-space:nowrap;text-decoration:none}
+body.barber-ui.public-page .public-section-tabs a:first-child{background:var(--bx-brand)!important;color:#fff!important}
+body.barber-ui.public-page .public-section-tabs a:hover{color:var(--bx-ink)!important;background:var(--bx-surface2)!important}
+body.barber-ui.public-page .shell{max-width:var(--bxp-max)}
+body.barber-ui.public-page :is(.panel,.public-location-summary,.public-choice-card,.booking-summary){background:var(--bx-surface)!important;border:1px solid var(--bx-line)!important;border-radius:16px!important;color:var(--bx-ink)!important;box-shadow:var(--bx-shadow)}
+body.barber-ui.public-page .eyebrow{color:var(--bx-brand-ink)!important;letter-spacing:1.2px}
+body.barber-ui.public-page .section-head h2{font-size:clamp(24px,2.6vw,32px);letter-spacing:-.6px}
+body.barber-ui.public-page :is(.button.primary,button.primary){background:var(--bx-brand)!important;border-color:var(--bx-brand)!important;color:#fff!important;box-shadow:0 8px 22px rgba(109,53,216,.3)}
+body.barber-ui.public-page .button:not(.primary){border-color:var(--bx-line);background:var(--bx-surface);color:var(--bx-ink)}
+/* fluxo de agendamento */
+body.barber-ui.public-page .booking-progress{gap:8px;flex-wrap:wrap}
+body.barber-ui.public-page .booking-progress button{border:1px solid var(--bx-line)!important;background:var(--bx-surface)!important;color:var(--bx-muted)!important;font-weight:700;border-radius:999px!important;padding:8px 14px}
+body.barber-ui.public-page .booking-progress button[aria-current]{background:var(--bx-brand)!important;border-color:var(--bx-brand)!important;color:#fff!important;box-shadow:0 0 0 4px var(--bx-brand-soft)}
+body.barber-ui.public-page .public-service-card{border-width:1.5px!important;transition:border-color .15s,box-shadow .15s,transform .15s}
+body.barber-ui.public-page .public-service-card:hover{transform:translateY(-2px);border-color:color-mix(in srgb,var(--bx-brand) 50%,var(--bx-line))!important}
+body.barber-ui.public-page .public-service-card.is-selected{border-color:var(--bx-brand)!important;box-shadow:0 0 0 4px var(--bx-brand-soft)!important}
+body.barber-ui.public-page .public-service-card strong{color:var(--bx-ink);font-size:16px}
+body.barber-ui.public-page .public-service-card>span:first-child{color:var(--bx-muted)}
+body.barber-ui.public-page .public-choice-card__action{color:var(--bx-brand-ink)!important;font-weight:700}
+body.barber-ui.public-page .booking-summary{position:sticky;top:18px;background:var(--bx-surface2)!important}
+body.barber-ui.public-page .booking-summary strong{color:var(--bx-ink)}
+body.barber-ui.public-page .booking-slot{border:1.5px solid var(--bx-line)!important;background:var(--bx-surface)!important;color:var(--bx-ink)!important;border-radius:10px!important;font-weight:700}
+body.barber-ui.public-page .booking-slot:hover{border-color:var(--bx-brand)!important}
+body.barber-ui.public-page .booking-slot[aria-pressed="true"]{background:var(--bx-brand)!important;border-color:var(--bx-brand)!important;color:#fff!important}
+body.barber-ui.public-page .booking-slot__next{background:#ffd27a!important;color:#3a1785!important}
+body.barber-ui.public-page #public-booking :is(input,select,textarea){background:var(--bx-surface);color:var(--bx-ink);border:1.5px solid var(--bx-line);border-radius:10px}
+body.barber-ui.public-page #public-booking :is(input,select,textarea):focus{border-color:var(--bx-brand);outline:3px solid var(--bx-brand-soft)}
+/* equipe */
+body.barber-ui.public-page .public-professional-initial{background:linear-gradient(135deg,#6d35d8,#c04bd6)!important;color:#fff!important}
+body.barber-ui.public-page .public-professional-card:hover{border-color:var(--bx-brand)!important}
+/* rodapé e barra do celular */
+body.barber-ui.public-page .public-footer{background:transparent;border-color:var(--bx-line);color:var(--bx-muted)}
+@media(max-width:900px){
+  .bxp-header nav{display:none}
+  .bxp-hero{padding:100px 0 60px}
+  .bxp-hero-grid{grid-template-columns:1fr;gap:24px}
+  .bxp-hero::after{width:360px;height:360px}
+  .bxp-wrap{padding:0 18px}
+}
+@media(max-width:600px){
+  .bxp-header .bxp-wrap{gap:10px;height:68px}
+  .bxp-head-cta{padding:8px 11px;font-size:12.5px}
+  .bxp-header .theme-toggle{display:none}
+  .bxp-cta{flex-direction:column}.bxp-btn{justify-content:center}
+  .bxp-facts{flex-direction:column;gap:8px}
+  body.barber-ui.public-page .public-section-tabs{margin:0 14px}
+}
+body.barber-ui .bxp-hero a{color:#fff!important}
+body.barber-ui .bxp-hero a.bxp-btn.is-light{color:#4b1fb5!important}
+body.barber-ui.public-page .booking-navigation{background:var(--bx-surface)!important;border-color:var(--bx-line)!important;color:var(--bx-muted)}

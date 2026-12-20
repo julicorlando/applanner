@@ -1,10 +1,10 @@
 {% extends "base.html" %}
-{% load static %}
+{% load barber_ui static %}
 {% block title %}{{ tenant.public_seo_title|default:tenant.name }}{% endblock %}
 {% block description %}{{ tenant.public_seo_description|default:tenant.description }}{% endblock %}
 {% block body_class %}public-page experience-page experience-business{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/public-booking.css' %}?v=20261008-organized"><link rel="stylesheet" href="{% static 'css/public-experience.css' %}?v=20261009">{% endblock %}
-{% block header %}<header class="topbar public-header"><a class="public-header__brand" href="#conteudo">{{ tenant.name }}</a><nav aria-label="Agendamento"><a href="{% url 'customer-portal' tenant.public_slug|default:tenant.slug %}">Meus agendamentos</a>{% if tenant.public_booking_enabled %}<a href="#agendar">Agendar</a>{% endif %}{% if units %}<a href="#unidades">Localização e contato</a>{% endif %}</nav>{% include "theme_toggle.html" %}</header>{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/public-booking.css' %}?v=20261008-organized"><link rel="stylesheet" href="{% static 'css/public-experience.css' %}?v=20261009">{% if barber_ui %}<link rel="stylesheet" href="{% static 'css/barber-public.css' %}?v=20261219">{% endif %}{% endblock %}
+{% block header %}{% if barber_ui %}<header class="bxp-header"><div class="bxp-wrap"><a class="bxp-brand" href="#conteudo">{% if tenant.logo %}<img src="{% url 'public-tenant-image' tenant.pk 'logo' %}?unit={{ selected_unit.pk }}" alt="" width="44" height="44">{% else %}<span class="bxp-mark">{{ tenant.name|initials }}</span>{% endif %}<span>{{ tenant.name }}{% if selected_unit.city %}<small>{{ selected_unit.name }} · {{ selected_unit.city }}{% if selected_unit.state %}, {{ selected_unit.state }}{% endif %}</small>{% endif %}</span></a><nav aria-label="Seções">{% if services %}<a href="#servicos">Serviços</a>{% endif %}{% if professionals and not selected_professional %}<a href="#profissionais">Equipe</a>{% endif %}{% if reviews %}<a href="#avaliacoes">Avaliações</a>{% endif %}{% if units %}<a href="#unidades">Como chegar</a>{% endif %}<a href="{% url 'customer-portal' tenant.public_slug|default:tenant.slug %}">Meus agendamentos</a></nav>{% include "theme_toggle.html" %}{% if tenant.public_booking_enabled %}<a class="bxp-head-cta" href="#agendar">Agendar horário</a>{% endif %}</div></header>{% else %}<header class="topbar public-header"><a class="public-header__brand" href="#conteudo">{{ tenant.name }}</a><nav aria-label="Agendamento"><a href="{% url 'customer-portal' tenant.public_slug|default:tenant.slug %}">Meus agendamentos</a>{% if tenant.public_booking_enabled %}<a href="#agendar">Agendar</a>{% endif %}{% if units %}<a href="#unidades">Localização e contato</a>{% endif %}</nav>{% include "theme_toggle.html" %}</header>{% endif %}{% endblock %}
 {% block account_notices %}{% endblock %}
 {% block trial_prompt %}{% endblock %}
 {% block footer %}<footer class="footer public-footer"><span>Agendamento com ApPlanner</span><nav aria-label="Documentos do cliente"><a href="{% url 'legal-public-document' 'privacidade' %}">Privacidade</a><a href="{% url 'legal-public-document' 'termos-clientes' %}">Termos</a><a href="{% url 'legal-public-document' 'cancelamento-clientes' %}">Cancelamento</a></nav></footer>{% endblock %}
@@ -13,7 +13,7 @@
 :root{--tenant-accent:{{ tenant.public_accent_color|default:tenant.primary_color }};--tenant-bg:{{ tenant.background_color }};--tenant-text:{{ tenant.text_color }}}
 .public-cover-links{display:flex;flex-wrap:wrap;gap:.55rem;margin-top:1rem}.public-cover-links a,.public-meta-chip{display:inline-flex;padding:.42rem .7rem;border:1px solid color-mix(in srgb,var(--tenant-accent,#2563eb) 28%,transparent);border-radius:999px;text-decoration:none}.public-unit-card{position:relative}.public-unit-card.is-selected{outline:2px solid var(--tenant-accent,#2563eb);outline-offset:2px}.public-nearest-badge{margin-left:.4rem;font-weight:700}.public-unit-hours p{display:flex;justify-content:space-between;gap:1rem;margin:.35rem 0}.public-unit-hours .is-today{font-weight:700}.public-rating{display:grid;gap:.35rem}.public-rating__track{height:.55rem;border-radius:999px;background:#e5e7eb;overflow:hidden}.public-rating__track i{display:block;height:100%;background:var(--tenant-accent,#2563eb);border-radius:inherit}.public-unit-socials a{margin-right:.7rem}
 </style>
-<section class="tenant-hero{% if tenant.cover %} tenant-hero--has-cover{% endif %}" style="--tenant-accent:{{ tenant.public_accent_color|default:tenant.primary_color }};--tenant-bg:{{ tenant.background_color }};--tenant-text:{{ tenant.text_color }}">
+{% if barber_ui %}{% include "barber_ui/public_hero.html" %}{% else %}<section class="tenant-hero{% if tenant.cover %} tenant-hero--has-cover{% endif %}" style="--tenant-accent:{{ tenant.public_accent_color|default:tenant.primary_color }};--tenant-bg:{{ tenant.background_color }};--tenant-text:{{ tenant.text_color }}">
   <div class="shell tenant-hero__content">
     {% if tenant.public_announcement %}<div class="tenant-announcement">{{ tenant.public_announcement }}</div>{% endif %}
     <div class="public-business-identity">{% if tenant.logo %}<img class="tenant-profile-logo" src="{% url 'public-tenant-image' tenant.pk 'logo' %}?unit={{ selected_unit.pk }}" alt="Foto de perfil de {{ tenant.name }}">{% endif %}{% if company_verified %}{% include "verified_business_badge.html" %}{% endif %}</div>
@@ -30,7 +30,7 @@
     <div class="actions">{% if tenant.public_booking_enabled %}<a class="button primary" href="#agendar">{{ tenant.public_cta_label|default:"Agendar agora" }}</a>{% else %}<a class="button primary" href="#unidades">Localização e contato</a>{% endif %}<a class="button ghost" href="{% if segment == 'arena' %}#quadras{% else %}#servicos{% endif %}">{% if segment == 'arena' %}Ver quadras{% else %}Ver serviços{% endif %}</a></div>
 
   </div>
-</section>
+</section>{% endif %}
 
 <div class="public-tabs-shell">    <nav class="public-cover-links public-section-tabs" aria-label="Conteúdo do estabelecimento">
       {% if tenant.public_booking_enabled %}<a href="#agendar">Agendar</a>{% endif %}

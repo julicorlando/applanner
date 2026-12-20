@@ -1,0 +1,75 @@
+{% extends "base.html" %}{% load barber_ui %}
+{% block title %}Painel do dia · {{ tenant.name }}{% endblock %}
+{% block content %}
+<div class="bx-dash">
+  <header class="bx-hello">
+    <div><small>{{ bx_now|date:"l, j \d\e F"|lower|capfirst }}</small><h1>{% if bx_now.hour < 12 %}Bom dia{% elif bx_now.hour < 18 %}Boa tarde{% else %}Boa noite{% endif %}, {{ request.user.first_name|default:"tudo pronto" }}</h1></div>
+    <div class="bx-hello-actions">
+      {% if multiunit_dashboard %}<form method="get"><label class="sr-only" for="bx-unit">Unidade</label><select id="bx-unit" name="unit" class="bx-btn" onchange="this.form.submit()"><option value="">Todas as unidades</option>{% for unit in active_units %}<option value="{{ unit.pk }}"{% if selected_unit.pk == unit.pk %} selected{% endif %}>{{ unit.name }}</option>{% endfor %}</select></form>{% endif %}
+      {% if tenant.public_enabled %}<a class="bx-btn" href="{% url 'tenant-public' tenant.public_slug|default:tenant.slug %}" target="_blank" rel="noopener">{% include "barber_ui/icon.html" with icon="share" size=15 %}Ver página de agendamento</a>{% endif %}
+      {% if can_manage_agenda %}<a class="bx-btn is-primary" href="{% url 'portal-resource-create' 'agenda' 'agendamentos' %}">{% include "barber_ui/icon.html" with icon="plus" size=15 %}Novo agendamento</a>{% endif %}
+    </div>
+  </header>
+
+  <section class="bx-kpis" aria-label="Números de hoje">
+    {% if can_manage_finance or reception_mode %}
+    <article class="bx-card bx-kpi"><div class="bx-kpi-top">Faturamento hoje<span class="bx-kpi-ico is-ok">{% include "barber_ui/icon.html" with icon="cash" size=17 %}</span></div>
+      <div class="bx-kpi-v">R$ {{ bx_revenue_today|floatformat:"2g" }}</div>
+      {% if bx_revenue_delta is not None %}<div class="bx-kpi-d {% if bx_revenue_delta >= 0 %}is-up{% else %}is-down{% endif %}">{% if bx_revenue_delta >= 0 %}▲{% else %}▼{% endif %} {{ bx_revenue_delta }}% vs. mesmo dia da semana passada</div>{% else %}<div class="bx-kpi-d">Recebimentos lançados hoje</div>{% endif %}</article>
+    {% endif %}
+    <article class="bx-card bx-kpi"><div class="bx-kpi-top">Atendimentos<span class="bx-kpi-ico">{% include "barber_ui/icon.html" with icon="scissors" size=17 %}</span></div>
+      <div class="bx-kpi-v">{{ bx_done }} <small>de {{ bx_total }}</small></div><div class="bx-kpi-d">{{ bx_remaining }} ainda hoje{% if bx_in_chair %} · {{ bx_in_chair }} em atendimento{% endif %}</div></article>
+    {% if can_manage_finance or reception_mode %}
+    <article class="bx-card bx-kpi"><div class="bx-kpi-top">Ticket médio<span class="bx-kpi-ico is-blue">{% include "barber_ui/icon.html" with icon="receipt" size=17 %}</span></div>
+      <div class="bx-kpi-v">{% if bx_ticket %}R$ {{ bx_ticket|floatformat:"2g" }}{% else %}—{% endif %}</div><div class="bx-kpi-d">por atendimento concluído hoje</div></article>
+    {% endif %}
+    <article class="bx-card bx-kpi"><div class="bx-kpi-top">Clientes que voltaram<span class="bx-kpi-ico is-warn">{% include "barber_ui/icon.html" with icon="repeat" size=17 %}</span></div>
+      <div class="bx-kpi-v">{% if bx_return_rate is not None %}{{ bx_return_rate }}%{% else %}—{% endif %}</div>
+      <div class="bx-kpi-d {% if bx_overdue_total %}is-down{% endif %}">{% if bx_overdue_total %}{{ bx_overdue_total }} passaram do prazo de retorno{% else %}nos últimos 30 dias{% endif %}</div></article>
+    {% if not can_manage_finance and not reception_mode %}
+    <article class="bx-card bx-kpi"><div class="bx-kpi-top">Clientes cadastrados<span class="bx-kpi-ico is-blue">{% include "barber_ui/icon.html" with icon="users" size=17 %}</span></div><div class="bx-kpi-v">{{ customers }}</div><div class="bx-kpi-d">{{ professionals }} profissionais ativos</div></article>
+    <article class="bx-card bx-kpi"><div class="bx-kpi-top">A confirmar<span class="bx-kpi-ico is-ok">{% include "barber_ui/icon.html" with icon="check" size=17 %}</span></div><div class="bx-kpi-v">{{ today_pending }}</div><div class="bx-kpi-d">agendados ou pendentes hoje</div></article>
+    {% endif %}
+  </section>
+
+  <div class="bx-cols">
+    <div class="bx-stack"><section class="bx-card bx-box" aria-labelledby="bx-next">
+      <h2 id="bx-next">Próximos clientes <a href="{% url 'operation-calendar' %}">Ver agenda →</a></h2>
+      {% for item in bx_upcoming %}{% with row=item.row %}
+      <div class="bx-ap">
+        <div class="bx-ap-h">{{ row.starts_at|time:"H:i" }}<small>{{ item.minutes }} min</small></div>
+        <div class="bx-ap-bar" style="background:{{ item.colour }}"></div>
+        <div class="bx-ap-tx"><b>{{ row.customer_display_name }}</b>{% if row.status == 'pending' %} <span class="bx-pill is-warn">a confirmar</span>{% elif row.status == 'in_progress' %} <span class="bx-pill is-brand">em atendimento</span>{% elif row.status == 'waiting' %} <span class="bx-pill is-ok">chegou</span>{% endif %}
+          <small>{{ row.service.name }}{% if row.professional %} · {{ row.professional.name }}{% endif %}</small></div>
+        <div class="bx-ap-acts">{% if row.status == 'pending' and item.whatsapp %}<a class="bx-wa" href="{{ item.whatsapp }}" target="_blank" rel="noopener">{% include "barber_ui/icon.html" with icon="whats" size=13 %}Lembrar</a>{% elif can_manage_agenda %}<a class="bx-btn" href="{% url 'portal-resource-edit' 'agenda' 'agendamentos' row.pk %}">Abrir</a>{% endif %}</div>
+      </div>{% endwith %}
+      {% empty %}<p class="bx-empty">Nenhum outro cliente marcado para hoje. {% if tenant.public_enabled %}Compartilhe sua página de agendamento para encher a agenda.{% endif %}</p>{% endfor %}
+      {% if can_manage_finance %}
+      <h2 style="margin-top:22px">Faturamento da semana <a href="{% url 'operation-performance' %}">Relatório completo →</a></h2>
+      <div class="bx-spark" role="img" aria-label="Faturamento por dia da semana">{% for day in bx_week %}<div{% if day.today %} class="is-on"{% endif %} style="height:{% if day.pct %}{{ day.pct }}%{% else %}3%{% endif %}"><em>{% if day.value %}R$ {{ day.value|floatformat:"0g" }}{% endif %}</em><span>{{ day.label }}</span></div>{% endfor %}</div>
+      {% endif %}
+    </section>
+      <section class="bx-card bx-box" aria-labelledby="bx-short">
+        <h2 id="bx-short">Atalhos</h2>
+        <nav class="bx-shortcuts">
+          <a href="{% url 'operation-today' %}">{% include "barber_ui/icon.html" with icon="clock" size=17 %}Atendimentos de hoje</a>
+          <a href="{% url 'portal-resource-list' 'agenda' 'clientes' %}">{% include "barber_ui/icon.html" with icon="users" size=17 %}Clientes</a>
+          {% if can_manage_finance or can_sell_products %}<a href="{% url 'finance-pos' %}">{% include "barber_ui/icon.html" with icon="cash" size=17 %}Vender (PDV)</a>{% endif %}
+          {% if can_manage_agenda %}<a href="{% url 'tenant-branding' %}">{% include "barber_ui/icon.html" with icon="globe" size=17 %}Minha página</a>{% endif %}
+        </nav>
+      </section>
+    </div>
+    <div class="bx-stack">
+      {% if bx_occupancy %}<section class="bx-card bx-box" aria-labelledby="bx-occ">
+        <h2 id="bx-occ">Ocupação da equipe hoje <a href="{% url 'operation-calendar' %}?mode=day">Agenda do dia →</a></h2>
+        {% for pro in bx_occupancy %}<div class="bx-occ"><span class="bx-occ-nm"><span class="bx-av" style="background:{{ pro.colour }}">{{ pro.name|initials }}</span><span>{{ pro.name }}</span></span><span class="bx-occ-tr"><i style="width:{{ pro.pct }}%"></i></span><span class="bx-occ-p">{{ pro.pct }}%</span></div>{% endfor %}
+      </section>{% endif %}
+      <section class="bx-card bx-box" aria-labelledby="bx-back">
+        <h2 id="bx-back">Hora de chamar de volta {% if bx_overdue_total %}<a href="{% url 'beauty-intelligence' %}">Ver {{ bx_overdue_total }} →</a>{% endif %}</h2>
+        {% for c in bx_callbacks %}<div class="bx-back"><span class="bx-av" style="background:{{ c.colour }}">{{ c.name|initials }}</span><div class="bx-back-tx"><b>{{ c.name }}</b><small>Última visita há {{ c.since }} dias · costuma voltar a cada {{ c.usual }}</small></div>{% if c.whatsapp %}<a class="bx-wa" href="{{ c.whatsapp }}" target="_blank" rel="noopener">{% include "barber_ui/icon.html" with icon="whats" size=13 %}Chamar</a>{% endif %}</div>
+        {% empty %}<p class="bx-empty">Ninguém atrasado para voltar. Ótimo sinal!</p>{% endfor %}
+      </section>
+    </div>
+  </div>
+</div>
+{% endblock %}
