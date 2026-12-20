@@ -13,6 +13,9 @@ x-app-environment: &app-environment
   PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
   BARBER_HOST: ${BARBER_HOST:-}
   APP_MAIN_HOST: ${APP_MAIN_HOST:-}
+  # Assistente IA: Ollama do próprio stack (use "off" para desativar)
+  AI_OLLAMA_URL: ${AI_OLLAMA_URL:-http://ollama:11434}
+  AI_OLLAMA_MODEL: ${AI_OLLAMA_MODEL:-qwen2.5:3b}
   EMAIL_BACKEND: ${EMAIL_BACKEND:-django.core.mail.backends.smtp.EmailBackend}
   EMAIL_HOST: ${EMAIL_HOST:-}
   EMAIL_PORT: ${EMAIL_PORT:-587}
@@ -126,6 +129,24 @@ services:
       timeout: 5s
       retries: 10
 
+  ollama:
+    image: ollama/ollama:latest
+    restart: unless-stopped
+    environment:
+      OLLAMA_KEEP_ALIVE: 30m
+      OLLAMA_NUM_PARALLEL: "1"
+      OLLAMA_MAX_LOADED_MODELS: "1"
+    volumes:
+      - ollama_models:/root/.ollama
+    mem_limit: ${OLLAMA_MEMORY_LIMIT:-4g}
+    expose:
+      - "11434"
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
   master-whatsapp:
     build: ./master-whatsapp
     restart: unless-stopped
@@ -154,3 +175,4 @@ volumes:
   media:
   master_whatsapp_session:
   tenant_whatsapp_session:
+  ollama_models:

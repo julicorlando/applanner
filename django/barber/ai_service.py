@@ -18,8 +18,10 @@ def ensure_global_provider():
     """Com AI_OLLAMA_URL definido, cria o provedor geral (Ollama gratuito) na primeira vez."""
     url = getattr(settings, "AI_OLLAMA_URL", "")
     if url and not AIProvider.objects.filter(tenant__isnull=True).exists():
-        AIProvider.objects.create(kind=AIProvider.Kind.OLLAMA, base_url=url,
-                                  model=getattr(settings, "AI_OLLAMA_MODEL", "qwen2.5:3b"), priority=10)
+        provider = AIProvider.objects.create(kind=AIProvider.Kind.OLLAMA, base_url=url,
+                                             model=getattr(settings, "AI_OLLAMA_MODEL", "qwen2.5:3b"), priority=10)
+        from .tasks import pull_ollama_model
+        transaction.on_commit(lambda: pull_ollama_model.delay(provider.pk))
 
 
 def ordered_providers(tenant):
@@ -82,7 +84,12 @@ def execute(run_id):
         try:
             result = generate(provider, system, prompt, max_tokens=700)
         except AIProviderError as exc:
-            errors.append(str(exc))
+            if provider.kind == "ollama" and exc.status == 404:
+                from .tasks import pull_ollama_model
+                pull_ollama_model.delay(provider.pk)
+                errors.append("A IA está sendo preparada pela primeira vez (baixando o modelo). Tente de novo em alguns minutos")
+            else:
+                errors.append(str(exc))
             continue
         text = (result.text or "").strip()
         if not text:

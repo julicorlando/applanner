@@ -159,6 +159,12 @@ def master_ai(request):
         except AIProviderError as exc:
             messages.error(request, f"{provider}: {exc}")
         return redirect("master-ai")
+    if action == "pull":
+        from .tasks import pull_ollama_model
+        provider = get_object_or_404(AIProvider, pk=request.POST.get("provider_id"), kind="ollama")
+        pull_ollama_model.delay(provider.pk)
+        messages.success(request, f"Download do modelo {provider.model} iniciado. Leva alguns minutos; depois use Testar.")
+        return redirect("master-ai")
     if action == "delete":
         AIProvider.objects.filter(pk=request.POST.get("provider_id")).delete()
         messages.success(request, "Provedor removido.")

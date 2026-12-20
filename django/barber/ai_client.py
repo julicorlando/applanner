@@ -13,7 +13,9 @@ class AIResult:
 
 
 class AIProviderError(Exception):
-    pass
+    def __init__(self, message, status=None):
+        super().__init__(message)
+        self.status = status
 
 
 def _post(url, payload, headers, timeout):
@@ -22,7 +24,7 @@ def _post(url, payload, headers, timeout):
     except requests.RequestException as exc:
         raise AIProviderError(f"Sem comunicação com o provedor ({exc.__class__.__name__}).") from exc
     if response.status_code >= 400:
-        raise AIProviderError(f"O provedor recusou a chamada (HTTP {response.status_code}).")
+        raise AIProviderError(f"O provedor recusou a chamada (HTTP {response.status_code}).", response.status_code)
     try:
         return response.json()
     except ValueError as exc:
@@ -67,3 +69,18 @@ def generate(provider, system, prompt, max_tokens=600):
         usage = data.get("usage", {})
         return AIResult(text or "", usage.get("prompt_tokens", 0), usage.get("completion_tokens", 0))
     raise AIProviderError("Provedor desconhecido.")
+
+
+def ollama_models(provider):
+    base = (provider.base_url or getattr(settings, "AI_OLLAMA_URL", "")).rstrip("/")
+    try:
+        data = requests.get(f"{base}/api/tags", timeout=10).json()
+    except (requests.RequestException, ValueError) as exc:
+        raise AIProviderError("Ollama fora do ar ou ainda iniciando.") from exc
+    return [row.get("name", "") for row in data.get("models", [])]
+
+
+def ollama_pull(provider):
+    """Baixa o modelo no Ollama (primeira vez leva alguns minutos, ~2 GB para o qwen2.5:3b)."""
+    base = (provider.base_url or getattr(settings, "AI_OLLAMA_URL", "")).rstrip("/")
+    _post(f"{base}/api/pull", {"model": provider.model, "stream": False}, {}, 3500)
