@@ -2,6 +2,7 @@ from healthcare.drive_views import configuration as clinical_drive_configuration
 from .global_search import search as global_search
 from communications.mobile_portal import providers
 from django.urls import path
+from barber.ai_views import master_ai as barber_ai_master
 from healthcare import master_records
 from . import master, master_access_release, master_board, master_console, master_retention, simple_mode, customer_import_views
 from .branding import platform_homepage
@@ -21,6 +22,7 @@ from operations.monitoring import dashboard as runtime_monitor
 from contenthub.help_views import master_questions as help_questions
 
 urlpatterns=[
+    path("ia-barbearias/", barber_ai_master, name="master-ai"),
     path("ajuda-perguntas/",help_questions,name="master-help-questions"),
     path("empresas/<int:pk>/backup-clinico/",clinical_drive_configuration,name="master-clinical-drive"),
     path("backup-clinico/google/retorno/",clinical_drive_callback,name="master-clinical-drive-callback"),

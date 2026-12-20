@@ -24,6 +24,7 @@ def navigation(request):
     barber_workspace = is_barber_business(tenant)
     if is_barber_reception(user) and not getattr(request, "billing_locked", False):
         items = [link("Recepção", reverse("reception-panel"), "home")]
+        items.append(link("Assistente IA", reverse("barber-ai"), "scissors"))
         items.extend(link(title, url, icon) for title, url, icon in shortcuts(user))
         return {"workspace_groups": [{"title": "Recepção", "items": items}],
                 "workspace_tenant": tenant, "barber_workspace": True}
@@ -125,6 +126,8 @@ def navigation(request):
                 ],
             }
         ]
+        if user.tenant_id and is_barber_business(user.tenant):
+            groups[0]["items"].insert(1, link("Assistente IA", reverse("barber-ai"), "scissors"))
     else:
         from tenants.models import Tenant
 
@@ -169,6 +172,8 @@ def navigation(request):
                 ]
                 if module['slug']=='barbearia' and user.role not in ['reception','professional']:
                     items.insert(0,link('Agenda inteligente e retorno',reverse('beauty-intelligence'),'scissors'))
+                if module['slug']=='barbearia':
+                    items.insert(0,link('Assistente IA',reverse('barber-ai'),'scissors'))
                 groups.append({"title": module["title"], "items": items})
             routes = {(m['slug'], r['slug']) for m in available_modules(user, tenant) for r in m['resources']}
             if ('agenda', 'agendamentos') in routes or ('arena', 'reservas') in routes:

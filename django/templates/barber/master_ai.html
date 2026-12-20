@@ -1,0 +1,29 @@
+{% extends "base.html" %}{% block title %}IA das barbearias · Master{% endblock %}
+{% block content %}
+<section class="shell portal-page">
+  <header class="portal-heading"><div><span class="eyebrow">MASTER</span><h1>IA das barbearias e salões</h1>
+    <p>Provedores usados pelo Assistente IA e quantas análises cada empresa pode fazer por mês. Sem provedor da empresa, ela usa o provedor geral (Ollama gratuito, o mesmo do Axion Social). Padrão: {{ default_limit }} análises/mês.</p></div></header>
+  <div class="dashboard-grid">
+    <article class="panel"><h2>Provedores</h2>
+      <table><thead><tr><th>Empresa</th><th>Provedor</th><th>Modelo</th><th>URL</th><th>Chave</th><th>Ordem</th><th>Ativo</th><th></th></tr></thead><tbody>
+      {% for p in providers %}<tr><td>{{ p.tenant.name|default:"Todas (geral)" }}</td><td>{{ p.get_kind_display }}</td><td>{{ p.model }}</td><td>{{ p.base_url|default:"—" }}</td><td>{% if p.api_key_encrypted %}guardada{% else %}—{% endif %}</td><td>{{ p.priority }}</td><td>{{ p.active|yesno:"Sim,Não" }}</td>
+        <td style="white-space:nowrap"><a href="?provedor={{ p.pk }}">Editar</a>
+          <form method="post" style="display:inline">{% csrf_token %}<input type="hidden" name="action" value="test"><input type="hidden" name="provider_id" value="{{ p.pk }}"><button class="button">Testar</button></form>
+          <form method="post" style="display:inline" onsubmit="return confirm('Remover este provedor?')">{% csrf_token %}<input type="hidden" name="action" value="delete"><input type="hidden" name="provider_id" value="{{ p.pk }}"><button class="button">Remover</button></form></td></tr>
+      {% empty %}<tr><td colspan="8">Nenhum provedor. Cadastre o Ollama do Axion Social (URL interna, ex.: http://ollama-xxxx:11434) ou defina AI_OLLAMA_URL no ambiente.</td></tr>{% endfor %}
+      </tbody></table></article>
+    <article class="panel"><h2>{% if editing %}Editar provedor{% else %}Novo provedor{% endif %}</h2>
+      <form method="post" class="portal-form">{% csrf_token %}<input type="hidden" name="action" value="provider">{% if editing %}<input type="hidden" name="provider_id" value="{{ editing.pk }}">{% endif %}{{ form.as_p }}<button class="button primary">Salvar provedor</button>{% if editing %} <a href="{% url 'master-ai' %}">Cancelar</a>{% endif %}</form></article>
+  </div>
+  <article class="panel"><h2>Uso e cota por empresa</h2>
+    <table><thead><tr><th>Empresa</th><th>Usadas no mês</th><th>Liberada</th><th>Análises por mês</th><th></th></tr></thead><tbody>
+    {% for r in rows %}<tr><form method="post">{% csrf_token %}<input type="hidden" name="action" value="allowance"><input type="hidden" name="tenant_id" value="{{ r.tenant.pk }}">
+      <td>{{ r.tenant.name }}</td><td>{{ r.used }}</td>
+      <td><select name="enabled"><option value="1"{% if not r.allow or r.allow.enabled %} selected{% endif %}>Sim</option><option value="0"{% if r.allow and not r.allow.enabled %} selected{% endif %}>Não</option></select></td>
+      <td><input name="monthly_limit" inputmode="numeric" size="6" value="{{ r.allow.monthly_limit|default_if_none:'' }}" placeholder="{{ default_limit }}"></td>
+      <td><button class="button">Salvar</button></td></form></tr>
+    {% empty %}<tr><td colspan="5">Nenhuma barbearia ou salão cadastrado.</td></tr>{% endfor %}
+    </tbody></table></article>
+  {% if failed %}<article class="panel"><h2>Últimas falhas</h2><ul>{% for f in failed %}<li>{{ f.created_at|date:"d/m H:i" }} · {{ f.tenant.name }} · {{ f.get_feature_display }}: {{ f.error }}</li>{% endfor %}</ul></article>{% endif %}
+</section>
+{% endblock %}
