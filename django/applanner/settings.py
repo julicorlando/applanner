@@ -26,10 +26,14 @@ CSRF_TRUSTED_ORIGINS = env.list("DJANGO_CSRF_TRUSTED_ORIGINS", default=[])
 # Barbearias e salões usam o mesmo sistema em um subdomínio próprio, com outro visual.
 BARBER_HOST = env("BARBER_HOST", default="").strip().lower()
 MAIN_HOST = env("APP_MAIN_HOST", default=_public_host or "").strip().lower()
-# Estúdios de tatuagem: mesmo mecanismo, domínio próprio. Os aliases só redirecionam.
+# Odontologia também tem subdomínio próprio (vazio = desativado).
+ODONTO_HOST = env("ODONTO_HOST", default="").strip().lower()
+# Estúdios de tatuagem: mesmo mecanismo. Os aliases (outra grafia) só redirecionam.
 TATTOO_HOST = env("TATTOO_HOST", default="").strip().lower()
 TATTOO_ALIAS_HOSTS = [host.strip().lower() for host in env.list("TATTOO_ALIAS_HOSTS", default=[]) if host.strip()]
-for _segment_host in filter(None, (BARBER_HOST, TATTOO_HOST, *TATTOO_ALIAS_HOSTS)):
+for _segment_host in (BARBER_HOST, ODONTO_HOST, TATTOO_HOST, *TATTOO_ALIAS_HOSTS):
+    if not _segment_host:
+        continue
     if _segment_host not in ALLOWED_HOSTS and "*" not in ALLOWED_HOSTS:
         ALLOWED_HOSTS.append(_segment_host)
     _segment_origin = ("http://" if DEBUG else "https://") + _segment_host
@@ -185,3 +189,5 @@ AI_OLLAMA_URL = "" if env("AI_OLLAMA_URL", default="").strip().lower() == "off" 
 AI_OLLAMA_MODEL = env("AI_OLLAMA_MODEL", default="qwen2.5:3b")
 AI_TIMEOUT = env.float("AI_TIMEOUT", default=240.0)
 AI_DEFAULT_MONTHLY_LIMIT = env.int("AI_DEFAULT_MONTHLY_LIMIT", default=200)
+# Cota padrão do Assistente IA por empresa (tokens de entrada + saída por mês); o Master muda por empresa.
+AI_DEFAULT_MONTHLY_TOKENS = env.int("AI_DEFAULT_MONTHLY_TOKENS", default=200000)

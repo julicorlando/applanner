@@ -35,7 +35,9 @@ class MasterBoardTests(TestCase):
         self.assertContains(response, "Pede sua atenção agora")
         self.assertContains(response, "Chamados de suporte em aberto")
         self.assertContains(response, 'action="%s"' % reverse("master-global-search"))
-        self.assertContains(response, "Configurações da plataforma")
+        self.assertContains(response, "Planos, módulos e IA")
+        self.assertContains(response, reverse("master-ai"))
+        self.assertContains(response, reverse("master-charges"))
 
     def test_companies_board_filters_overdue_tickets_and_search(self):
         url = reverse("master-companies")

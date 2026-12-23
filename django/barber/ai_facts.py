@@ -1,6 +1,7 @@
-"""Fatos calculados do banco (nunca pela IA) e os pedidos enviados ao modelo.
+"""Fatos calculados do banco (nunca pela IA) e os pedidos enviados ao modelo, para qualquer categoria.
 
 Só o primeiro nome do cliente vai para a IA; telefone, CPF e endereço nunca são enviados.
+Em clínicas (saúde) também não vão as anotações livres nem as preferências, que podem ter dado clínico.
 """
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta
@@ -25,10 +26,39 @@ def _price(row):
     return row.service_price_snapshot if row.service_price_snapshot is not None else getattr(row.service, "price", 0)
 
 
+def health(tenant):
+    try:
+        from healthcare.navigation import is_dentistry, is_physiotherapy
+        return bool(is_dentistry(tenant) or is_physiotherapy(tenant))
+    except Exception:  # noqa: BLE001 - módulo de saúde ausente não pode derrubar a IA
+        return False
+
+
+def person(tenant):
+    return "paciente" if health(tenant) else "cliente"
+
+
+def business_kind(tenant):
+    from core.barber_reception import is_tattoo_business
+    if is_tattoo_business(tenant):
+        return "o estúdio de tatuagem"
+    category = (tenant.category or "").strip().lower()
+    if "sal" in category and "barb" not in category:
+        return "o salão"
+    if "barb" in category:
+        return "a barbearia"
+    if "odont" in category or "dent" in category:
+        return "a clínica odontológica"
+    if "fisio" in category or "physio" in category:
+        return "a clínica de fisioterapia"
+    if health(tenant):
+        return "a clínica"
+    return f"o negócio ({tenant.category})" if tenant.category else "o negócio"
+
+
 def system_prompt(tenant):
-    from core.barber_reception import business_labels
-    kind = {"O Estúdio": "do estúdio de tatuagem", "O Salão": "do salão"}.get(business_labels(tenant)[0], "da barbearia")
-    return (f"Você é o assistente de gestão {kind} {tenant.name}, dentro do sistema ApPlanner. "
+    kind = business_kind(tenant)
+    return (f"Você é o assistente de gestão e marketing para {kind} {tenant.name}, dentro do sistema ApPlanner. "
             "Responda sempre em português do Brasil, de forma direta, prática e gentil. "
             "Use SOMENTE os dados fornecidos: não invente números, preços, nomes, serviços ou fatos. "
             "Se um dado não existir, não mencione. Não use tabelas nem markdown pesado; use títulos curtos e listas com '-'.")
@@ -41,7 +71,7 @@ def customer_facts(tenant, customer):
     rows = list(Appointment.objects.filter(tenant=tenant, customer=customer)
                 .select_related("service", "professional").order_by("starts_at"))
     done = [r for r in rows if r.status == "completed" or (r.starts_at < now and r.status not in CANCELLED + ("pending",))]
-    lines = [f"Cliente: {first_name(customer.name)}"]
+    lines = [f"{person(tenant).capitalize()}: {first_name(customer.name)}"]
     if not done:
         lines.append("Ainda não tem atendimento concluído (cliente novo).")
     else:
@@ -70,9 +100,9 @@ def customer_facts(tenant, customer):
     upcoming = next((r for r in rows if r.starts_at >= now and r.status not in CANCELLED), None)
     lines.append(f"Próximo horário: {timezone.localtime(upcoming.starts_at):%d/%m às %H:%M}, {upcoming.service.name}"
                  if upcoming else "Próximo horário: nenhum marcado")
-    if customer.preferences:
+    if customer.preferences and not health(tenant):
         lines.append(f"Preferências anotadas: {customer.preferences[:300]}")
-    notes = [r.notes.strip()[:160] for r in reversed(rows) if (r.notes or "").strip()][:3]
+    notes = [] if health(tenant) else [r.notes.strip()[:160] for r in reversed(rows) if (r.notes or "").strip()][:3]
     if notes:
         lines.append("Observações recentes: " + " | ".join(notes))
     if customer.birth_date:
@@ -87,7 +117,7 @@ def customer_facts(tenant, customer):
 
 
 def customer_prompt(facts):
-    return (f"Dados do cliente:\n{facts}\n\n"
+    return (f"Dados do cliente ou paciente:\n{facts}\n\n"
             "Escreva para o profissional que vai atender, em no máximo 140 palavras, com estes títulos:\n"
             "Perfil: quem é o cliente em 1 ou 2 frases.\n"
             "Como atender: preferências e cuidados, com base no histórico.\n"
@@ -160,7 +190,7 @@ def day_facts(tenant, day, professional=None):
             info.append("já faltou antes")
         if r.status == "pending":
             info.append("ainda não confirmou")
-        if r.customer.preferences:
+        if r.customer.preferences and not health(tenant):
             info.append("preferência: " + r.customer.preferences[:80])
         lines.append("- " + " · ".join(info))
     # horários livres
@@ -241,9 +271,57 @@ def week_facts(tenant):
 
 
 def week_prompt(facts):
-    return (f"Números da barbearia:\n{facts}\n\n"
+    return (f"Números do negócio:\n{facts}\n\n"
             "Faça um diagnóstico para o gestor, em no máximo 200 palavras, com estes títulos:\n"
             "Como está: 2 frases comparando com o período anterior.\n"
             "5 ações para esta semana: ações práticas e específicas (preencher dias vazios, reduzir faltas, "
             "chamar clientes atrasados, promover serviços), cada uma ligada a um número acima.\n"
             "Atenção: um risco, se houver.")
+
+
+# ---------- marketing (as ferramentas do Axion Social, com os dados do ApPlanner) ----------
+def business_context(tenant):
+    """Quem é o negócio, com serviços e preços reais do cadastro (nada inventado)."""
+    from scheduling.models import Service
+    lines = [f"Empresa: {tenant.name}", f"Tipo: {business_kind(tenant).split(' ', 1)[1]}"]
+    unit = tenant.units.filter(active=True).order_by("-is_primary", "pk").first()
+    if unit and unit.city:
+        lines.append(f"Cidade: {unit.city}{'/' + unit.state if unit.state else ''}")
+    if tenant.description:
+        lines.append(f"Sobre: {tenant.description[:300]}")
+    services = list(Service.objects.filter(tenant=tenant, active=True).order_by("name").values_list("name", "price")[:12])
+    if services:
+        lines.append("Serviços e preços: " + "; ".join(f"{name} ({_money(price)})" if price else name for name, price in services))
+    if tenant.public_enabled and tenant.public_booking_enabled:
+        lines.append("Aceita agendamento online pelo link da página")
+    return "\n".join(lines)
+
+
+def caption_facts(tenant, topic, objective, tone, post_type, cta, hashtags):
+    return "\n".join([business_context(tenant), "---",
+                      f"Formato: {post_type}", f"Tema: {topic}", f"Objetivo: {objective or 'engajamento'}",
+                      f"Tom: {tone or 'próximo e profissional'}", f"Chamada para ação: {cta or 'adequada ao objetivo'}",
+                      f"Hashtags: {hashtags}"])
+
+
+def caption_prompt(facts):
+    extra = ("Não prometa resultado de tratamento, não use antes/depois nem preço de procedimento como promoção "
+             "(regras dos conselhos de saúde). ") if "clínica" in facts.split("---")[0] else ""
+    return (f"Dados do negócio e do pedido:\n{facts}\n\n"
+            "Crie uma legenda para Instagram no formato pedido, sobre o tema e com o objetivo indicados. "
+            "Use só os serviços e preços listados quando citar algum. " + extra +
+            "Máximo de 1.800 caracteres, com quebras de linha e no máximo 3 emojis. "
+            "No final, numa linha separada começando por 'HASHTAGS:', coloque a quantidade de hashtags pedida, em português.")
+
+
+def plan_facts(tenant, goal, per_week, month):
+    return "\n".join([business_context(tenant), "---", f"Mês: {month}", f"Objetivo do mês: {goal}",
+                      f"Publicações por semana: {per_week}"])
+
+
+def plan_prompt(facts):
+    return (f"Dados do negócio e do pedido:\n{facts}\n\n"
+            "Monte um planejamento de 4 semanas para o Instagram com a quantidade de publicações por semana pedida. "
+            "Para cada publicação: semana, dia sugerido, formato (carrossel, reels, foto ou story), tema e a ideia da "
+            "legenda em uma frase. Aproveite datas comemorativas brasileiras do mês e os serviços listados. "
+            "Organize por semana, com títulos curtos e listas com '-'.")
