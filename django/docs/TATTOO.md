@@ -12,6 +12,9 @@ Vertical para estúdios de tatuagem, no mesmo sistema e banco do ApPlanner, com 
 Para usar `tattoo` como endereço principal, basta inverter os valores das duas variáveis.
 Com `TATTOO_HOST` vazio, os domínios dos demais segmentos não mudam.
 
+## IA do Master
+Em Master > IA do Master (`/master/ia/assistente/`): resumo da plataforma, análise de uma empresa e legenda de divulgação. Usa só os provedores gerais, não consome a cota das empresas e envia apenas totais e nomes de empresas.
+
 ## Regras
 - Empresa com categoria "tatuagem", "tattoo" ou "piercing" abre no `TATTOO_HOST` e usa também fila, comandas, comissões, caixa e estoque da barbearia.
 - Orçamento: novo > respondido > aceito > agendado, ou não fechado. Alterar valores exige novo aceite.

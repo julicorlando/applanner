@@ -55,6 +55,9 @@ class AIRun(models.Model):
         WEEK = "week", "Diagnóstico do negócio"
         CAPTION = "caption", "Legenda para Instagram"
         PLAN = "plan", "Planejamento do mês"
+        MASTER_PLATFORM = "m-platform", "Resumo da plataforma"
+        MASTER_COMPANY = "m-company", "Análise de empresa"
+        MASTER_PROMO = "m-promo", "Divulgação do ApPlanner"
 
     class Status(models.TextChoices):
         QUEUED = "queued", "Na fila"
@@ -62,7 +65,8 @@ class AIRun(models.Model):
         DONE = "done", "Pronto"
         FAILED = "failed", "Falhou"
 
-    tenant = models.ForeignKey("tenants.Tenant", on_delete=models.CASCADE, related_name="ai_runs")
+    # Vazio = análise feita pelo próprio Master; não entra na cota de nenhuma empresa.
+    tenant = models.ForeignKey("tenants.Tenant", null=True, blank=True, on_delete=models.CASCADE, related_name="ai_runs")
     user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
     feature = models.CharField(max_length=12, choices=Feature.choices)
     subject = models.CharField(max_length=60, blank=True, help_text="Cliente, profissional ou data analisados.")

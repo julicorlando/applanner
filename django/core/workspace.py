@@ -49,6 +49,7 @@ def navigation(request):
                 ("Visão geral", "master-home", [], "home"),
                 ("Alertas", "master-alerts", [], "home"),
                 ("Buscar na plataforma", "master-global-search", [], "home"),
+                ("IA do Master", "master-assistant", [], "chat"),
             ]),
             section("Empresas", [
                 ("Empresas", "master-companies", [], "users"),

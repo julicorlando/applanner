@@ -1,7 +1,7 @@
 {% extends "base.html" %}{% block title %}Assistente IA · Master{% endblock %}
 {% block content %}
 <section class="shell portal-page">
-  <header class="portal-heading"><div><span class="eyebrow">MASTER</span><h1>Assistente IA</h1>
+  <header class="portal-heading"><div><span class="eyebrow">MASTER</span><h1>Assistente IA</h1><p><a class="button primary" href="{% url 'master-assistant' %}">Usar a IA do Master</a></p>
     <p>Módulo vendável para todas as categorias. A empresa usa quando contrata o módulo "Assistente IA" ou quando você libera aqui; você também pode pausar. A cota é em tokens por mês (entrada + saída). Padrão: {{ default_tokens|floatformat:"0g" }} tokens/mês.</p></div></header>
 
   <article class="panel"><h2>Empresas</h2>
@@ -43,6 +43,6 @@
     <article class="panel"><h2>{% if editing %}Editar provedor{% else %}Novo provedor{% endif %}</h2>
       <form method="post" class="portal-form">{% csrf_token %}<input type="hidden" name="action" value="provider">{% if editing %}<input type="hidden" name="provider_id" value="{{ editing.pk }}">{% endif %}{{ form.as_p }}<button class="button primary">Salvar provedor</button>{% if editing %} <a href="{% url 'master-ai' %}">Cancelar</a>{% endif %}</form></article>
   </div>
-  {% if failed %}<article class="panel"><h2>Últimas falhas</h2><ul>{% for f in failed %}<li>{{ f.created_at|date:"d/m H:i" }} · {{ f.tenant.name }} · {{ f.get_feature_display }}: {{ f.error }}</li>{% endfor %}</ul></article>{% endif %}
+  {% if failed %}<article class="panel"><h2>Últimas falhas</h2><ul>{% for f in failed %}<li>{{ f.created_at|date:"d/m H:i" }} · {{ f.tenant.name|default:'Master' }} · {{ f.get_feature_display }}: {{ f.error }}</li>{% endfor %}</ul></article>{% endif %}
 </section>
 {% endblock %}
