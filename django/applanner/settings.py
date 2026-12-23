@@ -28,7 +28,10 @@ BARBER_HOST = env("BARBER_HOST", default="").strip().lower()
 MAIN_HOST = env("APP_MAIN_HOST", default=_public_host or "").strip().lower()
 # Odontologia também tem subdomínio próprio (vazio = desativado).
 ODONTO_HOST = env("ODONTO_HOST", default="").strip().lower()
-for _segment_host in (BARBER_HOST, ODONTO_HOST):
+# Estúdios de tatuagem: mesmo mecanismo. Os aliases (outra grafia) só redirecionam.
+TATTOO_HOST = env("TATTOO_HOST", default="").strip().lower()
+TATTOO_ALIAS_HOSTS = [host.strip().lower() for host in env.list("TATTOO_ALIAS_HOSTS", default=[]) if host.strip()]
+for _segment_host in (BARBER_HOST, ODONTO_HOST, TATTOO_HOST, *TATTOO_ALIAS_HOSTS):
     if not _segment_host:
         continue
     if _segment_host not in ALLOWED_HOSTS and "*" not in ALLOWED_HOSTS:
@@ -41,7 +44,7 @@ INSTALLED_APPS = [
     "django.contrib.admin","django.contrib.auth","django.contrib.contenttypes",
     "django.contrib.sessions","django.contrib.messages","django.contrib.staticfiles",
     "rest_framework","django_celery_beat","core","tenants","accounts","scheduling.apps.SchedulingConfig","billing.apps.BillingConfig",
-    "finance","communications","barber","arena","engagement","auto","commercial","healthcare","legal","operations","growth","contenthub","development","clinicextras.apps.ClinicExtrasConfig",
+    "finance","communications","barber","tattoo.apps.TattooConfig","arena","engagement","auto","commercial","healthcare","legal","operations","growth","contenthub","development","clinicextras.apps.ClinicExtrasConfig",
 ]
 MIDDLEWARE = [
     "core.work_notes.PrivateMediaGuard",

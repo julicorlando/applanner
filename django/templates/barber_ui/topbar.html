@@ -1,8 +1,8 @@
-{% load barber_ui %}{% barber_counters workspace_groups as counters %}
+{% load barber_ui static %}{% barber_counters workspace_groups as counters %}
 <header class="bx-topbar" role="banner">
   <a class="bx-logo" href="/" aria-label="Início">
-    <span class="bx-logo-mark">{% include "barber_ui/icon.html" with icon="scissors" size=20 %}</span>
-    <span class="bx-logo-text">ApPlanner<small>Barber &amp; Salão</small></span>
+    <span class="bx-logo-mark">{% if tattoo_ui %}<img src="{% static 'tattoo/icon.svg' %}" alt="">{% else %}{% include "barber_ui/icon.html" with icon="scissors" size=20 %}{% endif %}</span>
+    <span class="bx-logo-text">ApPlanner<small>{% if tattoo_ui %}Tattoo{% else %}Barber &amp; Salão{% endif %}</small></span>
   </a>
   <button class="bx-tb-btn" type="button" data-sidebar-toggle aria-controls="workspace-sidebar" aria-expanded="false" aria-label="Abrir ou fechar o menu" title="Menu">{% include "barber_ui/icon.html" with icon="menu" size=20 %}</button>
   <a class="bx-tb-btn" href="{% if request.user.role == 'professional' %}{% url 'professional-search' %}{% else %}{% url 'operation-search' %}{% endif %}" aria-label="Buscar" title="Buscar">{% include "barber_ui/icon.html" with icon="search" size=19 %}</a>

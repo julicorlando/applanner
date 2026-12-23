@@ -25,7 +25,8 @@ AREAS = [
         "tools": [
             ("master-resource-list", ("planos",), "Planos", "Preços, teste grátis e visibilidade pública", False),
             ("master-resource-list", ("modulos",), "Módulos", "Módulos dos planos e adicionais vendáveis, com preço", False),
-            ("master-ai", (), "Assistente IA", "Provedores, liberação e cota de tokens por empresa", False),
+            ("master-assistant", (), "IA do Master", "Resumo da plataforma, análise de empresa e divulgação", False),
+            ("master-ai", (), "Assistente IA das empresas", "Provedores, liberação e cota de tokens por empresa", False),
             ("billing-plans", (), "Ver página de vendas", "Abre em nova aba", True),
         ],
         "resources": ["solicitacoes-modulos", "addons-modulos", "ajustes-modulos", "cupons", "isencoes-assinaturas",

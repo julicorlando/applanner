@@ -12,8 +12,10 @@ from contenthub.models import PlatformHomepage
 def manifest(request):
     branding=PlatformHomepage.objects.filter(pk=1).first()
     version=str(int(branding.updated_at.timestamp())) if branding else '1'
+    tattoo=getattr(request,'tattoo_host',False)
+    name='ApPlanner Tattoo' if tattoo else 'ApPlanner'
     response=JsonResponse({
-        'id':'/', 'name':'ApPlanner', 'short_name':'ApPlanner', 'lang':'pt-BR',
+        'id':'/', 'name':name, 'short_name':'Tattoo' if tattoo else name, 'lang':'pt-BR',
         'description':'Sua agenda, equipe e gestão no celular.',
         'start_url':reverse('home'), 'scope':'/', 'display':'standalone',
         'background_color':'#f8fafc', 'theme_color':'#f8fafc',
@@ -26,6 +28,12 @@ def manifest(request):
 
 def icon(request,size):
     if size not in {180,192,512}: raise Http404
+    if getattr(request,'tattoo_host',False):
+        with open(finders.find(f'tattoo/icon-{size}.png'),'rb') as stream:
+            response=HttpResponse(stream.read(),content_type='image/png')
+        response['Cache-Control']='public, max-age=300'
+        response['X-Content-Type-Options']='nosniff'
+        return response
     branding=PlatformHomepage.objects.filter(pk=1).first()
     source=branding.favicon if branding and branding.favicon else None
     def render(source):

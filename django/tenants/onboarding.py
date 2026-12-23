@@ -56,7 +56,7 @@ class CompanyForm(forms.ModelForm):
         labels={"name":"Nome da empresa","document":"CPF ou CNPJ","category":"Segmento",
                 "email":"E-mail comercial","phone":"Telefone com DDD","description":"Apresentação (opcional)"}
         widgets={"category":forms.Select(choices=[("","Selecione"),("barbearia","Barbearia"),
-            ("salao","Salão"),("estetica","Estética"),("auto","Automotivo"),
+            ("salao","Salão"),("tatuagem","Estúdio de tatuagem"),("estetica","Estética"),("auto","Automotivo"),
             ("arena","Arena / quadras"),("saude","Saúde"),("fisioterapia","Fisioterapia"),("outro","Outro")])}
 
     def __init__(self,*args,**kwargs):

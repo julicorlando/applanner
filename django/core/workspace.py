@@ -19,12 +19,14 @@ def navigation(request):
     if user.is_superuser and request.path.startswith('/app/'):
         from tenants.models import Tenant
         tenant = Tenant.objects.filter(pk=request.session.get('portal_tenant_id'), deleted_at__isnull=True, archived_at__isnull=True).first()
-    from .barber_reception import is_barber_business, is_barber_reception, shortcuts
+    from .barber_reception import is_barber_business, is_barber_reception, is_tattoo_business, shortcuts
 
     barber_workspace = is_barber_business(tenant)
     if is_barber_reception(user) and not getattr(request, "billing_locked", False):
         items = [link("Recepção", reverse("reception-panel"), "home")]
         items.append(link("Assistente IA", reverse("barber-ai"), "scissors"))
+        if is_tattoo_business(tenant):
+            items.extend([link("Orçamentos", reverse("tattoo-quotes"), "chat"), link("Fichas de saúde e termos", reverse("tattoo-health-forms"), "users")])
         items.extend(link(title, url, icon) for title, url, icon in shortcuts(user))
         return {"workspace_groups": [{"title": "Recepção", "items": items}],
                 "workspace_tenant": tenant, "barber_workspace": True}
@@ -47,6 +49,7 @@ def navigation(request):
                 ("Visão geral", "master-home", [], "home"),
                 ("Alertas", "master-alerts", [], "home"),
                 ("Buscar na plataforma", "master-global-search", [], "home"),
+                ("IA do Master", "master-assistant", [], "chat"),
             ]),
             section("Empresas", [
                 ("Empresas", "master-companies", [], "users"),
@@ -128,6 +131,12 @@ def navigation(request):
         ]
         if user.tenant_id:
             groups[0]["items"].insert(1, link("Assistente IA", reverse("barber-ai"), "scissors" if is_barber_business(user.tenant) else "chat"))
+        if user.tenant_id and is_tattoo_business(user.tenant):
+            groups[0]["items"][1:1] = [
+                link("Orçamentos", reverse("tattoo-quotes"), "chat"),
+                link("Fichas de saúde e termos", reverse("tattoo-health-forms"), "users"),
+                link("Portfólio", reverse("tattoo-portfolio"), "users"),
+            ]
     else:
         from tenants.models import Tenant
 
@@ -188,6 +197,13 @@ def navigation(request):
                     link('Expediente e intervalo em massa', reverse('bulk-work-schedule'), 'calendar'),
                 ]})
             from accounts.permissions import has_capability
+            if is_tattoo_business(tenant) and (user.is_superuser or user.role in {'owner', 'manager', 'tenant-admin', 'barber-manager'}):
+                groups.insert(1, {'title': 'Estúdio', 'items': [
+                    link('Orçamentos', reverse('tattoo-quotes'), 'chat'),
+                    link('Fichas de saúde e termos', reverse('tattoo-health-forms'), 'users'),
+                    link('Portfólio', reverse('tattoo-portfolio'), 'users'),
+                    link('Termo e cuidados', reverse('tattoo-settings'), 'users'),
+                ]})
             if has_capability(user, 'agenda.manage'):
                 groups.append({'title': 'Configuração da operação', 'items': [
                     link('Primeiros passos', reverse('portal-setup')),

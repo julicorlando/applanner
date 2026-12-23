@@ -37,12 +37,14 @@ CATALOG = {
     "atendimentos de hoje": ("dia", "Atendimentos de hoje", "Quem vem hoje e em que horário", "clock"),
     "agendamentos": ("dia", "Agendamentos", "Lista completa, filtros e edição", "list"),
     "fila de atendimento": ("dia", "Fila de atendimento", "Quem chegou e quem está atendendo", "queue"),
+    "orcamentos": ("dia", "Orçamentos", "Pedidos com referências, valores e aceite", "note"),
     "comandas": ("dia", "Comandas", "Serviços e produtos por cliente", "receipt"),
     "assistente ia": ("dia", "Assistente IA", "Ficha do cliente, roteiro do dia e diagnóstico", "zap"),
     "minha agenda e ganhos": ("dia", "Minha agenda e ganhos", "Seus horários e quanto você fez", "calendar"),
     "clientes": ("clientes", "Clientes", "Cadastro, histórico e preferências", "users"),
     "agenda inteligente e retorno": ("clientes", "Retorno inteligente", "Quem está na hora de voltar", "repeat"),
     "inteligencia de retorno": ("clientes", "Retorno inteligente", "Quem está na hora de voltar", "repeat"),
+    "fichas de saude e termos": ("clientes", "Fichas e termos", "Saúde e consentimento assinados", "check"),
     "lista de espera": ("clientes", "Lista de espera", "Avise quando abrir um horário", "list"),
     "pacotes de servicos": ("clientes", "Pacotes", "Combos vendidos com desconto", "box"),
     "pacotes dos clientes": ("clientes", "Pacotes dos clientes", "Saldo de sessões de cada cliente", "box"),
@@ -69,6 +71,8 @@ CATALOG = {
     "funil de agendamento": ("dinheiro", "Funil de agendamento", "Quantos visitam e quantos agendam", "chart"),
     "recebimentos": ("dinheiro", "Recebimentos online", "Pix e cartão pela sua conta", "cash"),
     "personalizacao e logos": ("negocio", "Página de agendamento", "Visual, textos, logo e link", "globe"),
+    "portfolio": ("negocio", "Portfólio", "Trabalhos que aparecem na sua página", "grid"),
+    "termo e cuidados": ("negocio", "Termo e cuidados", "Textos que o cliente lê e assina", "note"),
     "unidades": ("negocio", "Unidades", "Endereço, contato e fotos", "pin"),
     "configuracao da agenda": ("negocio", "Regras da agenda", "Antecedência, intervalo e confirmação", "gear"),
     "configuracao por unidade": ("negocio", "Agenda por unidade", "Regras diferentes em cada endereço", "gear"),
@@ -89,18 +93,31 @@ CATALOG = {
 }
 
 
+# ajustes de texto para o estúdio de tatuagem (o resto do catálogo é o mesmo)
+TATTOO_SECTIONS = {"negocio": "Seu estúdio"}
+TATTOO_CATALOG = {
+    "profissionais": ("equipe", "Tatuadores", "Quem atende e o que cada um faz", "needle"),
+    "servicos": ("equipe", "Sessões e preços", "Duração, valor e cor na agenda", "needle"),
+    "produtos": ("dinheiro", "Produtos e estoque", "Tintas, agulhas, pomadas e reposição", "box"),
+    "remuneracao": ("equipe", "Remuneração", "Comissão ou aluguel de estação", "wallet"),
+    "pacotes de servicos": ("clientes", "Pacotes", "Sessões vendidas em conjunto", "box"),
+}
+
+
 @register.simple_tag
-def barber_menu(groups):
+def barber_menu(groups, tattoo=False):
+    catalog = {**CATALOG, **TATTOO_CATALOG} if tattoo else CATALOG
+    titles = {**dict(SECTIONS), **(TATTOO_SECTIONS if tattoo else {})}
     buckets = {key: [] for key, _ in SECTIONS}
     seen = set()
     for group in groups or []:
         for item in group.get("items", []):
-            section, title, hint, icon = CATALOG.get(_key(item["title"]), ("mais", item["title"], "", "dot"))
+            section, title, hint, icon = catalog.get(_key(item["title"]), ("mais", item["title"], "", "dot"))
             if item["url"] in seen or (section, title) in seen:
                 continue
             seen.update({item["url"], (section, title)})
             buckets[section].append({**item, "title": title, "hint": hint, "icon": icon})
-    return [{"key": key, "title": title, "items": buckets[key]} for key, title in SECTIONS if buckets[key]]
+    return [{"key": key, "title": titles[key], "items": buckets[key]} for key, _ in SECTIONS if buckets[key]]
 
 
 def _safe_reverse(name, *args):
@@ -130,6 +147,14 @@ def barber_counters(context, groups):
     rows = []
     if calendar in allowed or user.role == "professional":
         rows.append({"label": "Hoje", "count": today.count(), "url": calendar or "/", "icon": "calendar"})
+    quotes_url = _safe_reverse("tattoo-quotes")
+    if quotes_url in allowed:
+        from tattoo.models import TattooQuote
+        new = TattooQuote.objects.filter(tenant_id=tenant_id, status=TattooQuote.Status.NEW)
+        if user.role == "professional":
+            new = new.filter(professional__user=user)
+        count = new.count()
+        rows.append({"label": "Orçamentos novos", "count": count, "url": quotes_url + "?status=new", "icon": "note", "hot": count > 0})
     if user.role != "professional":
         queue_url = _safe_reverse("portal-resource-list", "barbearia", "fila")
         if queue_url in allowed:

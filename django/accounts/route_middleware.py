@@ -115,7 +115,8 @@ class CapabilityRouteMiddleware:
                 return None
         if name in {"operation-search", "operation-calendar", "operation-calendar-move", "barber-customer-quick"} and has_capability(user, "agenda.manage"):
             return None
-        if name in {"barber-ai", "barber-ai-start", "barber-ai-status"}:
+        if name in {"barber-ai", "barber-ai-start", "barber-ai-status",
+                    "tattoo-quotes", "tattoo-quote", "tattoo-reference", "tattoo-health-forms", "tattoo-health-form"}:
             return None
         if name in {"finance-pos", "finance-cash"}:
             return None

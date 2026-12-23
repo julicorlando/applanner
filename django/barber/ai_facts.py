@@ -39,6 +39,9 @@ def person(tenant):
 
 
 def business_kind(tenant):
+    from core.barber_reception import is_tattoo_business
+    if is_tattoo_business(tenant):
+        return "o estúdio de tatuagem"
     category = (tenant.category or "").strip().lower()
     if "sal" in category and "barb" not in category:
         return "o salão"

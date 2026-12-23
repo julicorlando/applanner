@@ -12,6 +12,8 @@ x-app-environment: &app-environment
   SECURE_SSL_REDIRECT: ${SECURE_SSL_REDIRECT:-true}
   PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
   BARBER_HOST: ${BARBER_HOST:-}
+  TATTOO_HOST: ${TATTOO_HOST:-}
+  TATTOO_ALIAS_HOSTS: ${TATTOO_ALIAS_HOSTS:-}
   ODONTO_HOST: ${ODONTO_HOST:-}
   APP_MAIN_HOST: ${APP_MAIN_HOST:-}
   # Assistente IA: Ollama do próprio stack (use "off" para desativar)

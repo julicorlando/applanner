@@ -58,7 +58,7 @@ def public_directory_page(request):
     today_only = request.GET.get("today") == "1"
     query = request.GET.get("q", "").strip()[:120]
     category = request.GET.get("segment", "")
-    categories = [("barbearia", "Barbearias, salões e estética"), ("arena", "Arenas esportivas"), ("auto", "Automotivo")]
+    categories = [("barbearia", "Barbearias, salões e estética"), ("tatuagem", "Estúdios de tatuagem"), ("arena", "Arenas esportivas"), ("auto", "Automotivo")]
     platform = PlatformHomepage.objects.filter(pk=1).first()
     medical_visible = bool(platform and platform.medical_segment_visible)
     if medical_visible:
@@ -71,7 +71,7 @@ def public_directory_page(request):
     min_rating = int(min_rating) if min_rating in {"3", "4", "5"} else 0
     def normalized(value):
         return "".join(c for c in unicodedata.normalize("NFKD", value) if not unicodedata.combining(c)).casefold()
-    segment_aliases = {"barbearia": {"barbearia", "salao", "estetica"}, "arena": {"arena"}, "auto": {"auto", "automotivo"}, "saude": {"saude", "medico", "clinica"}}
+    segment_aliases = {"barbearia": {"barbearia", "salao", "estetica"}, "tatuagem": {"tatuagem"}, "arena": {"arena"}, "auto": {"auto", "automotivo"}, "saude": {"saude", "medico", "clinica"}}
     ratings = {row["tenant_id"]: row for row in PublicReview.objects.filter(active=True).values("tenant_id").annotate(average=Avg("rating"), total=Count("pk"))}
     rows=Tenant.objects.filter(
         public_enabled=True,status__in=[Tenant.Status.ACTIVE,Tenant.Status.TRIAL],

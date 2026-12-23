@@ -121,16 +121,32 @@ def start(tenant, user, feature, subject, facts, refresh=False):
     return run
 
 
+def start_master(user, feature, subject, facts, refresh=False):
+    """Análise do próprio Master: usa só os provedores gerais e não consome a cota das empresas."""
+    if not ordered_providers(None):
+        raise AIUnavailable("Nenhum provedor geral de IA está ativo. Configure em Provedores e cotas.")
+    recent = AIRun.objects.filter(tenant__isnull=True, feature=feature, subject=subject,
+                                  created_at__gte=timezone.now() - timedelta(hours=1)).exclude(status=AIRun.Status.FAILED).first()
+    waiting = recent and recent.status != AIRun.Status.DONE and recent.created_at > timezone.now() - timedelta(minutes=10)
+    if recent and (waiting or (not refresh and recent.status == AIRun.Status.DONE and recent.facts == facts)):
+        return recent
+    run = AIRun.objects.create(tenant=None, user=user, feature=feature, subject=subject, facts=facts)
+    from .tasks import run_ai
+    transaction.on_commit(lambda: run_ai.delay(run.pk))
+    return run
+
+
 def execute(run_id):
-    from . import ai_facts
+    from . import ai_facts, master_assistant
     run = AIRun.objects.select_related("tenant").filter(pk=run_id).first()
     if not run or run.status not in (AIRun.Status.QUEUED, AIRun.Status.RUNNING):
         return
     AIRun.objects.filter(pk=run.pk).update(status=AIRun.Status.RUNNING)
     prompt = {"customer": ai_facts.customer_prompt, "day": ai_facts.day_prompt, "week": ai_facts.week_prompt,
-              "caption": ai_facts.caption_prompt, "plan": ai_facts.plan_prompt}[run.feature](run.facts)
-    max_tokens = {"plan": 1800, "caption": 900}.get(run.feature, 700)
-    system = ai_facts.system_prompt(run.tenant)
+              "caption": ai_facts.caption_prompt, "plan": ai_facts.plan_prompt,
+              **master_assistant.PROMPTS}[run.feature](run.facts)
+    max_tokens = {"plan": 1800, "caption": 900, "m-promo": 900}.get(run.feature, 700)
+    system = ai_facts.system_prompt(run.tenant) if run.tenant_id else master_assistant.SYSTEM
     errors = []
     for provider in ordered_providers(run.tenant):
         try:

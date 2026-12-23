@@ -36,6 +36,7 @@ from scheduling import card_payments
 from communications import mobile_portal
 
 from healthcare import waiting_room, offline, document_validation
+from tattoo import public as tattoo_public
 from core.barber_host import handoff as barber_host_handoff
 
 urlpatterns = [
@@ -89,6 +90,11 @@ urlpatterns = [
     path("app/clinica/recursos/", include("clinicextras.urls")),
     path("app/clinica/", include("healthcare.clinic_urls")),
     path("app/barbearia/", include("barber.urls")),
+    path("app/profissional/estudio/", include("tattoo.urls")),
+    path("imagens/tatuagem/<int:pk>/", tattoo_public.portfolio_image, name="tattoo-portfolio-image"),
+    path("p/<slug:slug>/orcamento/", tattoo_public.quote_request, name="tattoo-quote-request"),
+    path("p/<slug:slug>/orcamento/<str:token>/", tattoo_public.quote_public, name="tattoo-quote-public"),
+    path("p/<slug:slug>/ficha/<str:token>/", tattoo_public.health_public, name="tattoo-health-public"),
     path("app/auto/", include("auto.urls")),
     path("auto/", include("auto.public_urls")),
     path("app/arena/", include("arena.urls")),

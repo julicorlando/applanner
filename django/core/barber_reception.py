@@ -11,19 +11,29 @@ from django.utils import timezone
 AGENDA_RESOURCES = {"agendamentos", "clientes", "expedientes", "intervalos", "folgas"}
 
 
+TATTOO_WORDS = ("tatua", "tattoo", "tatoo", "piercing")
+
+
 def business_labels(tenant):
     category = unicodedata.normalize("NFKD", tenant.category or "").encode("ascii", "ignore").decode().lower()
     if any(word in category for word in ("barbear", "barber")):
         return "A Barbearia", "clientes"
     if any(word in category for word in ("salao", "cabel")):
         return "O Salão", "clientes"
+    if any(word in category for word in TATTOO_WORDS):
+        return "O Estúdio", "clientes"
     if any(word in category for word in ("clinic", "dent", "odonto", "fisioterap", "saude")):
         return "A Clínica", "pacientes"
     return "A Empresa", "clientes"
 
 
 def is_barber_business(tenant):
-    return bool(tenant and business_labels(tenant)[0] in {"A Barbearia", "O Salão"})
+    """Negócios que usam a operação de fila, comandas e comissões (inclui estúdios de tatuagem)."""
+    return bool(tenant and business_labels(tenant)[0] in {"A Barbearia", "O Salão", "O Estúdio"})
+
+
+def is_tattoo_business(tenant):
+    return bool(tenant and business_labels(tenant)[0] == "O Estúdio")
 
 
 def is_barber_reception(user):

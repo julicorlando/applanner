@@ -2,6 +2,8 @@
 
 * Barbearias e salões: BARBER_HOST (ex.: barber.applanner.com.br).
 * Odontologia: ODONTO_HOST (ex.: odonto.applanner.com.br).
+* Estúdios de tatuagem: TATTOO_HOST (ex.: tatoo.applanner.com.br); os
+  TATTOO_ALIAS_HOSTS (outra grafia, tattoo.) só redirecionam para ele.
 * O login funciona em qualquer um dos domínios: logo depois dele (ou em qualquer
   acesso) o usuário é levado ao domínio do segmento da sua empresa; empresas sem
   subdomínio próprio ficam (ou voltam) no domínio principal.
@@ -19,11 +21,11 @@ from django.conf import settings
 from django.contrib.auth import get_user_model, login, logout
 from django.core import signing
 from django.core.cache import cache
-from django.http import HttpResponseBadRequest, HttpResponseRedirect
+from django.http import HttpResponseBadRequest, HttpResponsePermanentRedirect, HttpResponseRedirect
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.cache import never_cache
 
-from .barber_reception import is_barber_business
+from .barber_reception import is_barber_business, is_tattoo_business
 
 HANDOFF_SALT = "applanner.barber-host.handoff"
 HANDOFF_MAX_AGE = 90
@@ -49,14 +51,21 @@ def odonto_host():
     return (getattr(settings, "ODONTO_HOST", "") or "").lower()
 
 
+def tattoo_host():
+    return (getattr(settings, "TATTOO_HOST", "") or "").lower()
+
+
 def segment_hosts():
     """{segmento: host} só dos subdomínios configurados."""
-    return {segment: host for segment, host in (("barber", barber_host()), ("odonto", odonto_host())) if host}
+    return {segment: host for segment, host in (("barber", barber_host()), ("odonto", odonto_host()),
+                                                    ("tattoo", tattoo_host())) if host}
 
 
 def segment_for_tenant(tenant):
     if tenant is None:
         return None
+    if is_tattoo_business(tenant):  # antes da barbearia: o estúdio também usa a operação dela
+        return "tattoo"
     if is_barber_business(tenant):
         return "barber"
     from healthcare.navigation import dental_workspace
@@ -79,6 +88,10 @@ def is_barber_request(request):
 
 def is_odonto_request(request):
     return bool(odonto_host()) and _host(request) == odonto_host()
+
+
+def is_tattoo_request(request):
+    return bool(tattoo_host()) and _host(request) == tattoo_host()
 
 
 def _scheme(request):
@@ -118,13 +131,15 @@ def _public_tenant(slug):
 
 
 class BarberHostMiddleware:
-    """Leva cada empresa ao domínio do seu segmento (barbearia, odontologia ou o principal)."""
+    """Leva cada empresa ao domínio do seu segmento (barbearia, odontologia, tatuagem ou o principal)."""
 
     def __init__(self, get_response):
         self.get_response = get_response
 
     def __call__(self, request):
-        request.barber_host = is_barber_request(request)
+        request.tattoo_host = is_tattoo_request(request)
+        # O estúdio usa o mesmo layout da barbearia, com tema próprio por cima.
+        request.barber_host = request.tattoo_host or is_barber_request(request)
         request.odonto_host = is_odonto_request(request)
         response = self._route(request)
         return response or self.get_response(request)
@@ -134,6 +149,10 @@ class BarberHostMiddleware:
         if not hosts or not main or request.method not in ("GET", "HEAD"):
             return None
         host = _host(request)
+        if "tattoo" in hosts and host != hosts["tattoo"] and host in getattr(settings, "TATTOO_ALIAS_HOSTS", ()):
+            if request.path == "/healthz/":
+                return None
+            return HttpResponsePermanentRedirect(_url(request, hosts["tattoo"], request.get_full_path()))
         if host != main and host not in hosts.values():
             return None  # domínios personalizados das empresas não mudam
         path = request.path
@@ -148,7 +167,7 @@ class BarberHostMiddleware:
             return None
         user = getattr(request, "user", None)
         if not user or not user.is_authenticated:
-            if host != main and path == "/":
+            if host != main and path == "/" and not request.tattoo_host:  # o Tattoo tem apresentação própria
                 return HttpResponseRedirect("/account/login/")
             return None
         if user.is_superuser or not user.tenant_id:
@@ -186,5 +205,7 @@ def handoff(request):
 
 
 def context(request):
-    return {"barber_ui": getattr(request, "barber_host", False) or is_barber_request(request),
+    tattoo = getattr(request, "tattoo_host", False) or is_tattoo_request(request)
+    return {"barber_ui": tattoo or getattr(request, "barber_host", False) or is_barber_request(request),
+            "tattoo_ui": tattoo,
             "odonto_ui": getattr(request, "odonto_host", False) or is_odonto_request(request)}

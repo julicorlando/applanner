@@ -10,6 +10,7 @@
       <p>{{ tenant.public_subheadline|default:tenant.description|default:"Escolha o serviço, o profissional e o horário em menos de 1 minuto." }}</p>
       {% endif %}
       <div class="bxp-cta">
+        {% if tattoo_quotes_enabled %}<a class="bxp-btn is-red" href="{% url 'tattoo-quote-request' public_slug %}?unit={{ selected_unit.pk }}{% if selected_professional %}&amp;tatuador={{ selected_professional.pk }}{% endif %}">Pedir orçamento</a>{% endif %}
         {% if tenant.public_booking_enabled %}<a class="bxp-btn is-light" href="#agendar">{% include "barber_ui/icon.html" with icon="calendar" size=18 %}{{ tenant.public_cta_label|default:"Agendar agora" }}</a>{% endif %}
         {% if selected_unit.whatsapp %}<a class="bxp-btn is-wa" href="https://wa.me/55{{ selected_unit.whatsapp|cut:' '|cut:'-'|cut:'('|cut:')' }}" target="_blank" rel="noopener">{% include "barber_ui/icon.html" with icon="whats" size=18 %}Falar no WhatsApp</a>{% endif %}
       </div>

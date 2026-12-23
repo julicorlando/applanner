@@ -2,6 +2,8 @@ import unicodedata
 
 from django.core.exceptions import PermissionDenied
 
+from core.barber_reception import TATTOO_WORDS, is_tattoo_business
+
 from .entitlements import active_subscription, module_enabled
 from .models import TenantModule
 
@@ -9,7 +11,8 @@ from .models import TenantModule
 def segment_enabled(tenant, segment):
     category=unicodedata.normalize("NFKD", tenant.category or "").encode("ascii", "ignore").decode().lower()
     aliases={
-        "barbearia": ("barber", "barbear", "salao", "cabel"),
+        "barbearia": ("barber", "barbear", "salao", "cabel", *TATTOO_WORDS),
+        "tatuagem": TATTOO_WORDS,
         "arena": ("arena", "esport", "quadra"),
         "auto": ("auto", "lava", "detailing", "veicul"),
         "saude": ("saude", "clinic", "odonto", "dent", "fisioterap"),
@@ -18,7 +21,10 @@ def segment_enabled(tenant, segment):
         return False
     subscription=active_subscription(tenant)
     if subscription and "segments" in (subscription.plan.features or {}):
-        if segment not in subscription.plan.features["segments"]:
+        allowed=set(subscription.plan.features["segments"])
+        if segment=="barbearia" and "tatuagem" in allowed and is_tattoo_business(tenant):
+            allowed.add("barbearia")  # o estúdio usa a mesma fila, comandas e comissões
+        if segment not in allowed:
             # Uma liberação explícita pelo Master prevalece sobre o catálogo do plano.
             if segment!="arena" or not TenantModule.objects.filter(
                 tenant=tenant,module__slug="sports_courts",module__active=True,enabled=True

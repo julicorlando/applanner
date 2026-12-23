@@ -41,7 +41,7 @@ class PlanMasterForm(forms.ModelForm):
         help_text="Renovações: aviso por e-mail e no sistema, com pelo menos 30 dias de antecedência. Promoções contratadas são preservadas até seu término. Nenhuma cobrança já emitida é alterada.")
 
     segments=forms.MultipleChoiceField(
-        choices=[("barbearia","Barbearia e salão"),("auto","Automotivo e lava-jato"),
+        choices=[("barbearia","Barbearia e salão"),("tatuagem","Estúdio de tatuagem"),("auto","Automotivo e lava-jato"),
                  ("arena","Arena e quadras"),("saude","Clínica e saúde")],
         widget=forms.CheckboxSelectMultiple,required=False,label="Segmentos incluídos no plano",
     )
