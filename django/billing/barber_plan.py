@@ -5,6 +5,10 @@ from .models import Module, TenantModuleAddon
 
 BARBER_PLAN_SLUG = "segment-barbearia-salao"
 BARBER_CATEGORIES = {"barbearia", "salao"}
+TATTOO_PLAN_SLUG = "segment-tatuagem"
+# Planos com uma unidade incluída e cobrança por filial, e o plano de cada categoria.
+UNIT_PLAN_SLUGS = {BARBER_PLAN_SLUG, TATTOO_PLAN_SLUG}
+CATEGORY_PLANS = {"barbearia": BARBER_PLAN_SLUG, "salao": BARBER_PLAN_SLUG, "tatuagem": TATTOO_PLAN_SLUG}
 BARBER_MODULES = (
     "finance", "products", "stock", "packages", "loyalty", "waitlist",
     "behavior", "whatsapp",

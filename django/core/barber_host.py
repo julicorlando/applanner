@@ -1,9 +1,11 @@
-"""Barbearias e salões usam o mesmo sistema no subdomínio BARBER_HOST.
+"""Barbearias e salões usam o mesmo sistema no subdomínio BARBER_HOST e os
+estúdios de tatuagem no TATTOO_HOST, com as mesmas regras.
 
 * Usuários de empresas da categoria barbearia/salão são levados ao BARBER_HOST
   logo depois do login (ou em qualquer acesso pelo domínio principal).
-* Usuários das demais categorias (odontologia, fisioterapia...) que abrirem o
-  BARBER_HOST voltam ao domínio principal.
+* Usuários das demais categorias (odontologia, fisioterapia...) que abrirem um
+  desses subdomínios voltam ao domínio principal.
+* TATTOO_ALIAS_HOSTS (ex.: a outra grafia, tattoo.) só redirecionam ao TATTOO_HOST.
 * A sessão não é compartilhada entre os domínios: a passagem usa um token
   assinado, de uso único e válido por poucos segundos. A sessão de origem é
   encerrada para que sair em um domínio não deixe o outro aberto.
@@ -18,11 +20,11 @@ from django.conf import settings
 from django.contrib.auth import get_user_model, login, logout
 from django.core import signing
 from django.core.cache import cache
-from django.http import HttpResponseBadRequest, HttpResponseRedirect
+from django.http import HttpResponseBadRequest, HttpResponsePermanentRedirect, HttpResponseRedirect
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.cache import never_cache
 
-from .barber_reception import is_barber_business
+from .barber_reception import is_barber_business, is_tattoo_business
 
 HANDOFF_SALT = "applanner.barber-host.handoff"
 HANDOFF_MAX_AGE = 90
@@ -44,12 +46,29 @@ def barber_host():
     return (getattr(settings, "BARBER_HOST", "") or "").lower()
 
 
+def tattoo_host():
+    return (getattr(settings, "TATTOO_HOST", "") or "").lower()
+
+
 def main_host():
     return (getattr(settings, "MAIN_HOST", "") or "").lower()
 
 
 def is_barber_request(request):
     return bool(barber_host()) and _host(request) == barber_host()
+
+
+def is_tattoo_request(request):
+    return bool(tattoo_host()) and _host(request) == tattoo_host()
+
+
+def home_host(tenant):
+    """Domínio em que a empresa trabalha; um subdomínio não configurado equivale ao principal."""
+    if is_tattoo_business(tenant):
+        return tattoo_host() or main_host()
+    if is_barber_business(tenant):
+        return barber_host() or main_host()
+    return main_host()
 
 
 def _scheme(request):
@@ -82,11 +101,11 @@ def _handoff_redirect(request, target_host):
     return HttpResponseRedirect(_url(request, target_host, HANDOFF_PATH + "?" + urlencode({"t": token, "next": next_path})))
 
 
-def _public_slug_is_beauty(slug):
+def _public_slug_host(slug):
     from django.db.models import Q
     from tenants.models import Tenant
     tenant = Tenant.objects.filter(Q(public_slug=slug) | Q(slug=slug), deleted_at__isnull=True).only("category").first()
-    return None if tenant is None else is_barber_business(tenant)
+    return None if tenant is None else home_host(tenant)
 
 
 class BarberHostMiddleware:
@@ -94,41 +113,43 @@ class BarberHostMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
-        request.barber_host = is_barber_request(request)
+        request.tattoo_host = is_tattoo_request(request)
+        # O estúdio usa o mesmo layout da barbearia, com tema próprio por cima.
+        request.barber_host = request.tattoo_host or is_barber_request(request)
         response = self._route(request)
         return response or self.get_response(request)
 
     def _route(self, request):
-        barber, main = barber_host(), main_host()
-        if not barber or not main or request.method not in ("GET", "HEAD"):
+        main = main_host()
+        segment_hosts = {host for host in (barber_host(), tattoo_host()) if host}
+        if not main or not segment_hosts or request.method not in ("GET", "HEAD"):
             return None
         host = _host(request)
-        if host not in (barber, main):
+        if tattoo_host() and host in getattr(settings, "TATTOO_ALIAS_HOSTS", ()) and host != tattoo_host():
+            if request.path == "/healthz/":
+                return None
+            return HttpResponsePermanentRedirect(_url(request, tattoo_host(), request.get_full_path()))
+        if host != main and host not in segment_hosts:
             return None  # domínios personalizados das empresas não mudam
         path = request.path
-        on_barber = host == barber
         match = PUBLIC_PAGE.match(path)
         if match:
-            beauty = _public_slug_is_beauty(match.group("slug"))
-            if beauty is True and not on_barber:
-                return HttpResponseRedirect(_url(request, barber, request.get_full_path()))
-            if beauty is False and on_barber:
-                return HttpResponseRedirect(_url(request, main, request.get_full_path()))
+            target = _public_slug_host(match.group("slug"))
+            if target and target != host:
+                return HttpResponseRedirect(_url(request, target, request.get_full_path()))
             return None
         if path.startswith(SKIP_PREFIXES):
             return None
         user = getattr(request, "user", None)
         if not user or not user.is_authenticated:
-            if on_barber and path == "/":
+            if barber_host() and host == barber_host() and path == "/":
                 return HttpResponseRedirect("/account/login/")
             return None
         if user.is_superuser or not user.tenant_id:
             return None
-        beauty = is_barber_business(user.tenant)
-        if beauty and not on_barber:
-            return _handoff_redirect(request, barber)
-        if not beauty and on_barber:
-            return _handoff_redirect(request, main)
+        target = home_host(user.tenant)
+        if target != host:
+            return _handoff_redirect(request, target)
         return None
 
 
@@ -161,4 +182,6 @@ def handoff(request):
 
 
 def context(request):
-    return {"barber_ui": getattr(request, "barber_host", False) or is_barber_request(request)}
+    tattoo = getattr(request, "tattoo_host", False) or is_tattoo_request(request)
+    return {"barber_ui": tattoo or getattr(request, "barber_host", False) or is_barber_request(request),
+            "tattoo_ui": tattoo}

@@ -27,7 +27,7 @@ class PublicSalesTests(TestCase):
         tenant=Tenant.objects.create(name="Cliente antigo",slug="cliente-antigo",category="arena")
         Subscription.objects.create(tenant=tenant,plan=old,started_at=timezone.now(),status=Subscription.Status.ACTIVE)
         call_command("seed_sales_plans",verbosity=0)
-        self.assertEqual(Plan.objects.filter(public_visible=True).count(),3)
+        self.assertEqual(Plan.objects.filter(public_visible=True).count(),4)
         self.assertFalse(Plan.objects.get(pk=old.pk).public_visible)
         self.assertEqual(Subscription.objects.get(tenant=tenant).plan_id,old.pk)
         arena=Plan.objects.get(slug="segment-arena")
@@ -40,7 +40,7 @@ class PublicSalesTests(TestCase):
         call_command("seed_sales_plans",verbosity=0)
         arena.refresh_from_db()
         self.assertEqual(arena.monthly_price,42)
-        self.assertEqual(Plan.objects.filter(slug__startswith="segment-").count(),4)
+        self.assertEqual(Plan.objects.filter(slug__startswith="segment-").count(),5)
         self.assertContains(self.client.get(reverse("home")),"Começar teste grátis")
         self.assertNotContains(self.client.get(reverse("billing-plans")),"Médico / Clínica")
         from contenthub.models import PlatformHomepage

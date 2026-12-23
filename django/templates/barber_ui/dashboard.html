@@ -17,7 +17,7 @@
       <div class="bx-kpi-v">R$ {{ bx_revenue_today|floatformat:"2g" }}</div>
       {% if bx_revenue_delta is not None %}<div class="bx-kpi-d {% if bx_revenue_delta >= 0 %}is-up{% else %}is-down{% endif %}">{% if bx_revenue_delta >= 0 %}▲{% else %}▼{% endif %} {{ bx_revenue_delta }}% vs. mesmo dia da semana passada</div>{% else %}<div class="bx-kpi-d">Recebimentos lançados hoje</div>{% endif %}</article>
     {% endif %}
-    <article class="bx-card bx-kpi"><div class="bx-kpi-top">Atendimentos<span class="bx-kpi-ico">{% include "barber_ui/icon.html" with icon="scissors" size=17 %}</span></div>
+    <article class="bx-card bx-kpi"><div class="bx-kpi-top">Atendimentos<span class="bx-kpi-ico">{% include "barber_ui/icon.html" with icon=tattoo_ui|yesno:"needle,scissors" size=17 %}</span></div>
       <div class="bx-kpi-v">{{ bx_done }} <small>de {{ bx_total }}</small></div><div class="bx-kpi-d">{{ bx_remaining }} ainda hoje{% if bx_in_chair %} · {{ bx_in_chair }} em atendimento{% endif %}</div></article>
     {% if can_manage_finance or reception_mode %}
     <article class="bx-card bx-kpi"><div class="bx-kpi-top">Ticket médio<span class="bx-kpi-ico is-blue">{% include "barber_ui/icon.html" with icon="receipt" size=17 %}</span></div>
@@ -52,6 +52,7 @@
       <section class="bx-card bx-box" aria-labelledby="bx-short">
         <h2 id="bx-short">Atalhos</h2>
         <nav class="bx-shortcuts">
+          {% if tattoo_ui %}<a href="{% url 'tattoo-quotes' %}">{% include "barber_ui/icon.html" with icon="note" size=17 %}Orçamentos</a>{% endif %}
           <a href="{% url 'operation-today' %}">{% include "barber_ui/icon.html" with icon="clock" size=17 %}Atendimentos de hoje</a>
           <a href="{% url 'portal-resource-list' 'agenda' 'clientes' %}">{% include "barber_ui/icon.html" with icon="users" size=17 %}Clientes</a>
           {% if can_manage_finance or can_sell_products %}<a href="{% url 'finance-pos' %}">{% include "barber_ui/icon.html" with icon="cash" size=17 %}Vender (PDV)</a>{% endif %}

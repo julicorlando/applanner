@@ -34,6 +34,7 @@
 
 <div class="public-tabs-shell">    <nav class="public-cover-links public-section-tabs" aria-label="Conteúdo do estabelecimento">
       {% if tenant.public_booking_enabled %}<a href="#agendar">Agendar</a>{% endif %}
+      {% if tattoo_portfolio %}<a href="#portfolio">Portfólio</a>{% endif %}
       {% if segment == 'arena' and courts %}<a href="#quadras">Quadras</a>{% endif %}
       {% if segment != 'arena' and services %}<a href="#servicos">Serviços</a>{% endif %}
       {% if segment != 'arena' and professionals and not selected_professional %}<a href="#profissionais">Profissionais</a>{% endif %}
@@ -44,6 +45,7 @@
       {% if reviews %}<a href="#avaliacoes">Avaliações</a>{% endif %}
       {% if units %}<a href="#unidades">Local e horários</a>{% endif %}
     </nav></div>
+{% if tattoo_studio %}{% include "tattoo/public_sections.html" %}{% endif %}
 {% if selected_unit %}
 <section class="shell public-location-summary" aria-label="Unidade do agendamento">
   <div><span class="eyebrow">UNIDADE SELECIONADA</span><strong>{{ selected_unit.name }}</strong>{% if selected_unit.address or selected_unit.city %}<span class="public-location-address">{{ selected_unit.address }} {{ selected_unit.address_number }}{% if selected_unit.city %} · {{ selected_unit.city }}/{{ selected_unit.state }}{% endif %}</span>{% endif %}</div>

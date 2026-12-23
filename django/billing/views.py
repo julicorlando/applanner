@@ -22,8 +22,8 @@ from .models import Module,ModuleRequest,Plan,Subscription,SubscriptionHistory,T
 from .payment_services import create_platform_subscription,create_platform_pix_charge,platform_provider
 from .module_services import cancel_module_addon,module_monthly_price,request_module
 from .barber_plan import (
-    ADDITIONAL_UNIT_MONTHLY_PRICE, ADDITIONAL_UNIT_PRICE_KEY, BARBER_CATEGORIES,
-    BARBER_PLAN_SLUG, included_unit_pricing, start_barber_unit_billing,
+    ADDITIONAL_UNIT_MONTHLY_PRICE, ADDITIONAL_UNIT_PRICE_KEY, CATEGORY_PLANS,
+    TATTOO_PLAN_SLUG, UNIT_PLAN_SLUGS, included_unit_pricing, start_barber_unit_billing,
 )
 from commercial.models import Proposal
 from applanner.transactional_email import account_values,queue_email
@@ -47,7 +47,7 @@ def _unique_slug(name):
     return slug
 
 
-SEGMENT_CATEGORIES={"barbearia":{"barbearia","salao"},"arena":{"arena"},"auto":{"auto"},"saude":{"clinica"},"fisioterapia":{"clinica"},"physiotherapy":{"clinica"}}
+SEGMENT_CATEGORIES={"barbearia":{"barbearia","salao"},"tatuagem":{"tatuagem"},"arena":{"arena"},"auto":{"auto"},"saude":{"clinica"},"fisioterapia":{"clinica"},"physiotherapy":{"clinica"}}
 
 
 def is_physiotherapy_plan(plan):
@@ -88,7 +88,7 @@ class SignupForm(forms.Form):
         help_text="Usaremos o CEP para posicionar sua unidade no Explorar e mostrar sua empresa para clientes próximos.")
     category=forms.CharField(max_length=60,label="Segmento",widget=forms.Select(choices=[
         ("","Selecione"),("barbearia","Barbearia"),("salao","Salão de beleza"),
-        ("estetica","Estética"),("auto","Lava-jato e automotivo"),
+        ("tatuagem","Estúdio de tatuagem"),("estetica","Estética"),("auto","Lava-jato e automotivo"),
         ("arena","Arena e quadras"),
         ("servicos","Outros serviços"),
     ]))
@@ -185,14 +185,16 @@ class SignupForm(forms.Form):
                 ).exists()
             ):
                 self.add_error("category","O segmento Médico / Clínica ainda não está disponível.")
-        if plan and category in BARBER_CATEGORIES:
-            if plan.slug == BARBER_PLAN_SLUG:
+        if plan and category in CATEGORY_PLANS:
+            expected = CATEGORY_PLANS[category]
+            label = "Estúdio de Tatuagem" if expected == TATTOO_PLAN_SLUG else "Barbearia / Salão"
+            if plan.slug == expected:
                 if not Module.objects.filter(slug="multiunit", active=True, per_unit_billing=True).exists():
-                    self.add_error("plan", "O plano Barbearia / Salão está temporariamente indisponível.")
-            elif not token and self.fields["plan"].queryset.filter(slug=BARBER_PLAN_SLUG).exists():
-                self.add_error("plan", "Selecione Barbearia / Salão para conferir as condições e continuar.")
+                    self.add_error("plan", f"O plano {label} está temporariamente indisponível.")
+            elif not token and self.fields["plan"].queryset.filter(slug=expected).exists():
+                self.add_error("plan", f"Selecione {label} para conferir as condições e continuar.")
         if plan and category:
-            segment={"barbearia":"barbearia","salao":"barbearia","auto":"auto",
+            segment={"barbearia":"barbearia","salao":"barbearia","tatuagem":"tatuagem","auto":"auto",
                      "arena":"arena","clinica":"saude"}.get(category)
             if "segments" in (plan.features or {}) and segment not in plan.features["segments"] and not (
                 segment=="saude" and (is_physiotherapy_plan(plan) or bool(set(plan.features["segments"]) & {"fisioterapia","physiotherapy"}))
@@ -301,8 +303,8 @@ def signup(request):
     from .commercial_pricing import offer,quote_payload
     from django.core import signing
     plan_conditions=[{"id":str(plan.pk),"name":plan.name,"days":plan.trial_days,"withoutCard":plan.trial_without_card,
-        "barber_plan": plan.slug == BARBER_PLAN_SLUG,
-        "additional_unit_monthly_price": ADDITIONAL_UNIT_MONTHLY_PRICE if plan.slug == BARBER_PLAN_SLUG else None,
+        "barber_plan": plan.slug in UNIT_PLAN_SLUGS,
+        "additional_unit_monthly_price": ADDITIONAL_UNIT_MONTHLY_PRICE if plan.slug in UNIT_PLAN_SLUGS else None,
         "included_units":(plan.features or {}).get("units",1),"included_professionals":"Não se aplica" if "arena" in (plan.features or {}).get("segments",[]) else (plan.features or {}).get("professionals"),
         "quotes":{cycle:signing.dumps(quote_payload(plan,cycle),salt="subscription-offer") for cycle,_ in Subscription.BillingCycle.choices},
         "offers":{cycle:{"amount":str(offer(plan,cycle)["amount"]),"regular":str(offer(plan,cycle)["regular"]),"months":offer(plan,cycle)["promotion_months"],"saving":str(offer(plan,cycle)["saving"])} for cycle,_ in Subscription.BillingCycle.choices},
@@ -364,7 +366,7 @@ def signup(request):
                 "base": str(contracted), "regular_base": str(regular), "cycle": cycle,
                 "promotion_months": selected_offer["promotion_months"], "features": plan.features,
             }
-            if plan.slug == BARBER_PLAN_SLUG and data["category"] in BARBER_CATEGORIES:
+            if CATEGORY_PLANS.get(data["category"]) == plan.slug:
                 snapshot[ADDITIONAL_UNIT_PRICE_KEY] = ADDITIONAL_UNIT_MONTHLY_PRICE
             subscription=Subscription.objects.create(
                 tenant=tenant,plan=plan,billing_cycle=cycle,

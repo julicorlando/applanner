@@ -1,0 +1,19 @@
+{% extends "tattoo/base_public.html" %}
+{% block title %}Meu orçamento · {{ tenant.name }}{% endblock %}
+{% block content %}<div class="tt-wrap tt-narrow">
+<header class="tt-page-head">{% if quote.status == "new" %}<h1>Pedido enviado</h1><p>{{ tenant.name }} vai analisar sua ideia. A resposta aparece nesta página, então guarde este link.</p>
+{% elif quote.status == "answered" %}<h1>Seu orçamento chegou</h1><p>Confira os valores e responda ao estúdio.</p>
+{% elif quote.status == "accepted" %}<h1>Orçamento aceito</h1><p>Agora o estúdio combina com você o dia da sessão.</p>
+{% elif quote.status == "scheduled" %}<h1>Sessão marcada</h1><p>Chegue descansado e bem alimentado.</p>
+{% else %}<h1>Orçamento encerrado</h1><p>Mudou de ideia? É só pedir outro orçamento.</p>{% endif %}</header>
+{% if appointments %}<section class="tt-card"><h2>Suas sessões</h2>{% for item in appointments %}<div class="tt-session"><b>{{ item.starts_at|date:"d/m" }}</b><div>{{ item.starts_at|date:"l"|capfirst }}, {{ item.starts_at|time:"H:i" }}<small>com {{ item.professional.name }}{% if item.unit %} · {{ item.unit.name }}{% endif %}</small></div></div>{% endfor %}</section>{% endif %}
+{% if health_form %}<section class="tt-card is-call"><h2>Falta sua ficha</h2><p>Responda às perguntas de saúde e assine o termo antes da sessão.</p><a class="tt-btn is-primary" href="{% url 'tattoo-health-public' slug health_form.token %}">Preencher ficha</a></section>{% endif %}
+{% if quote.price %}<section class="tt-card tt-price-card"><div class="tt-price"><small>Valor total</small><strong>R$ {{ quote.price|floatformat:"2g" }}</strong></div>
+<dl class="tt-facts"><div><dt>Tatuador</dt><dd>{{ quote.professional.name|default:"A definir" }}</dd></div><div><dt>Sessões</dt><dd>{{ quote.sessions }}</dd></div><div><dt>Cada sessão</dt><dd>{{ quote.session_minutes }} min</dd></div>{% if quote.deposit %}<div><dt>Sinal</dt><dd>R$ {{ quote.deposit|floatformat:"2g" }}{% if quote.deposit_received_at %} · recebido{% endif %}</dd></div>{% endif %}</dl>
+{% if quote.reply %}<blockquote class="tt-reply">{{ quote.reply|linebreaksbr }}</blockquote>{% endif %}
+{% if quote.status == "answered" %}<form method="post" class="tt-actions">{% csrf_token %}<button class="tt-btn is-primary" name="action" value="accept">Aceitar orçamento</button><button class="tt-btn" name="action" value="decline">Não vou fazer</button></form>{% endif %}
+{% if quote.deposit and not quote.deposit_received_at and quote.status == "accepted" %}<p class="tt-note">O sinal é combinado diretamente com o estúdio.</p>{% endif %}</section>{% endif %}
+<section class="tt-card"><h2>Seu pedido</h2><p>{{ quote.idea|linebreaksbr }}</p><dl class="tt-facts"><div><dt>Local</dt><dd>{{ quote.body_area }}</dd></div><div><dt>Tamanho</dt><dd>{{ quote.get_size_display }}</dd></div><div><dt>Estilo</dt><dd>{{ quote.get_style_display }}</dd></div><div><dt>Cor</dt><dd>{{ quote.get_color_display }}</dd></div></dl></section>
+{% if aftercare %}<section class="tt-card"><h2>Cuidados depois da sessão</h2><ul class="tt-list">{% for line in aftercare.splitlines %}{% if line.strip %}<li>{{ line }}</li>{% endif %}{% endfor %}</ul></section>{% endif %}
+{% if whatsapp %}<a class="tt-btn is-wa" href="{{ whatsapp }}" target="_blank" rel="noopener">Falar com o estúdio no WhatsApp</a>{% endif %}
+</div>{% endblock %}

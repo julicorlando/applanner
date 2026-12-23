@@ -10,7 +10,7 @@ class SubscriptionAccessMiddleware:
     PAYMENT_NAMES={'billing-plan-hub','billing-fiscal-profile','billing-nfe-download','billing-nfe-request','billing-subscription-status','billing-subscription-checkout','billing-subscription-pix','billing-subscription-cancel','billing-account-deletion','billing-subscription-payment-method','billing-subscription-pix-refresh'}
     AUTH_NAMES={'accounts:login','accounts:logout','accounts:two-factor-challenge','accounts:change-password',
                 'accounts:password-reset-request','accounts:password-reset-confirm'}
-    PUBLIC_NAMES={'tenant-short-link','professional-short-link','tenant-public','professional-public','public-availability','public-booking','public-waitlist','public-arena-slots','public-arena-book'}
+    PUBLIC_NAMES={'tenant-short-link','professional-short-link','tenant-public','professional-public','tattoo-quote-request','public-availability','public-booking','public-waitlist','public-arena-slots','public-arena-book'}
 
     def __init__(self,get_response):
         self.get_response=get_response

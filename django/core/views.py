@@ -367,7 +367,22 @@ def _public_tenant_context(tenant,professional=None,selected_unit=None):
         "arena":("RESERVA NA ARENA","Escolha a atividade e um horário disponível.","Atividade"),
         "barbearia":("AGENDAMENTO NA BARBEARIA","Escolha o serviço e o profissional para seu atendimento.","Serviço")}
     from .public_identity import verification_status
+    from .barber_reception import is_tattoo_business
+    tattoo_studio=is_tattoo_business(tenant)
+    tattoo_portfolio=[]
+    tattoo_quotes_enabled=False
+    if tattoo_studio:
+        from tattoo.models import PortfolioItem,StudioSettings
+        tattoo_quotes_enabled=StudioSettings.for_tenant(tenant).quotes_enabled
+        wording["barbearia"]=("AGENDAMENTO NO ESTÚDIO","Escolha o tipo de sessão e o tatuador.","Sessão")
+        tattoo_portfolio=PortfolioItem.objects.filter(tenant=tenant,active=True).select_related("professional")
+        if professional:
+            tattoo_portfolio=tattoo_portfolio.filter(professional=professional)
+        tattoo_portfolio=tattoo_portfolio[:18]
     return {
+        # A página do estúdio usa o tema próprio também em domínio personalizado.
+        **({"tattoo_ui":True,"barber_ui":True} if tattoo_studio else {}),
+        "tattoo_studio":tattoo_studio,"tattoo_portfolio":tattoo_portfolio,"tattoo_quotes_enabled":tattoo_quotes_enabled,
         "company_verified":verification_status(tenant)["verified"],
         "public_today":tenant_today.isoformat(),
         "tenant":tenant,"services":services,"professionals":professionals,"units":units,
@@ -441,13 +456,20 @@ def home(request):
     if getattr(request,"tenant",None):
         return tenant_public(request)
     from billing.models import Plan
+    if getattr(request,"tattoo_host",False):
+        from billing.barber_plan import TATTOO_PLAN_SLUG
+        from django.urls import reverse
+        plan=Plan.objects.filter(slug=TATTOO_PLAN_SLUG,active=True,public_visible=True).first()
+        return render(request,"tattoo/landing.html",{"plan":plan,
+            "signup_url":f"{reverse('billing-signup')}?plan={plan.pk}" if plan else reverse("billing-plans")})
     from contenthub.models import BlogPost,FAQItem,PlatformHomepage
     platform=PlatformHomepage.objects.order_by("pk").first()
     medical_visible=bool(platform and platform.medical_segment_visible)
     plans_qs=Plan.objects.filter(active=True,public_visible=True,is_custom=False)
     if not medical_visible:
         plans_qs=plans_qs.exclude(slug="segment-medico")
-    plans=plans_qs.order_by("sort_order","name")[:4]
+    from billing.barber_plan import TATTOO_PLAN_SLUG
+    plans=plans_qs.exclude(slug=TATTOO_PLAN_SLUG).order_by("sort_order","name")[:4]  # vitrine própria no domínio tattoo
     medical_plan=(Plan.objects.filter(slug="segment-medico").first() if medical_visible else None)
     posts=BlogPost.objects.filter(status=BlogPost.Status.PUBLISHED).order_by("-featured","-published_at","-created_at")[:3]
     faqs=FAQItem.objects.filter(active=True).order_by("sort_order","id")[:24]

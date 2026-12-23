@@ -8,14 +8,14 @@
   <link rel="apple-touch-icon" sizes="180x180" href="{% url 'web-app-icon' 180 %}?v={{ platform_branding.updated_at|date:'U'|default:'1' }}">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="ApPlanner">
+  <meta name="apple-mobile-web-app-title" content="{% if tattoo_ui %}ApPlanner Tattoo{% else %}ApPlanner{% endif %}">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="theme-color" content="#f8fafc">
   <link rel="preload" href="{% static 'fonts/inter-latin-variable.woff2' %}" as="font" type="font/woff2" crossorigin>
   <script src="{% static 'js/theme.js' %}"></script>
   <title>{% block title %}ApPlanner{% endblock %}</title>
   <meta name="description" content="{% block description %}Agenda, operação, pagamentos e relacionamento em uma plataforma preparada para o seu negócio.{% endblock %}">
-  {% if platform_branding.favicon %}<link rel="icon" href="{% url 'public-platform-favicon' %}?v={{ platform_branding.updated_at|date:'U' }}">{% else %}<link rel="icon" type="image/png" href="{% static 'images/applanner-logo.png' %}">{% endif %}
+  {% if tattoo_ui %}<link rel="icon" type="image/svg+xml" href="{% static 'tattoo/icon.svg' %}">{% elif platform_branding.favicon %}<link rel="icon" href="{% url 'public-platform-favicon' %}?v={{ platform_branding.updated_at|date:'U' }}">{% else %}<link rel="icon" type="image/png" href="{% static 'images/applanner-logo.png' %}">{% endif %}
   <link rel="stylesheet" href="{% static 'css/app.css' %}">
   <link rel="stylesheet" href="{% static 'css/refresh.css' %}">
   <link rel="stylesheet" href="{% static 'css/nightfall.css' %}">
@@ -38,15 +38,17 @@
 <link rel="stylesheet" href="{% static 'css/responsive.css' %}"><link rel="stylesheet" href="{% static 'css/clinicextras.css' %}"><script src="{% static 'js/responsive.js' %}" defer></script><link rel="stylesheet" href="{% static 'css/patient-suggest.css' %}">{% if request.user.is_authenticated and request.user.tenant_id %}<script src="{% static 'js/patient-suggest.js' %}?v=20261204" data-url="{% url 'patient-suggestions' %}" defer></script>{% endif %}
 {% if physio_workspace %}<link rel="stylesheet" href="{% static 'healthcare/assessment.css' %}"><link rel="stylesheet" href="{% static 'healthcare/physio-workspace.css' %}">{% if dental_workspace %}<link rel="stylesheet" href="{% static 'healthcare/dental-workspace.css' %}"><link rel="stylesheet" href="{% static 'healthcare/dental-design.css' %}">{% endif %}{% endif %}
 {% if barber_ui %}<link rel="stylesheet" href="{% static 'css/barber-ui.css' %}?v=20261219">{% endif %}
+{% if tattoo_ui %}<link rel="stylesheet" href="{% static 'css/tattoo-ui.css' %}?v=20261223">{% endif %}
 </head>
-<body class="adaptive-ui {% if barber_ui %}barber-ui{% if workspace_groups %} bx-app{% endif %} {% endif %}{% if barber_workspace %}barber-workspace{% endif %} {% if workspace_groups %}has-workspace{% endif %} {% if simple_mode %}simple-mode{% endif %} {% if physio_workspace %}physio-page physio-reference physio-workspace{% if dental_workspace %} dental-workspace{% endif %}{% endif %} {% block body_class %}{% endblock %}">
+<body class="adaptive-ui {% if tattoo_ui %}tattoo-ui {% endif %}{% if barber_ui %}barber-ui{% if workspace_groups %} bx-app{% endif %} {% endif %}{% if barber_workspace %}barber-workspace{% endif %} {% if workspace_groups %}has-workspace{% endif %} {% if simple_mode %}simple-mode{% endif %} {% if physio_workspace %}physio-page physio-reference physio-workspace{% if dental_workspace %} dental-workspace{% endif %}{% endif %} {% block body_class %}{% endblock %}">
 {% if workspace_groups and not physio_workspace %}<script>try{if(localStorage.getItem("applanner.menu.collapsed")==="1")document.body.classList.add("workspace-collapsed")}catch(e){}</script>{% endif %}
 {% if clinical_homologation %}<div role="status" style="padding:12px;background:#fef3c7;color:#78350f;text-align:center;font-weight:650">HOMOLOGAÇÃO · somente dados fictícios · pagamentos apenas em sandbox</div>{% endif %}
 
   <a class="skip-link" href="#conteudo">Ir para o conteúdo</a>
   {% block header %}{% if physio_workspace %}{% include 'healthcare/physio_topbar.html' %}{% elif barber_ui and workspace_groups %}{% include "barber_ui/topbar.html" %}{% elif not workspace_groups %}<header class="topbar">
     <a class="brand" href="/" aria-label="ApPlanner início">
-      {% if platform_branding.logo_light or platform_branding.logo_dark %}
+      {% if tattoo_ui %}<img class="platform-logo platform-logo-tattoo brand-theme-light" src="{% static 'tattoo/logo-light.svg' %}" alt="ApPlanner Tattoo"><img class="platform-logo platform-logo-tattoo brand-theme-dark" src="{% static 'tattoo/logo-dark.svg' %}" alt="ApPlanner Tattoo">
+      {% elif platform_branding.logo_light or platform_branding.logo_dark %}
         <img class="platform-logo platform-logo-custom brand-theme-light" src="{% url 'public-platform-logo' %}?theme=light&amp;v={{ platform_branding.updated_at|date:'U' }}" alt="ApPlanner">
         <img class="platform-logo platform-logo-custom brand-theme-dark" src="{% url 'public-platform-logo' %}?theme=dark&amp;v={{ platform_branding.updated_at|date:'U' }}" alt="ApPlanner">
       {% elif platform_branding.logo %}<img class="platform-logo platform-logo-custom" src="{% url 'public-platform-logo' %}" alt="ApPlanner">{% else %}<img class="platform-logo platform-logo-official" src="{% static 'images/applanner-logo.png' %}" alt="ApPlanner">{% endif %}
