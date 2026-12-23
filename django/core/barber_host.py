@@ -2,7 +2,7 @@
 
 * Barbearias e salões: BARBER_HOST (ex.: barber.applanner.com.br).
 * Odontologia: ODONTO_HOST (ex.: odonto.applanner.com.br).
-* Estúdios de tatuagem: TATTOO_HOST (ex.: tatoo.applanner.com.br); os
+* Estúdios de tatuagem: TATTOO_HOST (ex.: tattoo.applanner.com.br); os
   TATTOO_ALIAS_HOSTS (outra grafia, tattoo.) só redirecionam para ele.
 * O login funciona em qualquer um dos domínios: logo depois dele (ou em qualquer
   acesso) o usuário é levado ao domínio do segmento da sua empresa; empresas sem

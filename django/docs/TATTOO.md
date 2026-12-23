@@ -3,9 +3,9 @@
 Vertical para estúdios de tatuagem, no mesmo sistema e banco do ApPlanner, com domínio e visual próprios.
 
 ## Publicar
-1. DNS: criar `tatoo.applanner.com.br` e `tattoo.applanner.com.br` apontando para o servidor do Coolify.
+1. DNS: criar `tattoo.applanner.com.br` e `tatoo.applanner.com.br` apontando para o servidor do Coolify.
 2. Coolify, serviço `web`: adicionar os dois domínios (HTTPS), mantendo os atuais.
-3. Variáveis: `TATTOO_HOST=tatoo.applanner.com.br` e `TATTOO_ALIAS_HOSTS=tattoo.applanner.com.br`.
+3. Variáveis: `TATTOO_HOST=tattoo.applanner.com.br` e `TATTOO_ALIAS_HOSTS=tatoo.applanner.com.br`.
 4. Fazer o deploy. O `bootstrap_application` aplica a migration `tattoo.0001_studio` e cria o plano `segment-tatuagem`.
 5. Conferir o preço do plano em Master > Planos antes de divulgar.
 
