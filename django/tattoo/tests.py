@@ -287,6 +287,7 @@ class PortfolioAndPlanTests(StudioCase):
         call_command("seed_modules", verbosity=0)
         call_command("seed_sales_plans", preserve_existing=True, verbosity=0)
         plan = Plan.objects.get(slug="segment-tatuagem")
+        self.assertEqual(str(plan.monthly_price), "99.90")
         self.client.logout()
         self.assertContains(self.client.get("/", HTTP_HOST=TATTOO), f"?plan={plan.pk}")
         self.assertNotContains(self.client.get("/", HTTP_HOST=MAIN), "Estúdio de Tatuagem")

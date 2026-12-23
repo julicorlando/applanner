@@ -22,7 +22,7 @@ SEGMENT_PLANS = (
      "segment":"saude","modules":("medical_records",),
      "description":"Atendimentos clínicos e prontuários. Em preparação.",
      "features":("Agenda clínica","Prontuários e atendimento"),"active":False},
-    {"slug":TATTOO_PLAN_SLUG,"name":"Estúdio de Tatuagem","price":"29.90",
+    {"slug":TATTOO_PLAN_SLUG,"name":"Estúdio de Tatuagem","price":"99.90",
      "segment":"tatuagem","modules":BARBER_MODULES,
      "description":"Orçamentos com referências, portfólio, ficha de saúde e agenda para tatuadores.",
      "features":("Pedido de orçamento com fotos","Portfólio e página do estúdio","Ficha de saúde e termo assinados pelo celular")},
