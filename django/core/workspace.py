@@ -126,8 +126,8 @@ def navigation(request):
                 ],
             }
         ]
-        if user.tenant_id and is_barber_business(user.tenant):
-            groups[0]["items"].insert(1, link("Assistente IA", reverse("barber-ai"), "scissors"))
+        if user.tenant_id:
+            groups[0]["items"].insert(1, link("Assistente IA", reverse("barber-ai"), "scissors" if is_barber_business(user.tenant) else "chat"))
     else:
         from tenants.models import Tenant
 
@@ -176,6 +176,8 @@ def navigation(request):
                     items.insert(0,link('Assistente IA',reverse('barber-ai'),'scissors'))
                 groups.append({"title": module["title"], "items": items})
             routes = {(m['slug'], r['slug']) for m in available_modules(user, tenant) for r in m['resources']}
+            if groups and tenant and not barber_workspace and not any(i['title'] == 'Assistente IA' for g in groups for i in g['items']):
+                groups[0]['items'].insert(min(1, len(groups[0]['items'])), link('Assistente IA', reverse('barber-ai'), 'chat'))
             if ('agenda', 'agendamentos') in routes or ('arena', 'reservas') in routes:
                 groups[0]['items'].extend([
                     link('Agenda · dia, semana e mês', reverse('operation-calendar'), 'calendar'),

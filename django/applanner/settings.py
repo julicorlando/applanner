@@ -26,12 +26,16 @@ CSRF_TRUSTED_ORIGINS = env.list("DJANGO_CSRF_TRUSTED_ORIGINS", default=[])
 # Barbearias e salões usam o mesmo sistema em um subdomínio próprio, com outro visual.
 BARBER_HOST = env("BARBER_HOST", default="").strip().lower()
 MAIN_HOST = env("APP_MAIN_HOST", default=_public_host or "").strip().lower()
-if BARBER_HOST:
-    if BARBER_HOST not in ALLOWED_HOSTS and "*" not in ALLOWED_HOSTS:
-        ALLOWED_HOSTS.append(BARBER_HOST)
-    _barber_origin = ("http://" if DEBUG else "https://") + BARBER_HOST
-    if _barber_origin not in CSRF_TRUSTED_ORIGINS:
-        CSRF_TRUSTED_ORIGINS.append(_barber_origin)
+# Odontologia também tem subdomínio próprio (vazio = desativado).
+ODONTO_HOST = env("ODONTO_HOST", default="").strip().lower()
+for _segment_host in (BARBER_HOST, ODONTO_HOST):
+    if not _segment_host:
+        continue
+    if _segment_host not in ALLOWED_HOSTS and "*" not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append(_segment_host)
+    _segment_origin = ("http://" if DEBUG else "https://") + _segment_host
+    if _segment_origin not in CSRF_TRUSTED_ORIGINS:
+        CSRF_TRUSTED_ORIGINS.append(_segment_origin)
 
 INSTALLED_APPS = [
     "django.contrib.admin","django.contrib.auth","django.contrib.contenttypes",
@@ -182,3 +186,5 @@ AI_OLLAMA_URL = "" if env("AI_OLLAMA_URL", default="").strip().lower() == "off" 
 AI_OLLAMA_MODEL = env("AI_OLLAMA_MODEL", default="qwen2.5:3b")
 AI_TIMEOUT = env.float("AI_TIMEOUT", default=240.0)
 AI_DEFAULT_MONTHLY_LIMIT = env.int("AI_DEFAULT_MONTHLY_LIMIT", default=200)
+# Cota padrão do Assistente IA por empresa (tokens de entrada + saída por mês); o Master muda por empresa.
+AI_DEFAULT_MONTHLY_TOKENS = env.int("AI_DEFAULT_MONTHLY_TOKENS", default=200000)

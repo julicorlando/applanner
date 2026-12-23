@@ -1,3 +1,4 @@
+from django.views.generic import RedirectView
 from healthcare.drive_views import configuration as clinical_drive_configuration, callback as clinical_drive_callback
 from .global_search import search as global_search
 from communications.mobile_portal import providers
@@ -22,7 +23,8 @@ from operations.monitoring import dashboard as runtime_monitor
 from contenthub.help_views import master_questions as help_questions
 
 urlpatterns=[
-    path("ia-barbearias/", barber_ai_master, name="master-ai"),
+    path("ia/", barber_ai_master, name="master-ai"),
+    path("ia-barbearias/", RedirectView.as_view(pattern_name="master-ai", permanent=False)),
     path("ajuda-perguntas/",help_questions,name="master-help-questions"),
     path("empresas/<int:pk>/backup-clinico/",clinical_drive_configuration,name="master-clinical-drive"),
     path("backup-clinico/google/retorno/",clinical_drive_callback,name="master-clinical-drive-callback"),

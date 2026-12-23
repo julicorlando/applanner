@@ -1,12 +1,17 @@
 {% extends "base.html" %}
 {% load static %}
-{% block title %}Entrar — ApPlanner{% endblock %}
+{% block title %}Entrar — ApPlanner{% if odonto_ui %} Odontologia{% endif %}{% endblock %}
 {% block description %}Acesse sua conta ApPlanner para acompanhar a agenda e a operação do seu estabelecimento.{% endblock %}
 {% block body_class %}experience-page experience-login{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/public-experience.css' %}?v=20261009">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/public-experience.css' %}?v=20261223">{% endblock %}
 {% block content %}
 <section class="shell login-layout">
-  <div class="login-intro experience-intro"><span class="eyebrow">BEM-VINDO AO APPLANNER</span><h1>Sua rotina organizada.<br>Seu próximo passo aqui.</h1><p>Acesse sua conta para acompanhar os horários e continuar de onde parou.</p><ul class="experience-login-benefits"><li>Agenda e atendimentos em um só lugar</li><li>Acesso conforme sua função na equipe</li><li>No computador ou pelo celular</li></ul><a class="experience-text-link" href="{% url 'billing-plans' %}">Ainda não tem conta? Conheça os planos →</a></div>
+  {% if odonto_ui %}<div class="login-intro experience-intro odonto-login-intro">
+    <svg class="odonto-login-mark" width="72" height="80" viewBox="0 0 200 220" aria-hidden="true"><rect x="20" y="44" width="152" height="164" rx="26" fill="none" stroke="currentColor" stroke-width="9"></rect><line x1="24" y1="84" x2="168" y2="84" stroke="currentColor" stroke-width="7"></line><rect x="55" y="18" width="18" height="44" rx="9" fill="#fff" stroke="currentColor" stroke-width="8"></rect><rect x="119" y="18" width="18" height="44" rx="9" fill="#fff" stroke="currentColor" stroke-width="8"></rect><g transform="translate(46 96)"><path d="M30 20 C20 20 14 30 16 42 C18 54 24 60 26 72 C28 84 30 94 36 94 C42 94 42 80 44 72 C46 65 54 65 56 72 C58 80 58 94 64 94 C70 94 72 84 74 72 C76 60 82 54 84 42 C86 30 80 20 70 20 C62 20 58 26 50 26 C42 26 38 20 30 20 Z" fill="#eaf2fd" stroke="#2a74d6" stroke-width="8" stroke-linejoin="round"></path></g><circle cx="182" cy="24" r="13" fill="#2a74d6"></circle></svg>
+    <p class="odonto-login-name"><strong>Ap</strong>Planner <span>Odontologia</span></p>
+    <h1>Sua clínica organizada, da agenda ao prontuário.</h1><p>Entre com o mesmo e-mail e senha de sempre. Também funciona pelo applanner.com.br.</p>
+    <ul class="experience-login-benefits"><li>Agenda, recepção e confirmação pelo WhatsApp</li><li>Odontograma, plano de tratamento e documentos assinados</li><li>Caixa do dia e recebimentos dos tratamentos</li></ul>
+  </div>{% else %}  <div class="login-intro experience-intro"><span class="eyebrow">BEM-VINDO AO APPLANNER</span><h1>Sua rotina organizada.<br>Seu próximo passo aqui.</h1><p>Acesse sua conta para acompanhar os horários e continuar de onde parou.</p><ul class="experience-login-benefits"><li>Agenda e atendimentos em um só lugar</li><li>Acesso conforme sua função na equipe</li><li>No computador ou pelo celular</li></ul><a class="experience-text-link" href="{% url 'billing-plans' %}">Ainda não tem conta? Conheça os planos →</a></div>{% endif %}
   <div class="panel login-card"><span class="eyebrow">ACESSO À SUA CONTA</span><h2>Bem-vindo de volta.</h2><p>Use o e-mail e a senha cadastrados.</p>
     <form method="post" class="portal-form">{% csrf_token %}
       <div class="form-field"><label for="login-email">E-mail</label><input id="login-email" type="email" name="email" autocomplete="username" required autofocus></div>

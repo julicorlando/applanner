@@ -212,7 +212,6 @@ MASTER_RESOURCES={
     "modulos":{"model":"billing.Module","title":"Módulos","fields":["name","slug","description","addon_monthly_price","addon_sellable","per_unit_billing","sort_order","active"],"columns":["name","slug","addon_monthly_price","addon_sellable","active"],"order":"sort_order,name"},
     "solicitacoes-modulos":{"model":"billing.ModuleRequest","title":"Solicitações de módulos","fields":[],"columns":["tenant","module","quantity","quoted_monthly_price","initial_charge_amount","status","created_at"],"order":"-created_at","create":False,"edit":False},
     "equipe-comercial":{"model":"commercial.CommercialProfile","title":"Equipe comercial","fields":["user","commission_percent","max_discount_percent","support_enabled","active"],"columns":["user","commission_percent","max_discount_percent","support_enabled","active"],"order":"user__email"},
-    "comissoes-comerciais":{"model":"commercial.CommercialCommission","title":"Comissões comerciais","fields":["commercial_user","tenant","base_amount","commission_percent","commission_amount","status","hold_until"],"columns":["commercial_user","tenant","commission_amount","status","created_at"],"order":"-created_at"},
     "assinaturas":{"model":"billing.Subscription","title":"Assinaturas","fields":["tenant","plan","billing_cycle","contracted_price","status","started_at","trial_ends_at","next_billing_at","provider_customer_id","provider_subscription_id","provider_environment"],"columns":["tenant","plan","billing_cycle","status","next_billing_at"],"order":"-started_at"},
     "despesas":{"model":"finance.PlatformFinancialTransaction","title":"Despesas da plataforma","fields":["category","description","amount","status","due_at","paid_at","notes","provider_fee_payment"],"columns":["description","amount","status","due_at","paid_at"],"order":"-created_at","special":"platform_expense"},
     "financeiro":{"model":"finance.PlatformFinancialTransaction","title":"Financeiro da plataforma","fields":["category","type","description","amount","status","due_at","paid_at","notes","provider_fee_payment"],"columns":["type","description","amount","status","due_at"],"order":"-created_at","special":"platform_finance"},
@@ -389,23 +388,14 @@ def home(request):
         apps.get_model(cfg["model"]).objects.filter(deleted_at__isnull=True,**({"archived_at__isnull":True} if slug=="empresas" else {})).count()
         if slug in {"usuarios","empresas"} else apps.get_model(cfg["model"]).objects.count()
     )} for slug,cfg in MASTER_RESOURCES.items()]
-    sections=[
-        ("Empresas e pessoas",{"empresas","usuarios","papeis-usuarios","onboarding","historico-empresas","acessos-suporte","imports"}),
-        ("Financeiro e planos",{"planos","modulos","solicitacoes-modulos","assinaturas","addons-modulos","ajustes-modulos","isencoes-assinaturas","historico-assinaturas","reajustes-assinaturas","checkouts","cupons","faturas","notas-fiscais","pagamentos","pix","contas-bancarias","despesas","financeiro","solicitacoes-billing"}),
-        ("Comercial e marketing",{"equipe-comercial","comerciais","comissoes-comerciais","leads","propostas","campanhas-indicacao","recompensas-indicacao","marketing-contatos","marketing-campanhas","marketing-entregas","blog","landings","avaliacoes-publicas","faq","aquisicao","meta-conversoes"}),
-        ("Atendimento",{"suporte","whatsapp-conversas","incidentes","solicitacoes-lgpd"}),
-        ("Avançado (técnico)",{"eventos-provedor","conexoes-pagamento","transacoes-pagamento","recorrencias-pagamento","backups","homologacao","crons","operacao","alertas-cron","verificacoes-backup"}),
-    ]
-    assigned=set().union(*(slugs for _,slugs in sections))
-    grouped=[{"title":title,"cards":[card for card in cards if card["slug"] in slugs]} for title,slugs in sections]
-    rest=[card for card in cards if card["slug"] not in assigned]
-    if rest: grouped[-1]["cards"].extend(rest)
+    from .master_menu import catalog
+    areas=catalog(MASTER_RESOURCES,{card["slug"]:card["count"] for card in cards})
     from .master_console import overview
     from . import master_board
     return render(request,"master/home.html",{
         "overview":overview(),
         "attention":master_board.attention(),
-        "cards":cards,"groups":grouped,
+        "cards":cards,"areas":areas,
         "public_plans":Plan.objects.filter(active=True,public_visible=True,is_custom=False).count(),
         "active_modules":Module.objects.filter(active=True).count(),
     })

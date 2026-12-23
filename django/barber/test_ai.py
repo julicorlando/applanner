@@ -28,6 +28,8 @@ class AssistantTests(TestCase):
             Appointment.objects.create(tenant=self.tenant, unit=unit, customer=self.customer, professional=self.pro,
                                        service=self.service, starts_at=at, ends_at=at + timedelta(minutes=30), status="completed")
         AIProvider.objects.create(kind="ollama", base_url="http://ollama:11434", model="qwen2.5:3b")
+        # Barbearias que já existiam continuam liberadas (migração 0006); aqui o Master libera explicitamente.
+        self.allow = AIAllowance.objects.create(tenant=self.tenant, enabled=True)
         self.client.force_login(self.owner)
 
     def start(self, **data):
@@ -52,13 +54,13 @@ class AssistantTests(TestCase):
         self.assertEqual(self.client.get(f"/app/profissional/assistente-ia/{run.pk}/").json()["output"], "Perfil: cliente fiel.")
 
     def test_monthly_limit_set_by_master(self):
-        AIAllowance.objects.create(tenant=self.tenant, monthly_limit=1)
+        AIAllowance.objects.filter(tenant=self.tenant).update(monthly_limit=1)
         self.start(feature="week")
         response, _ = self.start(feature="day")
         self.assertEqual(response.status_code, 409)
 
     def test_disabled_company(self):
-        AIAllowance.objects.create(tenant=self.tenant, enabled=False)
+        AIAllowance.objects.filter(tenant=self.tenant).update(enabled=False)
         response, _ = self.start(feature="week")
         self.assertEqual(response.status_code, 409)
 
@@ -85,17 +87,66 @@ class AssistantTests(TestCase):
     def test_master_page(self):
         master = User.objects.create_superuser("master@applanner.test", "senha-de-teste-forte-123")
         self.client.force_login(master)
-        response = self.client.get("/master/ia-barbearias/")
+        self.assertRedirects(self.client.get("/master/ia-barbearias/"), "/master/ia/", fetch_redirect_response=False)
+        response = self.client.get("/master/ia/")
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Navalha")
-        self.client.post("/master/ia-barbearias/", {"action": "allowance", "tenant_id": self.tenant.pk, "enabled": "1", "monthly_limit": "50"})
-        self.assertEqual(AIAllowance.objects.get(tenant=self.tenant).monthly_limit, 50)
+        self.client.post("/master/ia/", {"action": "allowance", "tenant_id": self.tenant.pk, "enabled": "1",
+                                         "monthly_tokens": "50.000", "monthly_limit": "50"})
+        allow = AIAllowance.objects.get(tenant=self.tenant)
+        self.assertEqual((allow.monthly_tokens, allow.monthly_limit), (50000, 50))
+        # "Seguir o módulo contratado" sem números remove só a liberação do Master.
+        self.client.post("/master/ia/", {"action": "allowance", "tenant_id": self.tenant.pk, "enabled": ""})
+        self.assertFalse(AIAllowance.objects.filter(tenant=self.tenant).exists())
+        self.assertTrue(Tenant.objects.filter(pk=self.tenant.pk).exists())
 
-    def test_other_segments_have_no_assistant(self):
+    def test_token_quota_blocks_new_analyses(self):
+        AIAllowance.objects.filter(tenant=self.tenant).update(monthly_tokens=100)
+        AIRun.objects.create(tenant=self.tenant, feature="week", status="done", input_tokens=60, output_tokens=40)
+        response, _ = self.start(feature="day")
+        self.assertEqual(response.status_code, 409)
+        self.assertIn("cota", response.json()["error"])
+
+    def test_caption_uses_real_services_and_prices(self):
+        response, _ = self.start(feature="caption", topic="Corte para o fim de ano", post_type="Reels", hashtags="5")
+        self.assertEqual(response.status_code, 200)
+        run = AIRun.objects.get(feature="caption")
+        self.assertIn("Corte (R$ 40,00)", run.facts)
+        self.assertIn("Formato: Reels", run.facts)
+        with mock.patch("barber.ai_service.generate", return_value=AIResult("Legenda pronta\nHASHTAGS: #corte", 0, 0)) as gen:
+            execute(run.pk)
+        run.refresh_from_db()
+        self.assertEqual(run.status, "done")
+        self.assertGreater(run.input_tokens + run.output_tokens, 0)  # estimado quando o provedor não informa
+        self.assertIn("HASHTAGS", gen.call_args.args[2])
+        self.assertEqual(self.start(feature="caption", topic="")[0].status_code, 400)
+
+    def test_other_categories_need_the_module_and_clinics_send_no_notes(self):
+        from billing.models import Module, TenantModule
         clinic = Tenant.objects.create(name="Sorriso", slug="sorriso", category="odontologia", status="active", onboarding_step=99)
-        doctor = User.objects.create_user("dr@sorriso.test", "senha-de-teste-forte-123", role="owner", tenant=clinic)
-        self.client.force_login(doctor)
-        self.assertEqual(self.client.get("/app/profissional/assistente-ia/").status_code, 403)
+        unit = Unit.objects.create(tenant=clinic, name="Centro", is_primary=True)
+        owner = User.objects.create_user("dr@sorriso.test", "senha-de-teste-forte-123", role="owner", tenant=clinic)
+        pro = Professional.objects.create(tenant=clinic, unit=unit, name="Dra. Ana Lima")
+        service = Service.objects.create(tenant=clinic, unit=unit, name="Limpeza", duration_minutes=30, price=150)
+        patient = Customer.objects.create(tenant=clinic, name="Marina Souza", phone="81977776666", preferences="alergia a látex")
+        at = timezone.now() - timedelta(days=20)
+        Appointment.objects.create(tenant=clinic, unit=unit, customer=patient, professional=pro, service=service,
+                                   starts_at=at, ends_at=at + timedelta(minutes=30), status="completed", notes="dor no 36")
+        self.client.force_login(owner)
+        page = self.client.get("/app/profissional/assistente-ia/")
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, "Contrate o Assistente IA")
+        self.assertEqual(self.start(feature="customer", customer=patient.pk)[0].status_code, 409)
+        module = Module.objects.get_or_create(slug="ai-assistant", defaults={"name": "Assistente IA"})[0]
+        TenantModule.objects.create(tenant=clinic, module=module, enabled=True)
+        self.assertContains(self.client.get("/app/profissional/assistente-ia/"), "Ficha do paciente")
+        self.assertEqual(self.start(feature="customer", customer=patient.pk)[0].status_code, 200)
+        facts = AIRun.objects.get(tenant=clinic).facts
+        self.assertIn("Paciente: Marina", facts)
+        self.assertNotIn("Souza", facts)
+        self.assertNotIn("látex", facts)
+        self.assertNotIn("dor no 36", facts)
+        self.assertNotIn("97777", facts)
 
 
 @override_settings(AI_OLLAMA_URL="http://ollama:11434", AI_OLLAMA_MODEL="qwen2.5:3b")

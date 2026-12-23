@@ -1,4 +1,4 @@
-"""IA do assistente de barbearias e salões: provedores (Master), cota por empresa e histórico de análises."""
+"""Assistente IA (todas as categorias): provedores (Master), liberação e cota de tokens por empresa, histórico."""
 from django.conf import settings
 from django.db import models
 
@@ -38,10 +38,13 @@ class AIProvider(TimeStampedModel):
 
 
 class AIAllowance(TimeStampedModel):
+    """Decisão do Master para uma empresa. Sem registro, vale o módulo pago "ai-assistant"."""
     tenant = models.OneToOneField("tenants.Tenant", on_delete=models.CASCADE, related_name="ai_allowance")
     enabled = models.BooleanField("IA liberada", default=True)
+    monthly_tokens = models.PositiveIntegerField("Tokens por mês", null=True, blank=True,
+                                                 help_text="Vazio = padrão da plataforma.")
     monthly_limit = models.PositiveIntegerField("Análises por mês", null=True, blank=True,
-                                                help_text="Vazio = padrão da plataforma.")
+                                                help_text="Opcional. Vazio = sem limite de análises, só de tokens.")
     note = models.CharField("Observação", max_length=200, blank=True)
 
 
@@ -49,7 +52,9 @@ class AIRun(models.Model):
     class Feature(models.TextChoices):
         CUSTOMER = "customer", "Ficha inteligente do cliente"
         DAY = "day", "Roteiro do dia"
-        WEEK = "week", "Diagnóstico da barbearia"
+        WEEK = "week", "Diagnóstico do negócio"
+        CAPTION = "caption", "Legenda para Instagram"
+        PLAN = "plan", "Planejamento do mês"
 
     class Status(models.TextChoices):
         QUEUED = "queued", "Na fila"
