@@ -1,0 +1,72 @@
+.patient-registration {
+  max-width: 58rem;
+  margin-inline: auto;
+}
+
+.patient-registration-form {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.patient-registration-form section + section,
+.patient-registration-actions {
+  border-top: 1px solid var(--border, #cbd5e1);
+  padding-top: 1.25rem;
+}
+
+.patient-registration-form h2 {
+  font-size: 1.125rem;
+  margin: 0 0 .9rem;
+}
+
+.patient-registration-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .9rem 1.25rem;
+}
+
+.patient-registration-grid label,
+.patient-registration-consent label {
+  display: block;
+  font-weight: 650;
+}
+
+.patient-registration-grid .pa-input {
+  width: 100%;
+}
+
+.patient-registration-consent {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: .75rem;
+  align-items: start;
+  margin-top: 1rem;
+  padding: 1rem;
+  background: color-mix(in srgb, #11966b 9%, transparent);
+  border: 1px solid color-mix(in srgb, #11966b 45%, transparent);
+  border-radius: .75rem;
+}
+
+.patient-registration-consent input[type="checkbox"] {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  margin: .2rem 0 0;
+  accent-color: #087550;
+}
+
+.patient-registration-consent p {
+  margin: .25rem 0 0;
+}
+
+.patient-registration-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+@media (max-width: 36rem) {
+  .patient-registration-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

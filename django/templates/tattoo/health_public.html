@@ -1,0 +1,16 @@
+{% extends "tattoo/base_public.html" %}
+{% block title %}Ficha de saúde e termo · {{ tenant.name }}{% endblock %}
+{% block content %}<div class="tt-wrap tt-narrow">
+{% if row.signed_at %}<header class="tt-page-head"><h1>Ficha assinada</h1><p>Recebida em {{ row.signed_at|date:"d/m/Y" }} às {{ row.signed_at|time:"H:i" }}. Se algo mudar até a sessão, avise o estúdio.</p></header>
+<section class="tt-card"><h2>Termo que você assinou</h2>{{ row.consent_text|linebreaks }}</section>
+<section class="tt-card"><h2>Cuidados depois da sessão</h2><ul class="tt-list">{% for line in aftercare.splitlines %}{% if line.strip %}<li>{{ line }}</li>{% endif %}{% endfor %}</ul></section>
+{% elif row.expired %}<header class="tt-page-head"><h1>Este link venceu</h1><p>Peça um novo link da ficha ao estúdio.</p></header>
+{% else %}<header class="tt-page-head"><h1>Ficha de saúde e termo</h1><p>Suas respostas ficam protegidas: só o seu tatuador e a gestão do estúdio podem ver.</p></header>
+<form method="post" class="tt-form" novalidate>{% csrf_token %}<input type="hidden" name="consent_version" value="{{ consent_version }}">
+{% if form.errors %}<div class="tt-alert" role="alert">Confira os campos marcados antes de assinar.</div>{% endif %}
+<fieldset><legend>Sua saúde</legend>{% include "tattoo/field.html" with field=form.birth_date %}
+{% for question in form.questions %}<div class="tt-question{% if question.errors %} has-error{% endif %}" role="radiogroup" aria-labelledby="{{ question.id_for_label }}_q"><p id="{{ question.id_for_label }}_q">{{ question.label }}</p><div class="tt-yesno">{% for radio in question %}<label>{{ radio.tag }}<span>{{ radio.choice_label }}</span></label>{% endfor %}</div>{% for error in question.errors %}<p class="tt-error">{{ error }}</p>{% endfor %}</div>{% endfor %}
+{% include "tattoo/field.html" with field=form.details hide_optional=True %}</fieldset>
+<fieldset><legend>Termo</legend><div class="tt-term">{{ consent_text|linebreaks }}</div>{% include "tattoo/field.html" with field=form.signer_name %}{% include "tattoo/check.html" with field=form.accept %}</fieldset>
+<button class="tt-btn is-primary is-big" type="submit">Assinar e enviar</button></form>{% endif %}
+</div>{% endblock %}

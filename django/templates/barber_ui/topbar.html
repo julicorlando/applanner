@@ -1,0 +1,19 @@
+{% load barber_ui static %}{% barber_counters workspace_groups as counters %}
+<header class="bx-topbar" role="banner">
+  <a class="bx-logo" href="/" aria-label="Início">
+    <span class="bx-logo-mark">{% if tattoo_ui %}<img src="{% static 'tattoo/icon.svg' %}" alt="">{% else %}{% include "barber_ui/icon.html" with icon="scissors" size=20 %}{% endif %}</span>
+    <span class="bx-logo-text">ApPlanner<small>{% if tattoo_ui %}Tattoo{% else %}Barber &amp; Salão{% endif %}</small></span>
+  </a>
+  <button class="bx-tb-btn" type="button" data-sidebar-toggle aria-controls="workspace-sidebar" aria-expanded="false" aria-label="Abrir ou fechar o menu" title="Menu">{% include "barber_ui/icon.html" with icon="menu" size=20 %}</button>
+  <a class="bx-tb-btn" href="{% if request.user.role == 'professional' %}{% url 'professional-search' %}{% else %}{% url 'operation-search' %}{% endif %}" aria-label="Buscar" title="Buscar">{% include "barber_ui/icon.html" with icon="search" size=19 %}</a>
+  {% if counters %}<nav class="bx-quick" aria-label="Resumo de hoje">{% for c in counters %}<a class="bx-chip{% if c.hot %} is-hot{% endif %}" href="{{ c.url }}">{% include "barber_ui/icon.html" with icon=c.icon size=15 %}<span>{{ c.label }}</span><b>{{ c.count }}</b></a>{% endfor %}</nav>{% endif %}
+  <div class="bx-tb-right">
+    {% if workspace_tenant %}<span class="bx-tenant" title="{{ workspace_tenant.name }}">{{ workspace_tenant.name }}</span>{% endif %}
+    <button class="bx-theme" type="button" data-theme-toggle aria-label="Alternar tema claro ou escuro" aria-pressed="false" title="Tema claro / escuro"><span class="bx-theme-light">{% include "barber_ui/icon.html" with icon="sun" size=15 %}</span><span class="bx-theme-dark">{% include "barber_ui/icon.html" with icon="moon" size=15 %}</span></button>
+    <details class="bx-account"><summary aria-label="Minha conta"><span class="bx-avatar">{{ request.user.first_name|default:request.user.email|initials }}</span></summary>
+      <div class="bx-account-menu"><strong>{{ request.user.first_name|default:request.user.email }}</strong><small>{{ request.user.get_role_display }}</small>
+        <a href="/account/2fa/setup/">{% include "barber_ui/icon.html" with icon="lock" size=15 %}Segurança da conta</a>
+        {% if request.user.tenant_id and request.user.role != 'professional' %}<a href="{% url 'billing-subscription-status' %}">{% include "barber_ui/icon.html" with icon="card" size=15 %}Meu plano e pagamento</a>{% endif %}
+        <form method="post" action="/account/logout/">{% csrf_token %}<button type="submit">{% include "barber_ui/icon.html" with icon="logout" size=15 %}Sair</button></form></div></details>
+  </div>
+</header>

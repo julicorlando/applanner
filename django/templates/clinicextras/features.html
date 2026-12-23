@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Recursos da clínica{% endblock %}
+{% block content %}
+<section class="shell portal-page cx-page">
+  <div class="portal-heading"><div><a class="back-link" href="{% url 'extras-hub' %}">← Mais recursos</a><h1>Recursos da clínica</h1>
+    <p>Ligue só o que a clínica vai usar. Tudo é opcional: recurso desligado não aparece para a equipe e nada fica obrigatório.</p></div></div>
+  <form method="post" class="cx-page">{% csrf_token %}
+    {% for group, items in groups.items %}<fieldset class="cx-card"><legend><strong>{{ group }}</strong></legend>
+      {% for item in items %}<label class="cx-toggle"><input type="checkbox" name="{{ item.key }}"{% if item.on %} checked{% endif %}><span><strong>{{ item.label }}</strong><small>{{ item.description }}</small>{% if item.url %}<a href="{{ item.url }}">Abrir e configurar</a>{% endif %}</span></label>{% endfor %}
+    </fieldset>{% endfor %}
+    <div class="cx-row"><button class="button primary">Salvar recursos</button></div>
+  </form>
+</section>
+{% endblock %}

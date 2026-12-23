@@ -1,0 +1,81 @@
+{% extends 'base.html' %}{% load static %}
+{% block title %}Design dos documentos{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'healthcare/documents.css' %}">{% endblock %}
+{% block content %}
+<main class="doc-page dsg-page">
+  <header class="doc-topbar"><div><a class="doc-back" href="{% url 'clinical-documents' %}">← Documentos</a><h1>Design dos documentos</h1>
+    <p>Escolha o visual de atestados, receitas, declarações e orçamentos. A prévia ao lado é o PDF de verdade, com um texto de exemplo.</p></div></header>
+  <div class="dsg-grid">
+    <form method="post" enctype="multipart/form-data" class="dsg-form" data-design-form>{% csrf_token %}
+      <input type="hidden" name="action" value="save" data-design-action>
+      {% if form.non_field_errors %}<ul class="doc-errors">{% for error in form.non_field_errors %}<li>{{ error }}</li>{% endfor %}</ul>{% endif %}
+
+      <fieldset class="dsg-box"><legend>Cabeçalho</legend>
+        <div class="dsg-choices">{% for radio in form.header_layout %}<label class="dsg-choice">{{ radio.tag }}<span>{{ radio.choice_label }}</span></label>{% endfor %}</div>
+        <div class="dsg-banner" data-show-when="header_layout" data-values="banner">
+          <label>{{ form.header_banner.label }}{{ form.header_banner }}</label><small>{{ form.header_banner.help_text }}</small>{{ form.header_banner.errors }}
+        </div>
+      </fieldset>
+
+      <fieldset class="dsg-box"><legend>Rodapé</legend>
+        <div class="dsg-choices">{% for radio in form.footer_layout %}<label class="dsg-choice">{{ radio.tag }}<span>{{ radio.choice_label }}</span></label>{% endfor %}</div>
+        <div class="dsg-banner" data-show-when="footer_layout" data-values="banner banner_contacts">
+          <label>{{ form.footer_banner.label }}{{ form.footer_banner }}</label><small>{{ form.footer_banner.help_text }}</small>{{ form.footer_banner.errors }}
+        </div>
+        <label class="dsg-field">{{ form.footer_text.label }} <small>(opcional)</small>{{ form.footer_text }}</label>{{ form.footer_text.errors }}
+      </fieldset>
+
+      <fieldset class="dsg-box"><legend>Cores e letra</legend>
+        <label class="dsg-color">{{ form.color }}<span>{{ form.color.label }}<small>{{ form.color.help_text }}</small></span></label>{{ form.color.errors }}
+        <div class="dsg-choices">{% for radio in form.font %}<label class="dsg-choice">{{ radio.tag }}<span>{{ radio.choice_label }}</span></label>{% endfor %}</div>
+        <label class="dsg-check">{{ form.color_bars }} {{ form.color_bars.label }}</label>
+        <label class="dsg-check">{{ form.watermark }} {{ form.watermark.label }}</label>
+      </fieldset>
+
+      <p class="dsg-note">A logo vem do cadastro da empresa (ou da unidade principal). Documentos já emitidos não mudam; o novo visual vale para os próximos.</p>
+      <div class="dsg-actions"><button type="button" class="doc-button" data-design-preview>Atualizar prévia</button><button type="submit" class="doc-button is-primary">Salvar design</button></div>
+    </form>
+    <section class="dsg-preview" aria-label="Prévia do documento">
+      <iframe name="doc-design-preview" title="Prévia do PDF" src="{% url 'clinical-document-design-sample' %}"></iframe>
+      <a href="{% url 'clinical-document-design-sample' %}" target="_blank" rel="noopener">Abrir o exemplo salvo em outra aba</a>
+    </section>
+  </div>
+</main>
+<style>
+.dsg-grid{display:grid;grid-template-columns:minmax(300px,440px) 1fr;gap:24px;align-items:start}
+.dsg-form{display:grid;gap:14px}
+.dsg-box{border:1px solid var(--line,#e2e8f0);border-radius:12px;padding:12px 16px 16px;margin:0;display:grid;gap:10px;background:var(--paper,#fff)}
+.dsg-box legend{font-weight:700;padding:0 6px}
+.dsg-choices{display:grid;gap:6px}
+.dsg-choice{display:flex;gap:10px;align-items:center;padding:8px 10px;border:1px solid var(--line,#e2e8f0);border-radius:10px;cursor:pointer}
+.dsg-choice:has(input:checked){border-color:var(--action,#1678ff);background:color-mix(in srgb,var(--action,#1678ff) 8%,transparent)}
+.dsg-banner,.dsg-field{display:grid;gap:4px}
+.dsg-banner[hidden]{display:none}
+.dsg-banner small,.dsg-color small,.dsg-note{color:var(--muted,#64748b);font-size:13px}
+.dsg-field input{min-height:40px;padding:6px 10px;border:1px solid var(--line,#cbd5e1);border-radius:8px;font:inherit;background:var(--paper,#fff);color:inherit}
+.dsg-color{display:flex;gap:12px;align-items:center}.dsg-color span{display:grid}
+.dsg-color input{width:52px;height:40px;padding:2px;border:1px solid var(--line,#cbd5e1);border-radius:8px;background:none}
+.dsg-check{display:flex;gap:8px;align-items:center}
+.dsg-actions{display:flex;gap:10px;flex-wrap:wrap}
+.dsg-actions .doc-button{min-height:44px;padding:8px 18px;border-radius:10px;border:1px solid var(--line,#cbd5e1);background:var(--paper,#fff);color:inherit;font:inherit;font-weight:650;cursor:pointer}
+.dsg-actions .is-primary{background:var(--action,#1678ff);border-color:var(--action,#1678ff);color:#fff}
+.dsg-preview{position:sticky;top:16px;display:grid;gap:8px}
+.dsg-preview iframe{width:100%;height:min(86vh,1000px);border:1px solid var(--line,#e2e8f0);border-radius:12px;background:#f1f5f9}
+.dsg-preview a{font-size:13px}
+@media(max-width:900px){.dsg-grid{grid-template-columns:1fr}.dsg-preview{position:static}.dsg-preview iframe{height:70vh}}
+</style>
+<script>
+(function(){
+  var form=document.querySelector('[data-design-form]');if(!form)return;
+  var action=form.querySelector('[data-design-action]'),timer=null;
+  function sync(){form.querySelectorAll('[data-show-when]').forEach(function(box){
+    var checked=form.querySelector('input[name="'+box.dataset.showWhen+'"]:checked');
+    box.hidden=!checked||box.dataset.values.split(' ').indexOf(checked.value)===-1;});}
+  function preview(){action.value='preview';form.target='doc-design-preview';form.submit();form.target='';action.value='save';}
+  form.querySelector('[data-design-preview]').addEventListener('click',preview);
+  form.addEventListener('change',function(){sync();clearTimeout(timer);timer=setTimeout(preview,350);});
+  form.addEventListener('submit',function(){action.value='save';form.target='';});
+  sync();
+})();
+</script>
+{% endblock %}

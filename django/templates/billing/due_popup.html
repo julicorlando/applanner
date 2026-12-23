@@ -1,0 +1,37 @@
+{% if billing_due_popup and not trial_subscription_prompt %}
+<dialog class="due-popup{% if billing_due_popup.overdue %} is-overdue{% endif %}" data-due-popup data-key="{{ billing_due_popup.key }}" aria-labelledby="due-popup-title" aria-describedby="due-popup-text">
+  <div class="due-popup-icon" aria-hidden="true">{% if billing_due_popup.overdue %}!{% else %}{{ billing_due_popup.days }}{% endif %}</div>
+  <h2 id="due-popup-title">{{ billing_due_popup.title }}</h2>
+  <p class="due-popup-when">Vencimento: <strong>{{ billing_due_popup.date }}</strong>{% if billing_due_popup.amount %} · Valor: <strong>R$ {{ billing_due_popup.amount|floatformat:"2g" }}</strong>{% endif %}</p>
+  <p id="due-popup-text">{{ billing_due_popup.message }}</p>
+  <div class="due-popup-actions">{% if billing_due_popup.manager %}<a class="due-popup-go" href="{{ billing_due_popup.action_url }}">{% if billing_due_popup.overdue %}Regularizar pagamento{% else %}Ver plano e pagamento{% endif %}</a>{% endif %}<button type="button" class="due-popup-close" data-due-close>{% if billing_due_popup.manager %}Lembrar depois{% else %}Entendi{% endif %}</button></div>
+</dialog>
+<style>
+.due-popup{width:min(420px,calc(100vw - 32px));border:1px solid var(--line,#e2e8f0);border-radius:16px;padding:24px;background:var(--paper,#fff);color:var(--ink,#0f172a);text-align:center;box-shadow:0 24px 60px rgb(0 0 0/30%)}
+.due-popup::backdrop{background:rgb(15 23 42/50%)}
+.due-popup-icon{width:56px;height:56px;margin:0 auto 12px;border-radius:50%;display:grid;place-items:center;font-size:24px;font-weight:800;background:#fef3c7;color:#92400e}
+.due-popup.is-overdue .due-popup-icon{background:#fee2e2;color:#b91c1c}
+.due-popup h2{margin:0 0 8px;font-size:19px}.due-popup .due-popup-when{margin:0 0 10px;padding:8px 12px;border-radius:10px;background:color-mix(in srgb,var(--action,#1678ff) 10%,transparent);color:inherit}.due-popup p{margin:0 0 18px;color:var(--muted,#475569);line-height:1.5}
+.due-popup-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.due-popup-go,.due-popup-close{min-height:44px;padding:10px 18px;border-radius:10px;font:inherit;font-weight:700;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+.due-popup-go{background:var(--action,#1678ff);color:#fff;border:0}
+.due-popup-close{background:transparent;color:inherit;border:1px solid var(--line,#cbd5e1)}
+@media(max-width:480px){.due-popup-actions>*{flex:1 1 100%}}
+@media print{.due-popup{display:none!important}}
+</style>
+<script>
+(function(){
+  var box=document.querySelector('[data-due-popup]');if(!box||typeof box.showModal!=='function')return;
+  // Antes do vencimento: uma vez por dia. Vencido: a cada nova sessão (aba/login).
+  var overdue=box.classList.contains('is-overdue'),today=new Date().toISOString().slice(0,10),key='applanner-due-popup-'+box.dataset.key;
+  var store=null;try{store=overdue?window.sessionStorage:window.localStorage;}catch(e){}
+  try{if(store&&store.getItem(key)===today)return;}catch(e){}
+  function remember(){try{if(store)store.setItem(key,today);}catch(e){}}
+  function close(){remember();box.close();}
+  box.querySelector('[data-due-close]').addEventListener('click',close);
+  box.addEventListener('cancel',remember);
+  box.addEventListener('click',function(e){if(e.target===box)close();});
+  setTimeout(function(){box.showModal();},600);
+})();
+</script>
+{% endif %}

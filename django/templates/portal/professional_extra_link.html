@@ -1,0 +1,4 @@
+{% if request.user.role == 'owner' or request.user.role == 'manager' or request.user.role == 'tenant-admin' %}
+<p><a class="button primary" href="{% url 'billing-professional-seats' %}">+ Adicionar profissional ao plano</a></p>
+<small>A vaga é liberada na hora e o valor do profissional extra entra automaticamente na mensalidade.</small>
+{% endif %}

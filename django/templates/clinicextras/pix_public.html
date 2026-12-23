@@ -1,0 +1,20 @@
+{% load display_pt %}<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Pagamento · {{ row.tenant.name }}</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#f1f5f9;color:#0f172a;display:grid;place-items:center;min-height:100vh;padding:16px}
+.card{width:min(420px,100%);background:#fff;border-radius:18px;padding:24px;box-shadow:0 18px 40px rgb(15 23 42/12%);text-align:center}
+h1{font-size:19px;margin:0 0 4px}.desc{color:#475569;margin:0 0 14px}.value{font-size:32px;font-weight:800;margin:0 0 16px}
+.qr svg{width:min(240px,70vw);height:auto}.code{width:100%;min-height:86px;font:13px monospace;padding:10px;border:1px solid #cbd5e1;border-radius:10px;resize:none;word-break:break-all}
+button{width:100%;min-height:48px;margin-top:10px;border:0;border-radius:12px;background:#16a34a;color:#fff;font:inherit;font-weight:700;cursor:pointer}
+.ok{background:#dcfce7;color:#166534;padding:14px;border-radius:12px;font-weight:700}.muted{color:#64748b;font-size:13px;margin-top:14px}
+</style></head><body><main class="card">
+<h1>{{ row.tenant.name }}</h1><p class="desc">{{ row.description }}{% if row.customer %} · {{ row.customer.name }}{% endif %}</p>
+<p class="value">R$ {{ row.amount|money_pt }}</p>
+{% if row.status == 'paid' %}<p class="ok">Pagamento confirmado. Obrigado!</p>
+{% elif row.status == 'cancelled' or not code %}<p class="ok" style="background:#fee2e2;color:#b91c1c">Este link não está mais disponível. Fale com a clínica.</p>
+{% else %}<div class="qr">{{ qr|safe }}</div><p>Abra o app do seu banco, escolha <strong>Pix › Ler QR Code</strong> ou use o <strong>Pix copia e cola</strong>:</p>
+<textarea class="code" readonly id="pix-code">{{ code }}</textarea><button type="button" id="copy">Copiar código Pix</button>
+<p class="muted">Depois de pagar, a clínica confirma o recebimento. Guarde o comprovante.</p>
+<script>document.getElementById('copy').addEventListener('click',function(){var t=document.getElementById('pix-code');t.select();(navigator.clipboard?navigator.clipboard.writeText(t.value):Promise.reject()).then(function(){},function(){document.execCommand('copy');});this.textContent='Código copiado!';});</script>{% endif %}
+</main></body></html>

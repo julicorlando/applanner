@@ -1,0 +1,22 @@
+{% extends "base.html" %}{% load static %}
+{% block title %}ApPlanner Tattoo · agenda e orçamentos para tatuadores{% endblock %}
+{% block description %}Receba pedidos de orçamento com referência, local e tamanho, marque sessões e colha a ficha de saúde assinada pelo celular.{% endblock %}
+{% block body_class %}tt-landing{% endblock %}
+{% block header %}<header class="tl-bar"><div class="tt-wrap"><a href="/" aria-label="ApPlanner Tattoo, início"><img src="{% static 'tattoo/logo-dark.svg' %}" alt="ApPlanner Tattoo" width="127" height="70"></a><nav aria-label="Principal"><a href="#como">Como funciona</a><a href="#preco">Preço</a><a class="tt-btn" href="{% url 'accounts:login' %}">Entrar</a></nav></div></header>{% endblock %}
+{% block content %}
+<section class="tl-hero"><div class="tt-wrap"><div><h1>Do “quanto fica?” até a sessão marcada.</h1><p>O cliente manda a ideia, o local, o tamanho e as referências de uma vez. Você responde com valor e sinal, ele aceita, e a sessão entra na agenda.</p><div class="tt-actions"><a class="tt-btn is-primary is-big" href="{{ signup_url }}">{% if plan.trial_days %}Testar {{ plan.trial_days }} dias grátis{% else %}Criar minha conta{% endif %}</a></div></div>
+<div class="tl-ticket" aria-hidden="true"><div class="tl-ask"><b>Galho de oliveira, traço fino</b><span>Antebraço · 10 a 20 cm · Fine line</span><svg viewBox="0 0 300 120" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 92C80 84 170 70 288 26"/><path d="M52 88C48 70 58 56 76 50 78 68 70 82 52 88ZM98 80C92 60 104 46 124 42 126 60 116 76 98 80ZM146 70C142 50 154 36 174 32 176 50 166 66 146 70ZM194 57C192 38 204 25 222 22 224 40 212 54 194 57ZM78 85C92 92 98 104 94 114 80 112 74 98 78 85ZM126 76C142 80 150 92 148 104 132 102 122 90 126 76ZM176 63C192 66 202 76 202 88 186 88 174 78 176 63ZM224 48C240 48 252 56 254 68 238 70 226 62 224 48Z"/></svg></div>
+<div class="tl-answer"><span>Seu orçamento</span><strong>R$ 650</strong><dl><div><dt>Sessão</dt><dd>1 de 2h30</dd></div><div><dt>Sinal</dt><dd>R$ 150</dd></div></dl><em>Aceito · sexta, 14h</em></div></div></div></section>
+<section class="tl-how" id="como"><div class="tt-wrap"><h2>O caminho de cada tatuagem</h2><ol>
+<li><h3>Pedido</h3><p>Um link na bio do Instagram. Chega com fotos, local do corpo, tamanho, estilo e se é cobertura.</p></li>
+<li><h3>Orçamento</h3><p>Você define valor, sinal, número de sessões e duração. O cliente aceita pelo celular.</p></li>
+<li><h3>Agenda</h3><p>Cada sessão ocupa o tempo certo do tatuador certo, sem bater com folga ou outro cliente.</p></li>
+<li><h3>Ficha e termo</h3><p>Perguntas de saúde e consentimento respondidos e assinados antes de o cliente chegar.</p></li></ol></div></section>
+<section class="tl-more"><div class="tt-wrap"><h2>E o estúdio inteiro no mesmo lugar</h2><dl>
+<div><dt>Portfólio</dt><dd>Cada tatuador publica seus trabalhos na página do estúdio, separados por estilo.</dd></div>
+<div><dt>Equipe</dt><dd>Agenda, folgas e comissão de cada tatuador, inclusive residentes e convidados.</dd></div>
+<div><dt>Caixa</dt><dd>Vendas, despesas e fechamento do dia.</dd></div>
+<div><dt>Estoque</dt><dd>Tintas, agulhas e pomadas com aviso de reposição.</dd></div></dl></div></section>
+{% if plan %}<section class="tl-price" id="preco"><div class="tt-wrap"><div><h2>Um plano, tudo incluído</h2><p>{{ plan.name }}{% if plan.features.professionals %}, com até {{ plan.features.professionals }} tatuadores{% endif %}{% if plan.features.units %} e {{ plan.features.units }} unidade{{ plan.features.units|pluralize }}{% endif %}.{% if plan.trial_days and plan.trial_without_card %} O teste não pede cartão.{% endif %}</p></div><div class="tl-value"><strong>R$ {{ plan.monthly_price|floatformat:2 }}</strong><span>por mês</span><a class="tt-btn is-primary is-big" href="{{ signup_url }}">Começar agora</a></div></div></section>{% endif %}
+{% endblock %}
+{% block footer %}<footer class="tt-foot is-dark"><span>© {% now "Y" %} ApPlanner</span><a href="{% url 'legal-public-document' 'privacidade' %}">Privacidade</a><a href="{% url 'legal-public-document' 'termos-empresas' %}">Termos</a></footer>{% endblock %}

@@ -1,0 +1,27 @@
+{% load static %}<link rel="stylesheet" href="{% static 'css/help-widget.css' %}?v=20261203">
+<button type="button" class="help-fab" data-help-open aria-haspopup="dialog" aria-controls="help-dialog" title="Ajuda (tecla ?)"><span class="help-fab-icon" aria-hidden="true">?</span><span class="help-fab-text">Ajuda</span></button>
+<dialog id="help-dialog" class="help-dialog" aria-labelledby="help-title"
+  data-help-root data-search="{% url 'help-search' %}" data-suggest="{% url 'help-suggestions' %}" data-feedback="{% url 'help-feedback' %}"
+  data-opened="{% url 'help-opened' 'SLUG' %}" data-center="{% url 'help-center' %}" data-csrf="{{ csrf_token }}">
+  <header class="help-head"><button type="button" class="help-back" data-help-back hidden aria-label="Voltar para a busca">←</button><h2 id="help-title" data-help-heading>Como posso ajudar?</h2><button type="button" class="help-close" data-help-close aria-label="Fechar ajuda">×</button></header>
+  <div class="help-body" data-help-search-view>
+    <form class="help-search" data-help-form role="search"><label class="sr-only" for="help-q">Digite sua dúvida</label><input id="help-q" name="q" autocomplete="off" maxlength="300" placeholder="Digite sua dúvida. Ex.: como lançar uma despesa" data-help-input><button type="submit">Buscar</button></form>
+    <p class="help-label" data-help-label>Sugestões para esta tela</p>
+    <ul class="help-results" data-help-results aria-live="polite"></ul>
+    <div class="help-empty" data-help-empty hidden><p data-help-empty-text>Não encontrei um tutorial para isso.</p><a class="help-btn" data-help-support target="_blank" rel="noopener" href="#">Falar com o suporte</a></div>
+  </div>
+  <article class="help-body" data-help-article-view hidden>
+    <p class="help-summary" data-help-summary></p>
+    <ol class="help-steps" data-help-steps></ol>
+    <p class="help-tip" data-help-tip hidden></p>
+    <div class="help-actions"><a class="help-btn is-primary" data-help-goto hidden href="#">Ir para a tela</a></div>
+    <div class="help-feedback" data-help-feedback><span>Isso resolveu?</span><button type="button" data-help-vote="yes">Sim</button><button type="button" data-help-vote="no">Não</button></div>
+    <div class="help-after" data-help-after hidden></div>
+  </article>
+  <footer class="help-foot"><a href="{% url 'help-center' %}">Ver todos os tutoriais</a><a data-help-support target="_blank" rel="noopener" href="#">Falar com o suporte</a></footer>
+</dialog>
+<aside class="help-follow" data-help-follow hidden aria-label="Passo a passo em andamento">
+  <header><strong data-help-follow-title></strong><button type="button" data-help-follow-toggle aria-expanded="true" aria-label="Recolher passo a passo">–</button><button type="button" data-help-follow-close aria-label="Fechar passo a passo">×</button></header>
+  <ol data-help-follow-steps></ol>
+</aside>
+<script src="{% static 'js/help-widget.js' %}?v=20261203" defer></script>

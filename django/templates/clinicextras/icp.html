@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Assinatura digital ICP-Brasil{% endblock %}
+{% block content %}
+<section class="shell portal-page cx-page">
+  <div class="portal-heading"><div><a class="back-link" href="{% url 'extras-hub' %}">← Mais recursos</a><h1>Assinatura digital ICP-Brasil</h1>
+    <p>Com o seu certificado A1 (.pfx/.p12) cadastrado, os documentos que você emitir (receitas, atestados, laudos...) saem assinados digitalmente no padrão PAdES, com validade jurídica. Sem certificado, nada muda.</p></div></div>
+  {% if own %}<article class="cx-card"><h2>Meu certificado</h2>
+    {% if mine and mine.active %}<p><strong>{{ mine.subject }}</strong><br><span class="cx-muted">Emitido por {{ mine.issuer }} · válido até {{ mine.valid_until|date:'d/m/Y' }}</span>{% if mine.valid_until < now %} <span class="cx-badge is-late">vencido</span>{% endif %}</p>
+      <form method="post">{% csrf_token %}<input type="hidden" name="action" value="remove"><button class="button">Desativar certificado</button></form>{% else %}<p class="cx-muted">Nenhum certificado ativo.</p>{% endif %}
+    <form method="post" enctype="multipart/form-data" class="cx-form">{% csrf_token %}
+      <label>Arquivo do certificado A1<input type="file" name="certificate" accept=".pfx,.p12,application/x-pkcs12" required></label>
+      <label>Senha do certificado<input type="password" name="password" autocomplete="off" required></label>
+      <label class="cx-toggle"><input type="checkbox" name="authorize"><span><strong>O certificado é meu e autorizo o uso para assinar os meus documentos</strong><small>O arquivo e a senha ficam criptografados; só são usados no momento da emissão.</small></span></label>
+      <button class="button primary">{% if mine %}Trocar certificado{% else %}Cadastrar certificado{% endif %}</button></form></article>
+  {% else %}<article class="cx-card"><p>Somente profissionais com cadastro de dentista enviam o próprio certificado.</p></article>{% endif %}
+  {% if team %}<article class="cx-card"><h2>Equipe</h2>{% for c in team %}<p>{{ c.professional.name }} · {% if c.active %}válido até {{ c.valid_until|date:'d/m/Y' }}{% else %}desativado{% endif %}</p>{% endfor %}</article>{% endif %}
+</section>
+{% endblock %}

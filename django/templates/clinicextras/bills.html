@@ -1,0 +1,25 @@
+{% extends "base.html" %}{% load display_pt %}
+{% block title %}Contas a pagar{% endblock %}
+{% block content %}
+<section class="shell portal-page cx-page">
+  <div class="portal-heading"><div><a class="back-link" href="{% url 'clinic-finance-desk' %}">← Financeiro</a><h1>Contas a pagar</h1>
+    <p>Cadastre as contas com vencimento. Ao pagar, a conta vira despesa no caixa do dia escolhido; contas repetidas geram a próxima sozinhas.</p></div></div>
+  <div class="cx-grid">
+    <article class="cx-card"><span class="cx-muted">Em aberto</span><span class="cx-stat">R$ {{ total_open|money_pt }}</span></article>
+    <article class="cx-card"><span class="cx-muted">Vencido</span><span class="cx-stat"{% if total_overdue %} style="color:#dc2626"{% endif %}>R$ {{ total_overdue|money_pt }}</span></article>
+  </div>
+  <details class="cx-card"{% if form.errors %} open{% endif %}><summary><strong>+ Nova conta a pagar</strong></summary>
+    <form method="post" class="cx-form">{% csrf_token %}<input type="hidden" name="action" value="create">{{ form.as_p }}<div class="cx-row"><button class="button primary">Cadastrar conta</button></div></form>
+  </details>
+  <nav class="cx-tabs"><a href="?ver=abertas" class="{% if view == 'abertas' %}is-active{% endif %}">A pagar</a><a href="?ver=pagas" class="{% if view == 'pagas' %}is-active{% endif %}">Pagas</a></nav>
+  <div class="table-card"><table class="cx-table"><thead><tr><th>Vencimento</th><th>Conta</th><th>Valor</th><th>Situação</th><th></th></tr></thead><tbody>
+  {% for b in rows %}<tr><td>{{ b.due_date|date:'d/m/Y' }}</td><td><strong>{{ b.description }}</strong><br><small class="cx-muted">{{ b.get_recurrence_display }}{% if b.professional %} · {{ b.professional.name }}{% endif %}{% if b.notes %} · {{ b.notes }}{% endif %}</small></td><td>R$ {{ b.amount|money_pt }}</td>
+    <td>{% if b.status == 'paid' %}<span class="cx-badge is-ok">Paga em {{ b.paid_on|date:'d/m/Y' }}</span>{% elif b.overdue %}<span class="cx-badge is-late">Vencida</span>{% elif b.soon %}<span class="cx-badge is-soon">Vence em breve</span>{% else %}<span class="cx-badge">A pagar</span>{% endif %}</td>
+    <td>{% if b.status == 'open' %}<details class="cx-inline"><summary>Pagar</summary><form method="post" class="cx-form">{% csrf_token %}<input type="hidden" name="action" value="pay"><input type="hidden" name="bill" value="{{ b.pk }}">
+      <label>Forma<select name="method" required>{% for m in methods %}<option value="{{ m.pk }}">{{ m.name }}</option>{% endfor %}</select></label>
+      <label>Data do pagamento<input type="date" name="paid_on" value="{{ today|date:'Y-m-d' }}" max="{{ today|date:'Y-m-d' }}"></label><button class="button primary">Confirmar pagamento</button></form></details>
+      <details class="cx-inline"><summary>Cancelar</summary><form method="post">{% csrf_token %}<input type="hidden" name="action" value="cancel"><input type="hidden" name="bill" value="{{ b.pk }}"><button class="button">Cancelar conta</button></form></details>{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="5" class="cx-muted">Nenhuma conta {% if view == 'abertas' %}em aberto{% else %}paga{% endif %}.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+{% endblock %}

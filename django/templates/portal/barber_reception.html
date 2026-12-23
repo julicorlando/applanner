@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Recepção — {{ tenant.name }}{% endblock %}
+{% block content %}
+<section class="shell portal-page barber-front-desk">
+  <header class="barber-heading">
+    <div><p>{{ unit.name|default:tenant.name }}</p><h1>Recepção</h1></div>
+    {% if can_schedule %}<a class="button primary" href="{% url 'portal-resource-create' 'agenda' 'agendamentos' %}">Novo agendamento</a>{% endif %}
+  </header>
+  {% if not unit %}
+    <p class="panel">Peça à gestão para vincular seu acesso a uma unidade ativa.</p>
+  {% elif can_schedule %}
+    <div class="barber-reception-grid">
+      <section class="panel">
+        <h2>Agenda de hoje</h2>
+        {% for visit in visits %}
+          <a class="barber-visit" href="{% url 'portal-resource-edit' 'agenda' 'agendamentos' visit.pk %}">
+            <time datetime="{{ visit.starts_at|date:'c' }}">{{ visit.starts_at|date:"H:i" }}</time>
+            <span><strong>{{ visit.customer_display_name }}</strong>{% include "includes/booking_device.html" with appointment=visit only %}<small>{{ visit.service.name }} · {{ visit.professional.name|default:"Sem profissional" }}</small></span>
+            <span>{{ visit.get_status_display }}</span>
+          </a>
+        {% empty %}<p>Nenhum atendimento hoje.</p>{% endfor %}
+        <a class="button" href="{% url 'portal-resource-list' 'agenda' 'agendamentos' %}?period=upcoming">Próximos agendamentos</a>
+      </section>
+      <section class="panel">
+        <h2>Buscar cliente para agendar</h2>
+        <form action="{% url 'operation-search' %}" method="get" class="portal-form">
+          <label for="barber-customer-search">Nome ou telefone</label>
+          <input id="barber-customer-search" name="q" type="search" minlength="2" required>
+          <button class="button primary">Buscar</button>
+        </form>
+        <p><a href="{% url 'portal-resource-create' 'agenda' 'clientes' %}">Cadastrar cliente</a></p>
+      </section>
+    </div>
+  {% endif %}
+  {% if unit and links %}
+    <nav class="barber-shortcuts" aria-label="Funções da recepção">
+      {% for title, url, icon in links %}
+        <a class="button" href="{{ url }}">{{ title }}</a>
+      {% endfor %}
+    </nav>
+  {% endif %}
+</section>
+{% endblock %}
