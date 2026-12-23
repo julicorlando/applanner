@@ -240,3 +240,48 @@ class QuickCustomerTests(TestCase):
     def test_requires_login(self):
         self.client.logout()
         self.assertEqual(self.client.get(self.url).status_code, 302)
+
+
+ODONTO = "odonto.example.com"
+
+
+@override_settings(BARBER_HOST=BARBER, ODONTO_HOST=ODONTO, MAIN_HOST=MAIN, ALLOWED_HOSTS=[MAIN, BARBER, ODONTO, "testserver"],
+                   CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}})
+class OdontoHostTests(TestCase):
+    """Clínicas odontológicas em ODONTO_HOST; o login pelo domínio principal continua valendo."""
+    password = BarberHostTests.password
+    setUp = BarberHostTests.setUp
+    _login = BarberHostTests._login
+    _follow_handoff = BarberHostTests._follow_handoff
+
+    def test_dental_login_on_main_moves_to_odonto_host(self):
+        self._login(self.dental_user)
+        response = self.client.get("/", HTTP_HOST=MAIN)
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(response["Location"].startswith(f"https://{ODONTO}/account/troca-de-dominio/"))
+        arrived = self._follow_handoff(response["Location"])
+        self.assertEqual(arrived.status_code, 302)
+        # Já no domínio certo: nada de nova troca, e o domínio principal ficou sem sessão.
+        self.assertNotIn("troca-de-dominio", self.client.get("/app/", HTTP_HOST=ODONTO).get("Location", ""))
+
+    def test_dental_can_log_in_directly_on_odonto_host(self):
+        response = self._login(self.dental_user, host=ODONTO)
+        self.assertEqual(response.status_code, 302)
+        self.assertNotIn(MAIN, response.get("Location", ""))
+
+    def test_other_segments_leave_odonto_host(self):
+        self._login(self.barber_user, host=ODONTO)
+        response = self.client.get("/app/", HTTP_HOST=ODONTO)
+        self.assertTrue(response["Location"].startswith(f"https://{BARBER}/account/troca-de-dominio/"))
+
+    def test_dental_public_page_opens_on_odonto_host(self):
+        response = self.client.get("/p/sorriso/", HTTP_HOST=MAIN)
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response["Location"], f"https://{ODONTO}/p/sorriso/")
+        response = self.client.get("/p/navalha/", HTTP_HOST=ODONTO)
+        self.assertEqual(response["Location"], f"https://{BARBER}/p/navalha/")
+
+    def test_login_page_on_odonto_host_has_clinic_branding(self):
+        response = self.client.get("/account/login/", HTTP_HOST=ODONTO)
+        self.assertContains(response, "Também funciona pelo applanner.com.br")
+        self.assertNotContains(self.client.get("/account/login/", HTTP_HOST=MAIN), "odonto-login-intro")

@@ -26,6 +26,11 @@ MODULES={
         "description":"Convites de retorno e relacionamento com os clientes.",
         "active":True,"sort_order":0,"addon_monthly_price":"89.90","addon_sellable":True,
     },
+    "ai-assistant":{
+        "name":"Assistente IA",
+        "description":"Análises de clientes e da agenda, legendas para Instagram e planejamento do mês. A cota mensal de tokens é definida pelo Master.",
+        "active":True,"sort_order":5,"addon_monthly_price":"29.90","addon_sellable":True,
+    },
     "whatsapp":{"name":"WhatsApp","description":"Comunicação por WhatsApp e QR da empresa.","active":True,"sort_order":41},
     "professional-extra":{
         "name":"+1 profissional extra",

@@ -142,6 +142,9 @@ def shell_context(user, request=None):
         if can_configure(user) or can_connect_whatsapp(user):
             rows.insert(len(rows) - 1, ("Aniversariantes", reverse("clinic-birthdays-today"), "heart"))
     if user.tenant_id:
+        # Assistente IA: aparece para todos; sem o módulo contratado a página mostra como contratar.
+        rows.insert(len(rows) - 1, ("Assistente IA", reverse("barber-ai"), "spark"))
+    if user.tenant_id:
         from clinicextras.features import enabled_links, is_manager
         if is_manager(user) or enabled_links(user.tenant):
             rows.insert(len(rows) - 1, ("Mais recursos", reverse("extras-hub"), "target"))
@@ -187,6 +190,8 @@ def shell_context(user, request=None):
         active = "Relatórios"
     elif name in {"clinic-birthdays-today", "clinic-birthday-settings"}:
         active = "Aniversariantes"
+    elif (name or "").startswith("barber-ai"):
+        active = "Assistente IA"
     elif (name or "").startswith("extras-"):
         active = "Mais recursos"
     elif name in {"billing-plan-hub", "billing-professional-seats", "billing-subscription-status", "billing-subscription-modules", "billing-subscription-pix"}:
