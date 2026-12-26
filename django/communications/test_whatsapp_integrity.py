@@ -61,9 +61,18 @@ class WhatsAppIntegrityTests(TestCase):
         self.assertEqual(summary(self.tenant)["read"], 1)
 
     def test_gateway_error_is_logged_as_failed(self):
+        from .tenant_whatsapp import WhatsAppPermanentError
         with patch("communications.tenant_whatsapp.requests.request", return_value=response({"error": "Este número não tem WhatsApp."}, 422)):
-            with self.assertRaises(ValueError):
+            with self.assertRaises(WhatsAppPermanentError):
                 gateway(self.tenant, "POST", "send", {"to": "5581999999999", "text": "Olá!"})
+        with patch("communications.tenant_whatsapp.requests.request", return_value=response({"error": "Conecte o WhatsApp antes de enviar."}, 409)):
+            try:
+                gateway(self.tenant, "POST", "send", {"to": "5581999999999", "text": "Olá!"})
+            except WhatsAppPermanentError:
+                self.fail("sessão desconectada é temporária: deve tentar de novo")
+            except ValueError:
+                pass
+        WhatsAppDeliveryLog.objects.filter(error__icontains="Conecte").delete()
         row = WhatsAppDeliveryLog.objects.get()
         self.assertEqual(row.status, "failed")
         self.assertIn("não tem WhatsApp", row.error)

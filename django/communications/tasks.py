@@ -119,12 +119,19 @@ def send_notification(self,notification_id):
         record_event(request_id=rid,tenant_id=tenant_id,component="notification",operation=f"send_notification:{notification_id}",duration_ms=(time.monotonic()-start)*1000)
     except Exception as exc:
         record_event(request_id=rid,tenant_id=tenant_id,component="notification",operation=f"send_notification:{notification_id}",status_code=503,duration_ms=(time.monotonic()-start)*1000,error_type=type(exc).__name__)
+        from .tenant_whatsapp import WhatsAppPermanentError
+        reason=(str(exc) or exc.__class__.__name__).strip()
+        if isinstance(exc,WhatsAppPermanentError):
+            # Tentar de novo não resolve: registra o motivo real na hora.
+            Notification.objects.filter(pk=notification_id,status=Notification.Status.QUEUED).update(
+                status=Notification.Status.FAILED,error_message=reason[:500])
+            return
         if self.request.retries>=self.max_retries:
             Notification.objects.filter(
                 pk=notification_id,status=Notification.Status.QUEUED
             ).update(
                 status=Notification.Status.FAILED,
-                error_message=f"{exc.__class__.__name__}: falha definitiva após tentativas de entrega"[:500],
+                error_message=f"{reason} (após {self.request.retries+1} tentativas)"[:500],
             )
             return
         raise self.retry(exc=exc,countdown=min(300,2**self.request.retries))

@@ -48,6 +48,10 @@ def _is_clinic(tenant):
         return False
 
 
+class WhatsAppPermanentError(ValueError):
+    """Erro que não melhora tentando de novo (número sem WhatsApp, texto quebrado, pedido inválido)."""
+
+
 def gateway(tenant,method,path,payload=None):
     token=settings.MASTER_WHATSAPP_GATEWAY_TOKEN
     address=settings.TENANT_WHATSAPP_GATEWAY_URL
@@ -59,7 +63,7 @@ def gateway(tenant,method,path,payload=None):
         found=problems((payload or {}).get("text"))
         if found:
             record_blocked(tenant,payload,found)
-            raise ValueError("Mensagem não enviada para não chegar quebrada: "+"; ".join(found)+".")
+            raise WhatsAppPermanentError("Mensagem não enviada para não chegar quebrada: "+"; ".join(found)+".")
     try:
         return _gateway_call(tenant,method,path,payload,token,address,sending)
     except ValueError as exc:
@@ -82,11 +86,28 @@ def _gateway_call(tenant,method,path,payload,token,address,sending):
     if not response.ok:
         if response.status_code==403:
             raise ValueError("O gateway recusou a autenticação (403). Confira o mesmo MASTER_WHATSAPP_GATEWAY_TOKEN nos serviços web e tenant-whatsapp e faça o redeploy.")
-        raise ValueError(redact_sensitive_text(data.get("error") or "Não foi possível concluir a ação no WhatsApp."))
+        message=redact_sensitive_text(data.get("error") or "Não foi possível concluir a ação no WhatsApp.")
+        if response.status_code in (400,413,422):
+            raise WhatsAppPermanentError(message)
+        raise ValueError(message)
     if sending:
         from .whatsapp_integrity import record_sent
         record_sent(tenant,payload,data)
     return data
+
+
+def live_state(tenant):
+    """Estado real da sessão no gateway (cache de 1 min); None quando o gateway não responde."""
+    from django.core.cache import cache
+    key=f"tenant-wa-state:{tenant.pk}"
+    state=cache.get(key)
+    if state is None:
+        try:
+            state=(gateway(tenant,"GET","status") or {}).get("state") or "unknown"
+        except ValueError:
+            state="unreachable"
+        cache.set(key,state,60)
+    return state
 
 
 @login_required
