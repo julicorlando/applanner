@@ -2,8 +2,8 @@
 <main class="cp" aria-labelledby="bt-title">
 <header class="cp-head"><div><p class="cp-eyebrow">Pacientes · Aniversário</p><h1 id="bt-title">Aniversariantes do dia</h1>
 <p>{{ day|date:'l, d \d\e F \d\e Y' }} · {{ rows|length }} aniversariante(s) · {{ sent }} mensagem(ns) já enviada(s)</p></div>
-<div class="cp-actions">{% if can_connect %}<a class="cp-btn {% if not connected %}is-primary{% endif %}" href="{% url 'tenant-whatsapp-settings' %}">{% if connected %}WhatsApp conectado{% else %}Conectar WhatsApp{% endif %}</a>{% endif %}
-{% if can_configure %}<a class="cp-btn{% if connected %} is-primary{% endif %}" href="{% url 'clinic-birthday-settings' %}">Personalizar mensagem de aniversário</a>{% endif %}</div></header>
+<div class="cp-actions">{% if can_connect %}<a class="cp-btn {% if not connected or live_problem %}is-primary{% endif %}" href="{% url 'tenant-whatsapp-settings' %}">{% if connected and live_problem %}WhatsApp caiu: reconectar{% elif connected %}WhatsApp conectado{% else %}Conectar WhatsApp{% endif %}</a>{% endif %}
+{% if can_configure %}<a class="cp-btn{% if connected %} is-primary{% endif %}" href="{% url 'clinic-birthday-settings' %}">Personalizar mensagem de aniversário</a>{% endif %}</div></header>{% if live_problem %}<p class="cp-alert" role="alert" style="margin:12px 0;padding:12px 14px;border-radius:12px;border:1px solid #f59e0b;background:rgb(245 158 11/.12)">{% if live == "unreachable" %}O serviço de WhatsApp não respondeu agora. As mensagens ficam na fila e saem quando ele voltar.{% else %}O WhatsApp da clínica está marcado como conectado, mas a sessão caiu no celular. Abra "WhatsApp caiu: reconectar" e leia o QR code de novo; depois use "Reenviar" no paciente.{% endif %}</p>{% endif %}
 
 <dl class="cp-kpis">
 <div class="cp-kpi is-lead"><dt>Aniversariantes hoje</dt><dd>{{ rows|length }}</dd><small>Pacientes ativos</small></div>

@@ -255,6 +255,10 @@ def today(request):
         return redirect('clinic-birthdays-today')
     now=local_now(tenant);day=now.date()
     connected=TenantWhatsAppConnection.objects.filter(tenant=tenant,enabled=True).exists()
+    live=None
+    if connected and config.channel=='whatsapp':
+        from .tenant_whatsapp import live_state
+        live=live_state(tenant)  # o banco diz "ligado"; aqui é o estado real da sessão no WhatsApp
     working=usable(config)
     nxt=_next_check(now)
     start=now.replace(hour=config.hour,minute=0,second=0,microsecond=0)
@@ -299,6 +303,7 @@ def today(request):
                      'text': notice.payload.get('text', '') if notice else render_message(config.message,customer,tenant,day)})
     return render(request,'finance/clinic_birthdays_today.html',{
         'rows':rows,'config':config,'day':day,'now':now,'connected':connected,'working':working,'next_check':nxt,
+        'live':live,'live_problem':bool(live and live not in ('connected','connecting')),
         'planned':planned,'can_configure':can_configure(request.user),'can_connect':can_connect_whatsapp(request.user),
         'sent':sum(1 for r in rows if r['tone']=='ok'),
     })

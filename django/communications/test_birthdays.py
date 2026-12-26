@@ -69,6 +69,48 @@ class BirthdayTests(TestCase):
             self.assertRegex(args[3]['idempotencyKey'],r'^birthday_[0-9]+_[0-9]+_[0-9]+$')
             self.assertEqual(args[3]['to'],notice.destination)
 
+    def _whatsapp_notice(self):
+        self.config.channel='whatsapp';self.config.save()
+        module,_=Module.objects.get_or_create(slug='whatsapp',defaults={'name':'WhatsApp','active':True})
+        TenantModule.objects.get_or_create(tenant=self.tenant,module=module,defaults={'enabled':True})
+        TenantWhatsAppConnection.objects.get_or_create(tenant=self.tenant,defaults={'enabled':True})
+        queue_tenant(self.tenant.pk)
+        return Notification.objects.get(template_key='customer_birthday')
+
+    def test_permanent_whatsapp_error_fails_at_once_with_the_real_reason(self):
+        from .tenant_whatsapp import WhatsAppPermanentError
+        notice=self._whatsapp_notice()
+        with patch('communications.tenant_whatsapp.gateway',side_effect=WhatsAppPermanentError('Este número não tem WhatsApp (conferido com e sem o 9).')) as gateway:
+            send_notification(notice.pk)
+        notice.refresh_from_db()
+        self.assertEqual(gateway.call_count,1)  # sem repetir 5 vezes
+        self.assertEqual(notice.status,'failed')
+        self.assertIn('não tem WhatsApp',notice.error_message)
+        self.assertNotIn('falha definitiva',notice.error_message)
+
+    def test_temporary_error_keeps_retrying_and_then_shows_the_reason(self):
+        notice=self._whatsapp_notice()
+        with patch('communications.tenant_whatsapp.gateway',side_effect=ValueError('Conecte o WhatsApp antes de enviar.')):
+            with self.assertRaises(Exception):  # agenda nova tentativa
+                send_notification(notice.pk)
+        notice.refresh_from_db()
+        self.assertEqual(notice.status,'queued')
+        with patch('communications.tenant_whatsapp.gateway',side_effect=ValueError('Conecte o WhatsApp antes de enviar.')), \
+             patch.object(send_notification,'max_retries',0):
+            send_notification(notice.pk)
+        notice.refresh_from_db()
+        self.assertEqual(notice.status,'failed')
+        self.assertIn('Conecte o WhatsApp antes de enviar. (após 1 tentativas)',notice.error_message)
+
+    def test_birthday_page_warns_when_the_session_dropped(self):
+        notice=self._whatsapp_notice()
+        owner=User.objects.create_user(email='dono-aniv@example.invalid',tenant=self.tenant,role='owner')
+        self.client.force_login(owner)
+        with patch('communications.tenant_whatsapp.live_state',return_value='disconnected'):
+            page=self.client.get(reverse('clinic-birthdays-today'))
+        self.assertContains(page,'WhatsApp caiu: reconectar')
+        self.assertTrue(notice.pk)
+
     def test_leap_birthday_and_no_late_delivery_on_next_day(self):
         self.assertTrue(is_birthday(date(2000,2,29),date(2027,2,28)))
         self.assertFalse(is_birthday(date(2000,2,29),date(2028,2,28)))

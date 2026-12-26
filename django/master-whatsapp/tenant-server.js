@@ -147,8 +147,16 @@ http.createServer(async(req,res)=>{
         }catch(error){if(error.code!=='ENOENT')throw error;}}
         let recipient=jid;
         if(jid.endsWith('@s.whatsapp.net')){
-          const [found]=await session.socket.onWhatsApp(jid);
-          if(!found?.exists)throw new Error('Número não encontrado no WhatsApp.');
+          // Celulares do Brasil: a conta pode estar registrada com ou sem o 9 na frente.
+          const digits=jid.split('@')[0],options=[digits];
+          if(/^55\d{2}9\d{8}$/.test(digits))options.push(digits.slice(0,4)+digits.slice(5));
+          else if(/^55\d{2}[6-9]\d{7}$/.test(digits))options.push(digits.slice(0,4)+'9'+digits.slice(4));
+          let found=null;
+          for(const option of options){
+            const [result]=await session.socket.onWhatsApp(`${option}@s.whatsapp.net`);
+            if(result?.exists){found=result;break;}
+          }
+          if(!found)throw new Error('Número não encontrado no WhatsApp.');
           recipient=found.jid||jid;
         }
         const sent=await session.socket.sendMessage(recipient,{text:data.text},key?{messageId:hash.slice(0,32).toUpperCase()}:undefined);
@@ -173,7 +181,7 @@ http.createServer(async(req,res)=>{
     }
     return reply(res,405,{error:'Método não permitido.'});
   }catch(error){
-    if(error?.message==='Número não encontrado no WhatsApp.')return reply(res,422,{error:'Este número não tem WhatsApp.'});
+    if(error?.message==='Número não encontrado no WhatsApp.')return reply(res,422,{error:'Este número não tem WhatsApp (conferido com e sem o 9).'});
     logger.error({error,id:session.id},'Tenant gateway error');return reply(res,503,{error:'WhatsApp indisponível no momento.'});}
 }).listen(3100,'0.0.0.0');
 try{for(const id of await fs.readdir(root)){if(!/^\d+$/.test(id))continue;const session=await getSession(id);try{await fs.access(`${root}/${id}/auth/creds.json`);await connect(session);}catch{}}}catch{}
