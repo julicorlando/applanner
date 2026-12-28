@@ -151,7 +151,26 @@
 {% if corrections %}<h3>Histórico de correções</h3><ul>{% for item in corrections %}<li>{{ item.created_at|date:'d/m/Y H:i' }} · {{ item.requested_by.get_full_name|default:item.requested_by.email }} · {{ item.get_status_display }}{% if item.decided_by %} por {{ item.decided_by.get_full_name|default:item.decided_by.email }}{% endif %} — {{ item.reason }}</li>{% endfor %}</ul>{% endif %}
 </section>{% endif %}
 
-<section class="cp-panel sh-form no-print"><h2>Caixas anteriores</h2><ul>{% for item in history %}<li><a href="{% url 'clinic-cash-sheet-detail' item.pk %}">{{ item.opened_at|date:'d/m/Y H:i' }}</a> · {{ item.get_status_display }}</li>{% endfor %}</ul></section>
+{% with cal=cash_calendar %}<section class="cp-panel sh-form no-print cc" aria-labelledby="cc-title">
+<header class="cc-head"><h2 id="cc-title">Caixas anteriores</h2>
+<nav class="cc-nav" aria-label="Trocar mês"><a href="?mes={{ cal.prev }}" aria-label="Mês anterior">‹</a><strong>{{ cal.title }}</strong><a href="?mes={{ cal.next }}" aria-label="Próximo mês">›</a>{% if not cal.is_current_month %}<a class="cc-today" href="?">Hoje</a>{% endif %}</nav></header>
+<div class="cc-grid" role="grid">{% for w in cal.weekdays %}<span class="cc-wd" aria-hidden="true">{{ w }}</span>{% endfor %}
+{% for week in cal.weeks %}{% for c in week %}{% if c.session %}<a role="gridcell" class="cc-day is-{{ c.tone }}{% if c.today %} is-today{% endif %}{% if c.current %} is-current{% endif %}" href="{% url 'clinic-cash-sheet-detail' c.session.pk %}?mes={{ c.day|date:'Y-m' }}" title="{{ c.day|date:'d/m/Y' }} · {{ c.label }}{% if c.count > 1 %} · {{ c.count }} caixas{% endif %}" aria-label="{{ c.day|date:'d \d\e F' }}: {{ c.label }}">{{ c.day.day }}{% if c.count > 1 %}<small>{{ c.count }}</small>{% endif %}</a>{% else %}<span role="gridcell" class="cc-day{% if not c.in_month %} is-out{% endif %}{% if c.today %} is-today{% endif %}">{% if c.in_month %}{{ c.day.day }}{% endif %}</span>{% endif %}{% endfor %}{% endfor %}</div>
+<ul class="cc-legend"><li><i class="is-open"></i>Caixa aberto (hoje)</li><li><i class="is-closed"></i>Caixa fechado</li><li><i class="is-pending"></i>Dia anterior pendente de fechamento</li></ul>
+{% if cal.pending %}<p class="cc-pend"><strong>Pendentes de fechamento:</strong> {% for p in cal.pending %}<a href="{% url 'clinic-cash-sheet-detail' p.pk %}">{{ p.business_date|default:p.opened_at|date:'d/m' }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+</section>{% endwith %}
+<style>.cc-head{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;margin-bottom:10px}.cc-head h2{margin:0}
+.cc-nav{display:flex;align-items:center;gap:10px}.cc-nav a{text-decoration:none;font-size:20px;line-height:1;padding:2px 8px;border-radius:8px;border:1px solid rgb(127 127 127/.3);color:inherit}.cc-nav .cc-today{font-size:13px;padding:4px 10px}.cc-nav strong{min-width:150px;text-align:center}
+.cc-grid{display:grid;grid-template-columns:repeat(7,minmax(34px,48px));gap:6px;justify-content:start}
+.cc-wd{text-align:center;font-size:12px;opacity:.6;font-weight:600}
+.cc-day{position:relative;display:grid;place-items:center;aspect-ratio:1;border-radius:10px;font-weight:600;font-size:14px;text-decoration:none;color:inherit;border:1px solid rgb(127 127 127/.18)}
+.cc-day.is-out{border-color:transparent}
+.cc-day.is-open{background:#16a34a;color:#fff;border-color:#16a34a}.cc-day.is-closed{background:#dc2626;color:#fff;border-color:#dc2626}.cc-day.is-pending{background:#facc15;color:#422006;border-color:#eab308}
+a.cc-day:hover{filter:brightness(1.1)}a.cc-day:focus-visible{outline:3px solid #60a5fa;outline-offset:2px}
+.cc-day.is-today{box-shadow:inset 0 0 0 2px currentColor}.cc-day.is-current{outline:3px solid #60a5fa;outline-offset:1px}
+.cc-day small{position:absolute;top:2px;right:4px;font-size:10px;opacity:.9}
+.cc-legend{display:flex;flex-wrap:wrap;gap:6px 16px;list-style:none;padding:0;margin:12px 0 0;font-size:13px}.cc-legend li{display:flex;align-items:center;gap:6px}.cc-legend i{width:14px;height:14px;border-radius:4px;display:inline-block}
+.cc-legend .is-open{background:#16a34a}.cc-legend .is-closed{background:#dc2626}.cc-legend .is-pending{background:#facc15}.cc-pend{margin:10px 0 0;font-size:14px}</style>
 {% if gestor %}<details class="no-print" style="margin:18px 0;border:1px solid #fca5a5;border-radius:10px;padding:10px 14px"><summary style="color:#b91c1c;font-weight:650">Apagar este caixa (somente gestor)</summary><p>Todos os lançamentos deste caixa serão cancelados e ele sai das listas. Fica registrado na auditoria. Caixas com recebimentos de parcelas ou despesas precisam ter esses itens estornados antes.</p><form method="post">{% csrf_token %}<input type="hidden" name="action" value="delete-sheet"><label>Motivo<input name="reason" required minlength="3" maxlength="300" size="40"></label> <button style="color:#b91c1c">Apagar caixa</button></form></details>{% endif %}
 </main>
 <script>document.addEventListener('click',e=>{const b=e.target.closest('.sh-num[data-voided]');if(!b)return;const open=b.getAttribute('aria-expanded')!=='true';b.setAttribute('aria-expanded',open);document.querySelectorAll('[data-voided-of="'+b.dataset.voided+'"]').forEach(r=>r.hidden=!open)})</script>
