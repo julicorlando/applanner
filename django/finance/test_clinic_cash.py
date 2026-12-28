@@ -509,8 +509,8 @@ class CashCalendarTests(TestCase):
         self.assertEqual(build(sessions, self.tenant, "lixo", None)["title"], cal["title"])
 
     def test_sheet_page_shows_calendar(self):
-        self.client.force_login(self.reception)
-        page = self.client.get(reverse("clinic-cash-sheet"))
+        self.client.force_login(self.owner)
+        page = self.client.get(reverse("clinic-cash-sheet-detail", args=[self.session.pk]))
         self.assertContains(page, "Caixas anteriores")
         self.assertContains(page, "cc-day is-open")
         self.assertContains(page, "Dia anterior pendente de fechamento")
