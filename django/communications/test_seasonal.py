@@ -160,7 +160,7 @@ class SeasonalCampaignTests(TestCase):
 
     def test_opt_out_reply_stops_every_record_with_that_phone(self):
         twin = Customer.objects.create(tenant=self.tenant, name="Ana filha", phone="81999990001", consent_marketing=True)
-        conversation = WhatsAppConversation.objects.create(tenant=self.tenant, wa_id="5581999990001", customer=self.ana)
+        conversation = WhatsAppConversation.objects.create(tenant=self.tenant, wa_id="5581999990001", customer=self.ana, last_message_at=self.now)
         self.assertTrue(is_opt_out("Sair."))
         self.assertFalse(is_opt_out("Obrigada, feliz natal!"))
         mark_inbound_appointment(conversation, "sair")
