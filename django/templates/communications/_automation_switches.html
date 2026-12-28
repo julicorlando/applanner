@@ -1,0 +1,17 @@
+{% if rows %}<section class="wa-auto{% if compact %} is-compact{% endif %}" aria-label="Automações do WhatsApp">
+{% if not compact %}<h2>Automações do WhatsApp</h2><p class="wa-auto-hint">Desativar só pausa o envio: textos, fluxo e configurações continuam salvos para quando você ativar de novo.</p>{% endif %}
+{% for r in rows %}<div class="wa-auto-row">
+<div class="wa-auto-text"><strong>{{ r.label }}</strong> <span class="wa-auto-badge {% if r.on %}is-on{% else %}is-off{% endif %}">{% if r.on %}Ativado{% else %}Desativado{% endif %}</span>{% if not compact %}<small>{{ r.help }} <a href="{{ r.url }}">Configurar</a></small>{% endif %}</div>
+{% if manager %}<form method="post" action="{% url 'whatsapp-automation-toggle' %}">{% csrf_token %}<input type="hidden" name="key" value="{{ r.key }}"><input type="hidden" name="next" value="{{ next }}">
+{% if r.on %}<button class="wa-auto-btn is-off" name="state" value="off" onclick="return confirm('Desativar {{ r.label|escapejs }}? Nada mais será enviado até você ativar de novo.')">Desativar</button>{% else %}<button class="wa-auto-btn is-on" name="state" value="on">Ativar</button>{% endif %}
+</form>{% endif %}</div>{% endfor %}
+{% if not manager %}<p class="wa-auto-hint">Só a gestão da empresa pode ativar ou desativar.</p>{% endif %}
+</section>
+<style>.wa-auto{border:1px solid rgb(127 127 127/.25);border-radius:12px;padding:14px 16px;margin:14px 0;display:grid;gap:10px}
+.wa-auto h2{margin:0;font-size:16px}.wa-auto-hint{margin:0;font-size:13px;opacity:.75}
+.wa-auto-row{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.wa-auto-text{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;flex:1;min-width:220px}.wa-auto-text small{flex-basis:100%;opacity:.75}
+.wa-auto-badge{font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px}.wa-auto-badge.is-on{background:#dcfce7;color:#166534}.wa-auto-badge.is-off{background:#f1f5f9;color:#475569}
+.wa-auto-btn{font:inherit;font-weight:600;padding:8px 16px;border-radius:8px;border:1px solid transparent;cursor:pointer}
+.wa-auto-btn.is-on{background:#16a34a;color:#fff}.wa-auto-btn.is-off{background:transparent;border-color:#dc2626;color:#dc2626}
+.wa-auto.is-compact{padding:10px 14px}</style>{% endif %}
