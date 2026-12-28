@@ -472,3 +472,45 @@ class UnifiedClinicCashTests(TestCase):
         response = self.client.post(url, {"action": "merge-all"}, follow=True)
         self.assertContains(response, "unificados no caixa da clínica")
         self.assertNotContains(self.client.get(url), "Unificar todos os dias")
+
+
+class CashCalendarTests(TestCase):
+    """Mini calendário dos caixas: verde aberto hoje, vermelho fechado, amarelo dia anterior aberto."""
+    def setUp(self):
+        desk.ClinicDeskTests.setUp(self)
+        self.session = s.open_clinic_cash(self.reception, self.unit, "0")
+
+    def make(self, day, status):
+        from django.utils import timezone
+        from .models import CashSession
+        return CashSession.objects.create(tenant=self.tenant, unit=self.unit, business_date=day, opened_by=self.reception,
+                                          opened_at=timezone.now(), opening_amount=Decimal("0"), status=status)
+
+    def test_colors_and_pending_list(self):
+        from datetime import timedelta
+        from .cash_calendar import build
+        from .models import CashSession
+        today = s.business_today(self.tenant)
+        old_open = self.make(today - timedelta(days=40), "open")
+        closed = self.make(today - timedelta(days=41), "closed")
+        sessions = CashSession.objects.filter(tenant=self.tenant, deleted_at__isnull=True)
+        cal = build(sessions, self.tenant, None, self.session)
+        cells = {c["day"]: c for week in cal["weeks"] for c in week if c["in_month"]}
+        self.assertEqual(cells[today]["tone"], "open")
+        self.assertTrue(cells[today]["current"])
+        self.assertIn(old_open, cal["pending"])
+        month = (today - timedelta(days=40)).strftime("%Y-%m")
+        older = build(sessions, self.tenant, month, None)
+        cells = {c["day"]: c for week in older["weeks"] for c in week if c["in_month"]}
+        if old_open.business_date.strftime("%Y-%m") == month:
+            self.assertEqual(cells[old_open.business_date]["tone"], "pending")
+        if closed.business_date.strftime("%Y-%m") == month:
+            self.assertEqual(cells[closed.business_date]["tone"], "closed")
+        self.assertEqual(build(sessions, self.tenant, "lixo", None)["title"], cal["title"])
+
+    def test_sheet_page_shows_calendar(self):
+        self.client.force_login(self.owner)
+        page = self.client.get(reverse("clinic-cash-sheet-detail", args=[self.session.pk]))
+        self.assertContains(page, "Caixas anteriores")
+        self.assertContains(page, "cc-day is-open")
+        self.assertContains(page, "Dia anterior pendente de fechamento")

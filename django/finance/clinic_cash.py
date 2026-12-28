@@ -19,6 +19,7 @@ from core.unit_scope import selected_unit
 from scheduling.models import Customer, Professional
 from .clinic_models import (ClinicCashCorrection, ClinicCashEntry, ClinicExpense, ClinicPaymentMethod,
                             ClinicReceipt, ClinicCashClosing, ClinicCashWithdrawal)
+from .cash_calendar import build as cash_calendar
 from .clinic_services import access, lock_company, money
 from .models import CashSession, FinancialTransaction
 
@@ -739,6 +740,7 @@ def cash_sheet(request, pk=None):
         "manager": is_manager(request.user), "gestor": gestor(request.user),
         "can_delete_line": allowed(request.user, "apagar_lancamento"), "pending_removals": list(pending.values()),
         "history": sessions.filter(unit=session.unit).order_by("-opened_at")[:15],
+        "cash_calendar": cash_calendar(sessions.filter(unit=session.unit), tenant, request.GET.get("mes"), session),
         # A despesa pode ser lançada no dia desta folha (hoje ou anterior, conforme a permissão da recepção).
         "can_expense": can_edit(session, request.user) and allowed(request.user, "despesas")
         and (_is_today_open(session, tenant) or allowed(request.user, "dias_anteriores")),
