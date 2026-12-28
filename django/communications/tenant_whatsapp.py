@@ -327,9 +327,20 @@ def _safe_reply(tenant,number,text,appointment_id,word):
         logger.exception("Resposta automática de confirmação não enviada")
 
 
+OPT_OUT_WORDS={'SAIR','PARE','PARAR','STOP','DESCADASTRAR','NÃO QUERO RECEBER MENSAGENS','NAO QUERO RECEBER MENSAGENS','NÃO QUERO MAIS RECEBER','NAO QUERO MAIS RECEBER'}
+
+
+def is_opt_out(body):
+    return re.sub(r"[^\wÀ-ÿ ]","",(body or "").strip()).upper().strip() in OPT_OUT_WORDS
+
+
 def mark_inbound_appointment(conversation,body):
-    if body.strip().upper() in {'SAIR','PARE','NÃO QUERO RECEBER MENSAGENS','NAO QUERO RECEBER MENSAGENS'} and conversation.customer_id:
+    if is_opt_out(body) and conversation.customer_id:
         Customer.objects.filter(pk=conversation.customer_id,tenant=conversation.tenant).update(consent_marketing=False)
+        # Mesmo telefone em mais de um cadastro (família): ninguém daquele número recebe de novo.
+        for other in Customer.objects.filter(tenant=conversation.tenant,consent_marketing=True,phone__endswith=conversation.wa_id[-4:]).only("id","phone"):
+            if whatsapp_number(other.phone)==conversation.wa_id:
+                Customer.objects.filter(pk=other.pk).update(consent_marketing=False)
     appointment=conversation.appointment
     if not appointment:
         return False

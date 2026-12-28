@@ -6,6 +6,7 @@ from finance import clinic_views as finance
 from finance import clinic_admin, clinic_cash, cash_panel_views
 from . import treatment_sales
 from communications.birthdays import configuration as birthday_configuration, today as birthdays_today
+from communications import seasonal
 urlpatterns=[
     path("financeiro/tratamentos/",treatment_sales.treatment_sales,name="clinical-treatment-sales"),
     path("financeiro/profissional/",finance.professional_report,name="clinic-professional-finance"),
@@ -19,6 +20,8 @@ urlpatterns=[
     path('assinatura/imagem/',document_views.signature_image,name='clinical-signature-image'),
     path("financeiro/aniversarios/",birthday_configuration,name="clinic-birthday-settings"),
     path("aniversariantes/",birthdays_today,name="clinic-birthdays-today"),
+    path("fim-de-ano/",seasonal.campaigns,name="clinic-seasonal"),
+    path("fim-de-ano/<int:pk>/",seasonal.detail,name="clinic-seasonal-detail"),
     path('financeiro/caixa-do-dia/',cash_panel_views.cash_panel,name='clinic-cash-panel'),
     path('financeiro/relatorio-caixa/',cash_panel_views.cash_report,name='clinic-cash-report'),
     path('financeiro/relatorio-caixa/mes-detalhado/',cash_panel_views.cash_month_print,name='clinic-cash-month-print'),
