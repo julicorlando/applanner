@@ -15,3 +15,12 @@ test('gateway log preserves error class but never headers, keys or provider exce
   assert.ok(!output.includes('sensitive-session-data'));
   assert.ok(!output.includes('sensitive-bearer-data'));
 });
+
+test('classify names known WhatsApp failures without exposing provider text', async () => {
+  const {classify} = await import('./logging.js');
+  assert.equal(classify(new Error('Connection Closed')).kind, 'connection-closed');
+  assert.equal(classify(new Error('rate-overlimit')).kind, 'rate-limit');
+  const unknown = classify(new Error('provider echoed sensitive-session-data'));
+  assert.equal(unknown.kind, 'unknown');
+  assert.ok(!JSON.stringify(unknown).includes('sensitive'));
+});
