@@ -20,7 +20,7 @@ jobs:
         working-directory: django/master-whatsapp
         run: |
           npm view @whiskeysockets/baileys dist-tags
-          npm install --save-exact --no-audit --no-fund @whiskeysockets/baileys@latest link-preview-js@latest
+          npm install --save-exact --no-audit --no-fund @whiskeysockets/baileys@7.3.1
           node -e "const p=require('./package.json');console.log('baileys',p.dependencies['@whiskeysockets/baileys']);if(!/^7\./.test(p.dependencies['@whiskeysockets/baileys']))process.exit(1)"
       - name: Confere que carrega
         working-directory: django/master-whatsapp
