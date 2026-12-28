@@ -1,0 +1,38 @@
+name: baileys-lockfile
+# Temporário: gera o package-lock do Baileys 7 (o ambiente de desenvolvimento não acessa o npm).
+on:
+  push:
+    branches: [fix/baileys-7]
+    paths: [.github/workflows/baileys-lockfile.yml]
+permissions:
+  contents: write
+jobs:
+  lock:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fix/baileys-7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Instala Baileys 7 (versão estável publicada)
+        working-directory: django/master-whatsapp
+        run: |
+          npm view @whiskeysockets/baileys dist-tags
+          npm install --save-exact --no-audit --no-fund @whiskeysockets/baileys@latest link-preview-js@latest
+          node -e "const p=require('./package.json');console.log('baileys',p.dependencies['@whiskeysockets/baileys']);if(!/^7\./.test(p.dependencies['@whiskeysockets/baileys']))process.exit(1)"
+      - name: Confere que carrega
+        working-directory: django/master-whatsapp
+        run: |
+          node --check server.js && node --check tenant-server.js
+          node --input-type=module -e "import makeWASocket,* as B from '@whiskeysockets/baileys';for(const n of ['useMultiFileAuthState','DisconnectReason','Browsers','fetchLatestBaileysVersion']){if(!B[n])throw new Error('falta '+n)};if(typeof makeWASocket!=='function')throw new Error('default');console.log('ok')"
+          node --test logging.test.cjs
+          rm -rf node_modules && npm ci --omit=dev --no-audit --no-fund
+      - name: Grava o lock
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add django/master-whatsapp/package.json django/master-whatsapp/package-lock.json
+          git commit -m "Baileys 7: package.json e package-lock gerados no CI"
+          git push

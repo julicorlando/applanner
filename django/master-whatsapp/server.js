@@ -4,7 +4,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import makeWASocket, { DisconnectReason, useMultiFileAuthState } from '@whiskeysockets/baileys';
 import pino from 'pino';
-import { loggerOptions } from './logging.js';
+import { loggerOptions, classify } from './logging.js';
 import QRCode from 'qrcode';
 
 const secret = process.env.MASTER_WHATSAPP_GATEWAY_TOKEN || '';
@@ -27,6 +27,8 @@ let pending = [];
 let callbackError = '';
 let flushing = false;
 const logger = pino(loggerOptions);
+// Baileys pode rejeitar promessas soltas; no Node 22 isso derrubaria o processo.
+process.on('unhandledRejection', error => { logger.error({ ...classify(error) }, 'Unhandled WhatsApp rejection'); });
 const contactJid = /^\d{10,20}@(s\.whatsapp\.net|lid)$/;
 
 function inboundText(message) {

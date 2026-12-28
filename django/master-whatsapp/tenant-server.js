@@ -13,6 +13,10 @@ const root='/app/session/tenant';
 const sessions=new Map();
 const sendsInFlight=new Map();
 const logger=pino(loggerOptions);
+// Baileys pode rejeitar promessas soltas (ex.: pedido de reenvio recusado com bad-request).
+// No Node 22 isso derrubaria o processo e todas as conexões: registra e segue.
+process.on('unhandledRejection',error=>{logger.error({...classify(error)},'Unhandled WhatsApp rejection');});
+
 const jidPattern=/^\d{10,20}@(s\.whatsapp\.net|lid)$/;
 const phonePattern=/^\d{10,20}$/;
 const textOf=m=>m?.conversation || m?.extendedTextMessage?.text || m?.ephemeralMessage?.message?.conversation || '';
