@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import makeWASocket, * as Baileys from '@whiskeysockets/baileys';
 const { DisconnectReason, useMultiFileAuthState } = Baileys;
 import pino from 'pino';
-import { loggerOptions } from './logging.js';
+import { loggerOptions, classify } from './logging.js';
 import QRCode from 'qrcode';
 
 const secret=process.env.MASTER_WHATSAPP_GATEWAY_TOKEN || '';
@@ -18,6 +18,16 @@ const phonePattern=/^\d{10,20}$/;
 const textOf=m=>m?.conversation || m?.extendedTextMessage?.text || m?.ephemeralMessage?.message?.conversation || '';
 const reply=(res,code,data)=>{res.writeHead(code,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(data));};
 const fileOf=id=>`${root}/${id}/pending.json`;
+const withTimeout=(promise,ms)=>Promise.race([promise,new Promise((_,reject)=>setTimeout(()=>reject(new Error('Timed Out')),ms))]);
+const FAILURES={
+  'connection-closed':'A conexão com o WhatsApp caiu durante o envio. O sistema tenta de novo quando reconectar.',
+  'timeout':'O WhatsApp demorou demais para responder. O sistema tenta de novo.',
+  'rate-limit':'O WhatsApp limitou os envios deste número por enquanto. Aguarde antes de enviar mais.',
+  'not-authorized':'O WhatsApp recusou o envio deste número (sessão sem autorização). Reconecte pelo QR code.',
+  'forbidden':'O WhatsApp recusou o envio deste número. Verifique no celular se a conta tem alguma restrição.',
+  'crypto-session':'Falha de criptografia com este contato. O sistema tenta de novo; se persistir, reconecte pelo QR code.',
+  'network':'Falha de rede entre o servidor e o WhatsApp. O sistema tenta de novo.',
+};
 async function save(session){await fs.mkdir(`${root}/${session.id}`,{recursive:true});await fs.writeFile(fileOf(session.id),JSON.stringify(session.pending),{mode:0o600});}
 async function flush(session){
   if(session.flushing || !secret || !session.pending.length)return;
@@ -112,11 +122,19 @@ async function connect(session){
 http.createServer(async(req,res)=>{
   const supplied=req.headers.authorization||'',expected=`Bearer ${secret}`;
   if(!secret||supplied.length!==expected.length||!crypto.timingSafeEqual(Buffer.from(supplied),Buffer.from(expected)))return reply(res,403,{error:'Acesso negado.'});
-  const match=/^\/tenant\/([1-9]\d{0,9})\/(status|connect|disconnect|send)$/.exec(req.url||'');
+  const match=/^\/tenant\/([1-9]\d{0,9})\/(status|connect|disconnect|send|check)$/.exec(req.url||'');
   if(!match)return reply(res,404,{error:'Rota não encontrada.'});
   const session=await getSession(match[1]);
   try{
     if(req.method==='GET'&&match[2]==='status')return reply(res,200,{state:session.state,qr:session.qr,pending:session.pending.length,callbackError:session.error,lastError:session.lastError});
+    if(req.method==='GET'&&match[2]==='check'){
+      // Diagnóstico sem enviar nada: consulta o próprio número no WhatsApp.
+      if(session.state!=='connected'||!session.socket)return reply(res,200,{state:session.state,lookup:'not-connected',lastError:session.lastError});
+      const me=String(session.socket.user?.id||'').split(':')[0].split('@')[0];
+      try{const [result]=await withTimeout(session.socket.onWhatsApp(`${me}@s.whatsapp.net`),8000);
+        return reply(res,200,{state:session.state,lookup:result?.exists?'ok':'not-found',me:me?'…'+me.slice(-4):''});}
+      catch(error){const info=classify(error);return reply(res,200,{state:session.state,lookup:info.kind,status:info.status||null,me:me?'…'+me.slice(-4):''});}
+    }
     if(req.method==='POST'&&match[2]==='connect'){
       // "Conectar" de novo com uma sessão travada (sem QR e sem conexão) recomeça do zero.
       if(session.socket&&session.state!=='connected'&&!session.qr){try{session.socket.end?.(undefined);}catch{} session.socket=null;session.state='disconnected';}
@@ -151,15 +169,18 @@ http.createServer(async(req,res)=>{
           const digits=jid.split('@')[0],options=[digits];
           if(/^55\d{2}9\d{8}$/.test(digits))options.push(digits.slice(0,4)+digits.slice(5));
           else if(/^55\d{2}[6-9]\d{7}$/.test(digits))options.push(digits.slice(0,4)+'9'+digits.slice(4));
-          let found=null;
+          let found=null,lookupFailed=false;
           for(const option of options){
-            const [result]=await session.socket.onWhatsApp(`${option}@s.whatsapp.net`);
-            if(result?.exists){found=result;break;}
+            try{
+              const [result]=await withTimeout(session.socket.onWhatsApp(`${option}@s.whatsapp.net`),6000);
+              if(result?.exists){found=result;break;}
+            }catch(error){lookupFailed=true;logger.warn({id:session.id,...classify(error)},'Tenant number lookup failed');}
           }
-          if(!found)throw new Error('Número não encontrado no WhatsApp.');
-          recipient=found.jid||jid;
+          // A consulta do número falhou (não é "não existe"): tenta enviar direto para o número informado.
+          if(!found&&!lookupFailed)throw new Error('Número não encontrado no WhatsApp.');
+          recipient=found?.jid||jid;
         }
-        const sent=await session.socket.sendMessage(recipient,{text:data.text},key?{messageId:hash.slice(0,32).toUpperCase()}:undefined);
+        const sent=await withTimeout(session.socket.sendMessage(recipient,{text:data.text},key?{messageId:hash.slice(0,32).toUpperCase()}:undefined),12000);
         if(!sent?.key?.id)throw new Error('Envio não confirmado.');
         // SHA-256 do texto exatamente como entrou no envio: o sistema compara com o que gerou.
         const result={id:sent.key.id,to:recipient,sha256:crypto.createHash('sha256').update(data.text,'utf8').digest('hex')};
@@ -182,7 +203,9 @@ http.createServer(async(req,res)=>{
     return reply(res,405,{error:'Método não permitido.'});
   }catch(error){
     if(error?.message==='Número não encontrado no WhatsApp.')return reply(res,422,{error:'Este número não tem WhatsApp (conferido com e sem o 9).'});
-    logger.error({error,id:session.id},'Tenant gateway error');return reply(res,503,{error:'WhatsApp indisponível no momento.'});}
+    const info=classify(error);
+    logger.error({id:session.id,state:session.state,...info},'Tenant gateway error');
+    return reply(res,info.kind==='rate-limit'?429:503,{error:FAILURES[info.kind]||`Falha no WhatsApp (${info.kind}${info.status?' '+info.status:''}). O sistema tenta de novo.`,kind:info.kind});}
 }).listen(3100,'0.0.0.0');
 try{for(const id of await fs.readdir(root)){if(!/^\d+$/.test(id))continue;const session=await getSession(id);try{await fs.access(`${root}/${id}/auth/creds.json`);await connect(session);}catch{}}}catch{}
 setInterval(()=>{for(const session of sessions.values())flush(session).catch(()=>{});},5000).unref();

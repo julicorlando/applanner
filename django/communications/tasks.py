@@ -34,6 +34,10 @@ def retry_master_chatbot_queue():
     return len(ids)
 
 
+def notification_channel(notification_id):
+    return Notification.objects.filter(pk=notification_id).values_list("channel",flat=True).first()
+
+
 @shared_task(bind=True,max_retries=5)
 def send_notification(self,notification_id):
     import time
@@ -142,7 +146,9 @@ def send_notification(self,notification_id):
                 error_message=f"{reason} (após {self.request.retries+1} tentativas)"[:500],
             )
             return
-        raise self.retry(exc=exc,countdown=min(300,2**self.request.retries))
+        # WhatsApp que reconecta (código 515 etc.) leva alguns minutos: 30 s, 1, 2, 4 e 8 min (≈15 min no total).
+        wait=min(600,30*2**self.request.retries) if notification_channel(notification_id)=="whatsapp" else min(300,2**self.request.retries)
+        raise self.retry(exc=exc,countdown=wait)
 
 
 @shared_task
