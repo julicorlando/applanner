@@ -409,3 +409,4 @@ class WhatsAppDeliveryLog(models.Model):
         ordering = ["-created_at"]
         indexes = [models.Index(fields=["tenant", "provider_message_id"], name="comm_wa_delivery_msg_idx"),
                    models.Index(fields=["tenant", "status", "created_at"], name="comm_wa_delivery_status_idx")]
+from .seasonal_models import SeasonalCampaign, SeasonalDelivery  # noqa: F401,E402

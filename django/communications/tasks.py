@@ -67,6 +67,11 @@ def send_notification(self,notification_id):
                 from .birthdays import validate_delivery
                 birthday_row=validate_delivery(notification)
                 if birthday_row is None:return
+            seasonal_row=None
+            if notification.template_key=='seasonal_greeting':
+                from .seasonal import validate as validate_seasonal
+                seasonal_row=validate_seasonal(notification)
+                if seasonal_row is None:return
             if notification.channel==Notification.Channel.EMAIL:
                 subject=notification.payload.get("subject") or "ApPlanner"
                 text=notification.payload.get("text") or notification.payload.get("message") or ""
@@ -83,6 +88,9 @@ def send_notification(self,notification_id):
                 if notification.template_key=='customer_birthday':
                     from .birthdays import send_birthday_whatsapp
                     provider_id=send_birthday_whatsapp(notification,birthday_row)
+                elif notification.template_key=='seasonal_greeting':
+                    from .seasonal import send as send_seasonal
+                    provider_id=send_seasonal(notification,seasonal_row)
                 elif notification.template_key=="return_invitation":
                     from engagement.return_automation import deliver_return_invitation
                     provider_id=deliver_return_invitation(notification)
@@ -139,6 +147,13 @@ def send_notification(self,notification_id):
 
 @shared_task
 def process_notification_queue(limit=100):
+    try:
+        # Fim de Ano: põe no máximo 1 mensagem por campanha na fila a cada minuto (ritmo seguro).
+        from .seasonal import queue_all
+        queue_all()
+    except Exception:
+        import logging
+        logging.getLogger(__name__).exception("Falha ao programar mensagens de Fim de Ano")
     ids=list(
         Notification.objects
         .filter(status=Notification.Status.QUEUED)
