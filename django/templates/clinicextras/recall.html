@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Retorno automático{% endblock %}
-{% block content %}
-<section class="shell portal-page cx-page">
+{% load whatsapp_automations %}{% block content %}
+<section class="shell portal-page cx-page">{% automation_switches only="recall" compact=True %}
   <div class="portal-heading"><div><a class="back-link" href="{% url 'extras-hub' %}">← Mais recursos</a><h1>Retorno automático</h1>
     <p>Pacientes há {{ cfg.months }} meses ou mais sem atendimento e sem consulta marcada. Envie o convite agora ou deixe o sistema enviar sozinho pelo WhatsApp da clínica.</p></div></div>
   {% if manager %}<details class="cx-card"><summary><strong>Configurar</strong> · {% if cfg.auto %}envio automático ligado{% else %}envio automático desligado{% endif %}</summary>
