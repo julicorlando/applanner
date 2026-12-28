@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Repasse por dentista{% endblock %}
+{% block content %}
+<section class="shell portal-page cx-page">
+  <div class="portal-heading"><div><a class="back-link" href="{% url 'extras-hub' %}">← Mais recursos</a><h1>Repasse automático por dentista</h1>
+    <p>Informe quanto do valor pago fica com cada dentista. Ao lançar um pagamento (na folha do caixa ou no prontuário), aparece o campo <strong>Total pago</strong> e o sistema preenche a parte do dentista e da clínica. Deixe em branco para continuar digitando à mão.</p></div></div>
+  <form method="post" class="cx-card cx-form">{% csrf_token %}
+    <table class="cx-table"><thead><tr><th>Profissional</th><th>% do dentista</th><th>% da clínica</th></tr></thead><tbody>
+    {% for p in professionals %}<tr><td>{{ p.name }}</td><td><input name="p{{ p.pk }}" inputmode="decimal" placeholder="Ex.: 50" value="{% if p.rule %}{{ p.rule.dentist_percent|floatformat:'-2' }}{% endif %}" aria-label="Percentual de {{ p.name }}" style="max-width:110px"></td><td class="cx-muted">{% if p.rule %}{{ p.rule.dentist_percent|floatformat:'-2' }} → resto para a clínica{% else %}—{% endif %}</td></tr>
+    {% empty %}<tr><td colspan="3">Nenhum profissional ativo.</td></tr>{% endfor %}</tbody></table>
+    <div class="cx-row"><button class="button primary">Salvar percentuais</button></div>
+  </form>
+</section>
+{% endblock %}

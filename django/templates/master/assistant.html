@@ -1,0 +1,34 @@
+{% extends "base.html" %}{% load static %}
+{% block title %}IA do Master · ApPlanner{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/ai-assistant.css' %}?v=20261223">{% endblock %}
+{% block content %}
+<div class="aia">
+  <header class="aia-head"><div><h1>IA do Master</h1>
+    <p class="aia-lead">Analisa os números da plataforma e escreve para você. Vão para a IA totais e nomes de empresas, nunca e-mail, telefone, documento ou dados dos clientes delas.</p></div>
+    <div class="aia-quota"><span>Uso do Master neste mês</span><b>{{ tokens|floatformat:"0g" }} tokens</b><small>Não consome a cota das empresas. <a href="{% url 'master-ai' %}">Provedores e cotas</a></small></div></header>
+  {% if not configured %}<section class="aia-offer"><h2>Nenhum provedor de IA ativo</h2><p>Cadastre ou ative um provedor geral para usar.</p><a class="button primary" href="{% url 'master-ai' %}">Configurar provedor</a></section>{% else %}
+  <div class="aia-tools">
+    <section class="aia-card"><h2>Resumo da plataforma</h2><p>Compara os últimos 28 dias com os anteriores e coloca em ordem o que resolver hoje.</p>
+      <button class="button primary" type="button" data-run="m-platform">Gerar resumo</button></section>
+    <section class="aia-card"><h2>Análise de uma empresa</h2><p>Uso, risco de cancelar, próximo passo e uma mensagem pronta para o responsável.</p>
+      <div class="aia-form"><label for="aia-company">Empresa<select id="aia-company"><option value="">Selecione</option>{% for company in companies %}<option value="{{ company.pk }}"{% if company.pk == chosen %} selected{% endif %}>{{ company.name }}</option>{% endfor %}</select></label></div>
+      <button class="button primary" type="button" data-run="m-company">Analisar empresa</button></section>
+    <section class="aia-card"><h2>Divulgar o ApPlanner</h2><p>Legenda com os planos e preços cadastrados. Revise antes de publicar.</p>
+      <div class="aia-form"><label>Tema<input id="aia-topic" maxlength="300" placeholder="Ex.: chega de orçamento perdido no direct"></label>
+        <div class="aia-row"><label>Público<select id="aia-audience">{% for item in audiences %}<option>{{ item }}</option>{% endfor %}</select></label>
+        <label>Formato<select id="aia-post-type">{% for item in post_types %}<option>{{ item }}</option>{% endfor %}</select></label></div></div>
+      <button class="button primary" type="button" data-run="m-promo">Criar legenda</button></section>
+  </div>
+  <section class="aia-card aia-result" id="aia-result" hidden aria-live="polite">
+    <header><h2 id="aia-title">Resultado</h2><span id="aia-meta"></span></header>
+    <div id="aia-wait" class="aia-wait" hidden><span class="aia-spin" aria-hidden="true"></span><div><b>Analisando…</b><small>Pode levar alguns minutos no servidor próprio. O resultado fica salvo em Últimas análises.</small></div></div>
+    <div id="aia-output" class="aia-output"></div>
+    <div id="aia-actions" class="aia-actions" hidden><button class="button" type="button" id="aia-copy">Copiar</button><button class="button" type="button" id="aia-refresh">Gerar de novo</button></div>
+    <details class="aia-facts"><summary>Dados usados</summary><pre id="aia-facts"></pre></details>
+  </section>
+  {% if recent %}<section class="aia-card"><h2>Últimas análises</h2><div class="aia-hist-list">{% for run in recent %}<button class="aia-hist" type="button" data-open="{{ run.pk }}"><b>{{ run.get_feature_display }}</b><small>{{ run.created_at|date:"d/m H:i" }}</small></button>{% endfor %}</div></section>{% endif %}
+  {% endif %}
+</div>
+{% csrf_token %}
+{% if configured %}<script src="{% static 'js/master-assistant.js' %}" data-start="{{ start_url }}" data-status="{{ status_url }}" defer></script>{% endif %}
+{% endblock %}

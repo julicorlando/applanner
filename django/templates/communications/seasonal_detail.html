@@ -1,0 +1,41 @@
+{% extends 'base.html' %}{% load static %}{% block title %}{{ campaign.get_kind_display }} {{ campaign.year }}{% endblock %}{% block content %}<link rel="stylesheet" href="{% static 'finance/cash-panel.css' %}">
+<main class="cp" aria-labelledby="sd-title">
+<header class="cp-head"><div><p class="cp-eyebrow"><a href="{% url 'clinic-seasonal' %}">Mensagem de Fim de Ano</a> · {{ campaign.year }}</p><h1 id="sd-title">{{ campaign.get_kind_display }} {{ campaign.year }}</h1>
+<p><span class="cp-badge {% if campaign.status == 'done' or campaign.status == 'scheduled' %}s-open{% elif campaign.status == 'paused' %}s-overdue{% else %}s-closed{% endif %}">{{ campaign.get_status_display }}</span>{% if campaign.status == 'scheduled' %} · envia a partir de {{ campaign.send_date|date:'d/m' }}, das {{ campaign.start_hour }}h às {{ campaign.end_hour }}h{% endif %}</p></div>
+<div class="cp-actions"><form method="post">{% csrf_token %}
+{% if campaign.status == 'scheduled' %}<button class="cp-btn" name="action" value="pause">Pausar envio</button>{% elif campaign.status == 'paused' %}<button class="cp-btn is-primary" name="action" value="resume">Continuar envio</button>{% endif %}
+{% if campaign.status != 'done' and campaign.status != 'cancelled' %}<button class="cp-btn is-quiet" name="action" value="cancel" onclick="return confirm('Cancelar o envio? Quem ainda não recebeu não vai receber.')">Cancelar envio</button>{% endif %}
+</form></div></header>
+{% if campaign.pause_reason and campaign.status == 'paused' %}<div class="cp-alert is-err" role="status"><span aria-hidden="true">⚠</span><div>{{ campaign.pause_reason }}{% if can_connect %} <a href="{% url 'tenant-whatsapp-settings' %}">Abrir WhatsApp</a>.{% endif %}</div></div>{% endif %}
+{% if not connected %}<div class="cp-alert is-err" role="status"><span aria-hidden="true">⚠</span><div>O WhatsApp da empresa não está conectado.{% if can_connect %} <a href="{% url 'tenant-whatsapp-settings' %}">Conectar agora</a>.{% endif %}</div></div>{% endif %}
+
+<dl class="cp-kpis">
+<div class="cp-kpi is-lead"><dt>Vão receber</dt><dd>{{ remaining }}</dd><small>Ativos, com autorização e telefone válido</small></div>
+<div class="cp-kpi is-ok"><dt>Enviadas</dt><dd>{{ stats.sent }}</dd><small>{% if stats.queued %}1 saindo agora{% else %}Até o momento{% endif %}</small></div>
+<div class="cp-kpi{% if stats.failed %} is-warn{% endif %}"><dt>Falhas</dt><dd>{{ stats.failed }}</dd><small>Número sem WhatsApp ou sessão fora</small></div>
+<div class="cp-kpi"><dt>Tempo estimado</dt><dd>{% if days > 1 %}{{ days }} dias{% elif remaining %}1 dia{% else %}—{% endif %}</dd><small>Até {{ per_day }} por dia</small></div>
+</dl>
+
+{% if editable %}<section class="cp-panel" aria-labelledby="sd-form"><header><h2 id="sd-form">Mensagem e ritmo de envio</h2></header>
+<form method="post" novalidate>{% csrf_token %}{{ form.non_field_errors }}
+<p><label for="{{ form.messages.id_for_label }}"><strong>{{ form.messages.label }}</strong></label><br>{{ form.messages }}<br><small class="cp-hint">{{ form.messages.help_text }} Use {nome} para o primeiro nome do paciente e {empresa} para o nome da clínica.</small>{{ form.messages.errors }}</p>
+<p><label>{{ form.opt_out_line }} {{ form.opt_out_line.label }}</label></p>
+<div class="sd-grid">{% for f in form %}{% if f.name != 'messages' and f.name != 'opt_out_line' %}<p><label for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f }}{% if f.help_text %}<small class="cp-hint">{{ f.help_text }}</small>{% endif %}{{ f.errors }}</p>{% endif %}{% endfor %}</div>
+<div class="form-actions"><button class="cp-btn" name="action" value="save">Salvar</button>
+<button class="cp-btn is-primary" name="action" value="start"{% if not connected %} disabled{% endif %} onclick="return confirm('Começar o envio para {{ remaining }} paciente(s)? As mensagens saem uma a uma a partir do dia e hora escolhidos.')">{% if campaign.status == 'paused' %}Salvar e continuar{% else %}Salvar e programar envio{% endif %}</button></div>
+</form></section>{% endif %}
+
+<section class="cp-panel" aria-labelledby="sd-prev"><header><h2 id="sd-prev">Como chega no WhatsApp</h2><span class="cp-hint" style="margin:0">Exemplo com a paciente Maria · cada paciente recebe uma das versões</span></header>
+<div class="sd-bubbles">{% for p in previews %}<div class="sd-bubble">{{ p|linebreaksbr }}</div>{% endfor %}</div>
+{% if connected %}<form method="post" class="sd-test">{% csrf_token %}<label>Enviar um teste para <input type="tel" name="phone" placeholder="(81) 9 9999-9999" required></label><button class="cp-btn" name="action" value="test">Enviar teste</button></form>{% endif %}
+</section>
+
+{% if recent %}<section class="cp-panel" aria-labelledby="sd-log"><header><h2 id="sd-log">Últimos envios</h2></header>
+<div class="cp-table-wrap"><table class="cp-table"><thead><tr><th class="is-left">Paciente</th><th class="is-left">Situação</th><th>Horário</th></tr></thead><tbody>
+{% for n in recent %}<tr><td class="is-left">{{ n.customer.name|default:n.destination }}</td><td class="is-left"><span class="cp-badge {% if n.status == 'sent' %}s-open{% elif n.status == 'failed' %}s-overdue{% else %}s-closed{% endif %}">{{ n.get_status_display }}</span>{% if n.error_message %}<br><small class="cp-hint">{{ n.error_message }}</small>{% endif %}</td><td>{% if n.sent_at %}{{ n.sent_at|date:'d/m H:i' }}{% elif n.scheduled_at %}≈ {{ n.scheduled_at|date:'d/m H:i' }}{% else %}—{% endif %}</td></tr>{% endfor %}
+</tbody></table></div></section>{% endif %}
+{% include 'communications/_seasonal_safety.html' %}
+</main><style>.sd-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 16px}.sd-grid p{display:flex;flex-direction:column;gap:4px;margin:6px 0}
+#id_messages{width:100%;font:inherit}.sd-bubbles{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.sd-bubble{background:#dcf8c6;color:#111b21;border-radius:12px 12px 12px 4px;padding:10px 12px;line-height:1.45;font-size:14px;box-shadow:0 1px 1px rgb(0 0 0/.12)}
+.sd-test{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-top:14px}</style>{% endblock %}

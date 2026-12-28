@@ -1,0 +1,69 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}{% if patient %}Cadastro do paciente{% else %}Novo paciente{% endif %}{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'healthcare/patient-registration.css' %}">{% endblock %}
+
+{% block content %}
+<section class="pa-wrap patient-registration">
+  <header class="pa-heading">
+    <div>
+      <h1>{% if patient %}Cadastro de {{ patient.name }}{% else %}Cadastrar paciente{% endif %}</h1>
+      <p>Dados usados no prontuário e nos documentos da clínica.</p>
+    </div>
+  </header>
+
+  {% if missing %}
+    <p class="pa-card patient-registration-missing"><strong>Dados pendentes</strong> {{ missing|join:", " }}.</p>
+  {% endif %}
+
+  <form method="post" class="pa-card patient-registration-form">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ next }}">
+    {{ form.non_field_errors }}
+
+    <section aria-labelledby="patient-identification">
+      <h2 id="patient-identification">Identificação</h2>
+      <div class="patient-registration-grid">
+        {% for field in form %}
+          {% if field.name == 'name' or field.name == 'cpf' or field.name == 'birth_date' %}
+            <div>{{ field.label_tag }}{{ field }}{{ field.errors }}</div>
+          {% endif %}
+        {% endfor %}
+      </div>
+    </section>
+
+    <section aria-labelledby="patient-contact">
+      <h2 id="patient-contact">Contato</h2>
+      <div class="patient-registration-grid">
+        <div>{{ form.phone.label_tag }}{{ form.phone }}{{ form.phone.errors }}</div>
+        <div>{{ form.email.label_tag }}{{ form.email }}{{ form.email.errors }}</div>
+      </div>
+      <div class="patient-registration-consent">
+        {{ form.consent_marketing }}
+        <div>
+          {{ form.consent_marketing.label_tag }}
+          <p id="patient-whatsapp-help">Marque se o paciente autorizou o recebimento de mensagens de relacionamento e marketing da clínica pelo WhatsApp e pelos demais canais configurados pela clínica. Desmarque se ele retirar a autorização.</p>
+          {{ form.consent_marketing.errors }}
+        </div>
+      </div>
+    </section>
+
+    <section aria-labelledby="patient-address">
+      <h2 id="patient-address">Endereço</h2>
+      <div class="patient-registration-grid">
+        {% for field in form %}
+          {% if field.name == 'postal_code' or field.name == 'street' or field.name == 'address_number' or field.name == 'address_complement' or field.name == 'district' or field.name == 'city' or field.name == 'state' %}
+            <div>{{ field.label_tag }}{{ field }}{{ field.errors }}</div>
+          {% endif %}
+        {% endfor %}
+      </div>
+    </section>
+
+    <div class="patient-registration-actions">
+      <button type="submit" class="pa-button">{% if patient %}Salvar cadastro{% else %}Cadastrar paciente{% endif %}</button>
+      {% if next %}<a href="{{ next }}">Cancelar</a>{% endif %}
+    </div>
+  </form>
+</section>
+{% endblock %}

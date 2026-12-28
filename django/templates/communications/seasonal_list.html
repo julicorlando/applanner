@@ -1,0 +1,19 @@
+{% extends 'base.html' %}{% load static %}{% block title %}Mensagem de Fim de Ano{% endblock %}{% block content %}<link rel="stylesheet" href="{% static 'finance/cash-panel.css' %}">
+<main class="cp" aria-labelledby="sz-title">
+<header class="cp-head"><div><p class="cp-eyebrow"><a href="{% url 'clinic-birthdays-today' %}">Aniversariantes</a> · Datas especiais</p><h1 id="sz-title">Mensagem de Fim de Ano</h1>
+<p>Natal e Ano Novo pelo WhatsApp da empresa, só para pacientes que autorizaram, no ritmo que protege o seu número.</p></div>
+<div class="cp-actions">{% if can_connect %}<a class="cp-btn{% if not connected %} is-primary{% endif %}" href="{% url 'tenant-whatsapp-settings' %}">{% if connected %}WhatsApp conectado{% else %}Conectar WhatsApp{% endif %}</a>{% endif %}</div></header>
+{% if not connected %}<div class="cp-alert is-err" role="status"><span aria-hidden="true">⚠</span><div>O WhatsApp da empresa não está conectado. Você pode escrever a mensagem agora e começar o envio depois de conectar.</div></div>{% endif %}
+
+{% if options %}<section class="cp-panel" aria-labelledby="sz-new"><header><h2 id="sz-new">Criar mensagem de {{ year }}</h2></header>
+<form method="post" class="form-actions">{% csrf_token %}{% for value, label in options %}<button class="cp-btn is-primary" name="kind" value="{{ value }}">Criar mensagem de {{ label }}</button>{% endfor %}</form>
+<p class="cp-hint">Já vem com três versões de texto prontas para você ajustar.</p></section>{% endif %}
+
+<section class="cp-panel" aria-labelledby="sz-rows"><header><h2 id="sz-rows">Suas mensagens</h2></header>
+{% if rows %}<div class="cp-table-wrap"><table class="cp-table"><thead><tr><th class="is-left">Ocasião</th><th>Dia do envio</th><th class="is-left">Situação</th><th>Enviadas</th><th>Falhas</th></tr></thead><tbody>
+{% for r in rows %}<tr><td class="is-left"><a href="{% url 'clinic-seasonal-detail' r.pk %}">{{ r.get_kind_display }} {{ r.year }}</a></td><td>{{ r.send_date|date:'d/m/Y' }}</td>
+<td class="is-left"><span class="cp-badge {% if r.status == 'done' or r.status == 'scheduled' %}s-open{% elif r.status == 'paused' %}s-overdue{% else %}s-closed{% endif %}">{{ r.get_status_display }}</span>{% if r.pause_reason %}<br><small class="cp-hint">{{ r.pause_reason }}</small>{% endif %}</td>
+<td>{{ r.stats.sent }}</td><td>{{ r.stats.failed }}</td></tr>{% endfor %}</tbody></table></div>
+{% else %}<div class="cp-empty"><strong>Nenhuma mensagem criada</strong>Crie a mensagem de Natal ou de Ano Novo acima.</div>{% endif %}</section>
+{% include 'communications/_seasonal_safety.html' %}
+</main>{% endblock %}

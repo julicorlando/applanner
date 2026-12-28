@@ -1,0 +1,16 @@
+{% extends "base.html" %}{% load display_pt %}
+{% block title %}{{ plan.name }} · Convênio{% endblock %}
+{% block content %}
+<section class="shell portal-page cx-page">
+  <div class="portal-heading"><div><a class="back-link" href="{% url 'extras-insurance' %}">← Convênios</a><h1>{{ plan.name }}</h1><p>Tabela de procedimentos e valores pagos por este convênio.</p></div></div>
+  <div class="cx-grid">
+    <article class="cx-card"><h2>Dados do convênio</h2><form method="post" class="cx-form">{% csrf_token %}<input type="hidden" name="action" value="plan">{{ form.as_p }}<button class="button">Salvar</button></form></article>
+    <article class="cx-card"><h2>Incluir procedimento</h2><form method="post" class="cx-form">{% csrf_token %}<input type="hidden" name="action" value="procedure">
+      <label>Código TUSS (opcional)<input name="code" maxlength="20"></label><label>Procedimento<input name="name" required maxlength="160" placeholder="Ex.: Restauração resina 1 face"></label>
+      <label>Valor pago (R$)<input name="price" inputmode="decimal" required placeholder="Ex.: 45,00"></label><button class="button primary">Incluir na tabela</button></form></article>
+  </div>
+  <div class="table-card"><table class="cx-table"><thead><tr><th>Código</th><th>Procedimento</th><th>Valor</th><th></th></tr></thead><tbody>
+  {% for p in procedures %}<tr><td>{{ p.code|default:'—' }}</td><td>{{ p.name }}</td><td>R$ {{ p.price|money_pt }}</td><td><form method="post">{% csrf_token %}<input type="hidden" name="action" value="procedure-delete"><input type="hidden" name="procedure" value="{{ p.pk }}"><button class="button">Remover</button></form></td></tr>
+  {% empty %}<tr><td colspan="4" class="cx-muted">Tabela vazia.</td></tr>{% endfor %}</tbody></table></div>
+</section>
+{% endblock %}

@@ -1,0 +1,40 @@
+{% extends "base.html" %}{% load display_pt %}
+{% block title %}Profissionais do plano — ApPlanner{% endblock %}
+{% block content %}
+<section class="shell portal-page seats-page">
+  <div class="portal-heading"><div><a class="back-link" href="{% url 'billing-subscription-status' %}">← Assinatura</a><span class="eyebrow">ASSINATURA</span><h1>Profissionais do plano</h1>
+    <p>Precisa de mais um profissional? Adicione aqui: a vaga é liberada na hora e o valor entra automaticamente na mensalidade.</p></div></div>
+  {% with cap=info.capacity %}
+  <div class="seats-grid">
+    <article class="panel seats-stat"><span>Profissionais ativos</span><strong>{{ cap.used }}{% if cap.limit %} de {{ cap.limit }}{% endif %}</strong><small>{% if cap.limit %}{% if cap.available %}{{ cap.available }} vaga{{ cap.available|pluralize }} livre{{ cap.available|pluralize }}{% else %}Todas as vagas em uso{% endif %}{% else %}Sem limite no plano{% endif %}</small></article>
+    <article class="panel seats-stat"><span>Profissionais adicionais contratados</span><strong>{{ info.extras }}</strong><small>{% if info.price %}R$ {{ info.price|money_pt }} por profissional/mês{% else %}Preço ainda não definido{% endif %}</small></article>
+    <article class="panel seats-stat"><span>Mensalidade atual</span><strong>R$ {{ info.current_total|money_pt }}</strong><small>por ciclo {{ info.cycle_label }}</small></article>
+  </div>
+
+  <article class="panel seats-add">
+    <h2>Adicionar +1 profissional</h2>
+    {% if info.available %}
+    <p class="seats-calc">R$ {{ info.current_total|money_pt }} <span aria-hidden="true">+</span> R$ {{ info.price|money_pt }}{% if info.months > 1 %} × {{ info.months }} meses{% endif %} <span aria-hidden="true">=</span> <strong>R$ {{ info.new_total|money_pt }}</strong> por ciclo {{ info.cycle_label }}</p>
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="add">
+      <label class="seats-confirm"><input type="checkbox" name="confirm" value="yes" required> Confirmo que a mensalidade passa a ser <strong>R$ {{ info.new_total|money_pt }}</strong> a partir da próxima cobrança.</label>
+      <button class="button primary">Adicionar +1 profissional</button>
+    </form>
+    <p class="payment-hint">Não há cobrança avulsa agora: o valor do profissional extra entra no total da mensalidade. Você pode remover a vaga depois, se ela estiver livre.</p>
+    {% elif info.subscription and info.subscription.status == 'past_due' %}<p>Regularize a mensalidade em atraso para adicionar profissionais.</p>
+    {% else %}<p>O adicional de profissional ainda não está disponível para a sua assinatura. Fale com o suporte.</p>{% endif %}
+  </article>
+
+  {% if info.extras %}<article class="panel"><h2>Remover um profissional adicional</h2>
+    {% if info.can_remove %}<form method="post" onsubmit="return confirm('Remover 1 vaga de profissional adicional? A mensalidade diminui R$ {{ info.price|money_pt }} por mês.')">{% csrf_token %}<input type="hidden" name="action" value="remove"><button class="button">Remover 1 vaga livre</button></form>
+    {% else %}<p>Todas as vagas estão em uso. Para remover uma vaga, inative antes um profissional.</p>{% endif %}
+  </article>{% endif %}
+  {% endwith %}
+</section>
+<style>
+.seats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-bottom:14px}
+.seats-stat{display:grid;gap:4px}.seats-stat span,.seats-stat small{color:var(--muted,#64748b)}.seats-stat strong{font-size:26px}
+.seats-add{display:grid;gap:12px;margin-bottom:14px}.seats-add h2{margin:0}
+.seats-calc{font-size:17px;margin:0}.seats-calc strong{font-size:20px}
+.seats-confirm{display:flex;gap:10px;align-items:flex-start;margin-bottom:12px;line-height:1.5}
+</style>
+{% endblock %}

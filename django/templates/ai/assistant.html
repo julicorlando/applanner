@@ -1,0 +1,163 @@
+{% extends "base.html" %}{% load static %}
+{% block title %}Assistente IA · {{ tenant.name }}{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/ai-assistant.css' %}?v=20261223">{% endblock %}
+{% block content %}
+<div class="aia">
+  <header class="aia-head">
+    <div>
+      <h1>Assistente IA</h1>
+      <p class="aia-lead">Usa o histórico do sistema para você atender melhor, encher a agenda e divulgar o seu trabalho. Telefone e documentos nunca são enviados para a IA.</p>
+    </div>
+    {% if ai.enabled %}<div class="aia-quota{% if not ai.tokens_left %} is-off{% endif %}" role="status">
+      <span>{% if not ai.configured %}IA ainda não configurada{% else %}Cota do mês{% endif %}</span>
+      {% if ai.configured %}<b>{{ ai.percent }}% usada</b>
+      <span class="aia-bar" aria-hidden="true"><i style="width: {{ ai.percent }}%"></i></span>
+      <small>{{ ai.tokens_used|floatformat:"0g" }} de {{ ai.tokens_limit|floatformat:"0g" }} tokens{% if ai.limit is not None %} · {{ ai.left }} de {{ ai.limit }} análises{% endif %}</small>{% endif %}
+    </div>{% endif %}
+  </header>
+
+  {% if not ai.enabled %}
+  <section class="aia-offer" aria-labelledby="aia-offer-title">
+    <h2 id="aia-offer-title">{% if ai.contracted %}Assistente IA pausado{% else %}Contrate o Assistente IA{% endif %}</h2>
+    <p>{{ ai.reason }}</p>
+    <ul>
+      <li><b>Ficha do {{ person }}</b> antes do atendimento: o que costuma fazer, como atender e uma mensagem pronta.</li>
+      <li><b>Roteiro do dia</b>: quem pede atenção e quem chamar para preencher os horários livres.</li>
+      <li><b>Diagnóstico do negócio</b> com 5 ações práticas para a semana.</li>
+      <li><b>Legendas para Instagram</b> e <b>planejamento do mês</b> com os seus serviços e preços reais.</li>
+    </ul>
+    {% if not ai.contracted and can_buy %}<a class="button primary" href="{% url 'billing-subscription-modules' %}">Contratar{% if module and module.addon_monthly_price %} por R$ {{ module.addon_monthly_price|floatformat:2 }}/mês{% endif %}</a>
+    {% elif not ai.contracted %}<p class="aia-muted">Peça ao gestor da empresa para contratar em Plano ApPlanner › Módulos adicionais.</p>{% endif %}
+  </section>
+  {% else %}
+
+  <h2 class="aia-group">Atendimento e agenda</h2>
+  <div class="aia-tools">
+    <section class="aia-card">
+      <h3>Ficha do {{ person }}</h3>
+      <p>Antes do atendimento: quem é, o que costuma fazer, como atender, o que oferecer e uma mensagem pronta.</p>
+      <div class="aia-pick"><label class="sr-only" for="aia-customer-q">Buscar {{ person }}</label><input type="search" id="aia-customer-q" placeholder="Buscar {{ person }} por nome ou telefone" autocomplete="off"><ul id="aia-customer-list" hidden></ul></div>
+      <input type="hidden" id="aia-customer">
+      <button class="button primary" type="button" data-run="customer" disabled>Analisar {{ person }}</button>
+    </section>
+    <section class="aia-card">
+      <h3>Roteiro do dia</h3>
+      <p>Quem precisa de atenção, uma dica por {{ person }} e quem chamar para preencher os horários livres.</p>
+      <div class="aia-row">
+        {% if own %}<input type="hidden" id="aia-pro" value="{{ own.pk }}"><span class="aia-fixed">{{ own.name }}</span>{% else %}
+        <label class="sr-only" for="aia-pro">Profissional</label><select id="aia-pro"><option value="">Toda a equipe</option>{% for p in professionals %}<option value="{{ p.pk }}">{{ p.name }}</option>{% endfor %}</select>{% endif %}
+        <label class="sr-only" for="aia-date">Dia</label><input type="date" id="aia-date" value="{{ today|date:'Y-m-d' }}">
+      </div>
+      <button class="button primary" type="button" data-run="day">Montar roteiro</button>
+    </section>
+    {% if can_week %}<section class="aia-card">
+      <h3>Diagnóstico do negócio</h3>
+      <p>Compara as últimas 4 semanas com as anteriores e sugere 5 ações práticas para esta semana.</p>
+      <button class="button primary" type="button" data-run="week">Gerar diagnóstico</button>
+    </section>{% endif %}
+  </div>
+
+  {% if can_marketing %}
+  <h2 class="aia-group">Divulgação no Instagram</h2>
+  <div class="aia-tools aia-tools-2">
+    <section class="aia-card">
+      <h3>Legenda para Instagram</h3>
+      <p>Usa os seus serviços e preços cadastrados. Você revisa antes de publicar.</p>
+      <div class="aia-form">
+        <label>Tema da publicação<input id="aia-topic" maxlength="300" placeholder="Ex.: clareamento para o fim de ano"></label>
+        <div class="aia-row">
+          <label>Formato<select id="aia-post-type">{% for t in post_types %}<option>{{ t }}</option>{% endfor %}</select></label>
+          <label>Objetivo<select id="aia-objective">{% for o in objectives %}<option>{{ o }}</option>{% endfor %}</select></label>
+        </div>
+        <div class="aia-row">
+          <label>Tom (opcional)<input id="aia-tone" maxlength="80" placeholder="Ex.: acolhedor"></label>
+          <label>Hashtags<input id="aia-hashtags" type="number" min="0" max="20" value="8"></label>
+        </div>
+        <label>Chamada para ação (opcional)<input id="aia-cta" maxlength="120" placeholder="Ex.: agende pelo link da bio"></label>
+      </div>
+      <button class="button primary" type="button" data-run="caption">Criar legenda</button>
+    </section>
+    <section class="aia-card">
+      <h3>Planejamento do mês</h3>
+      <p>Quatro semanas de publicações com formato, tema e ideia de legenda, aproveitando as datas do mês.</p>
+      <div class="aia-form">
+        <label>Objetivo do mês<input id="aia-goal" maxlength="300" placeholder="Ex.: lotar a agenda de janeiro"></label>
+        <label>Publicações por semana<input id="aia-per-week" type="number" min="1" max="7" value="3"></label>
+      </div>
+      <button class="button primary" type="button" data-run="plan">Montar planejamento</button>
+    </section>
+  </div>
+  {% endif %}
+
+  <section class="aia-card aia-result" id="aia-result" hidden aria-live="polite">
+    <header><h2 id="aia-title">Resultado</h2><span id="aia-meta"></span></header>
+    <div id="aia-wait" class="aia-wait" hidden><span class="aia-spin" aria-hidden="true"></span><div><b>Analisando…</b><small>Pode levar até 1 minuto. Você pode continuar usando o sistema; o resultado fica salvo em Últimas análises.</small></div></div>
+    <div id="aia-output" class="aia-output"></div>
+    <div id="aia-actions" class="aia-actions" hidden><button class="button" type="button" id="aia-copy">Copiar</button><a class="button" id="aia-wa" target="_blank" rel="noopener" hidden>Abrir no WhatsApp</a><button class="button" type="button" id="aia-refresh">Gerar de novo</button></div>
+    <details class="aia-facts"><summary>Dados usados</summary><pre id="aia-facts"></pre></details>
+  </section>
+
+  {% if recent %}<section class="aia-card"><h2>Últimas análises</h2>
+    <div class="aia-hist-list">{% for r in recent %}<button class="aia-hist" type="button" data-open="{{ r.pk }}"><b>{{ r.get_feature_display }}</b><small>{{ r.created_at|date:"d/m H:i" }}</small></button>{% endfor %}</div>
+  </section>{% endif %}
+  {% endif %}
+</div>
+{{ own_customers|json_script:"aia-own-customers" }}
+{% if ai.enabled %}<script>
+(function(){
+  const START="{% url 'barber-ai-start' %}", STATUS="{% url 'barber-ai-status' 0 %}", LIST="{{ customers_url }}";
+  const csrf=document.cookie.split('; ').find(c=>c.startsWith('csrftoken='))?.split('=')[1]||'{{ csrf_token }}';
+  const $=id=>document.getElementById(id), fold=t=>(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(), digits=t=>(t||'').replace(/\D/g,'');
+  const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  let customers=null, chosen=null, last=null, timer=null;
+  async function load(){ if(customers) return customers;
+    if(LIST){ const r=await fetch(LIST,{credentials:'same-origin'}); customers=r.ok?(await r.json()).results:[]; }
+    else customers=JSON.parse($('aia-own-customers').textContent).map(c=>({id:c.pk,name:c.name,phone:''}));
+    customers.forEach(c=>{c.f=fold(c.name);c.d=digits(c.phone)}); return customers; }
+  const q=$('aia-customer-q'), list=$('aia-customer-list'), runCustomer=document.querySelector('[data-run=customer]');
+  async function search(){ await load(); const t=fold(q.value).trim(), d=digits(q.value);
+    const rows=customers.filter(c=>!t||t.split(/\s+/).every(w=>c.f.includes(w))||(d.length>=3&&c.d.includes(d))).slice(0,8);
+    list.innerHTML=rows.map(c=>`<li><button type="button" data-id="${c.id}">${esc(c.name)}${c.phone?' <small>'+esc(c.phone.slice(-4).padStart(8,'•'))+'</small>':''}</button></li>`).join('')||'<li class="aia-none">Ninguém encontrado</li>';
+    list.hidden=false; }
+  if(q){ q.addEventListener('input',search); q.addEventListener('focus',search);
+    q.addEventListener('blur',()=>setTimeout(()=>list.hidden=true,150));
+    list.addEventListener('mousedown',e=>{const b=e.target.closest('button[data-id]'); if(!b) return; e.preventDefault();
+      chosen=customers.find(c=>String(c.id)===b.dataset.id); q.value=chosen.name; $('aia-customer').value=chosen.id; runCustomer.disabled=false; list.hidden=true;}); }
+  function line(l){ const m=l.match(/^\s*#*\s*\**\s*([A-Za-zÀ-ú0-9 ]{3,40}):\**\s*(.*)$/);
+    if(m) return '<h3>'+esc(m[1])+'</h3>'+(m[2]?'<p>'+esc(m[2])+'</p>':'');
+    if(l.trim().startsWith('-')) return '<p class="aia-li">'+esc(l.replace(/^\s*-\s*/,''))+'</p>';
+    return l.trim()?'<p>'+esc(l)+'</p>':''; }
+  function render(run){
+    $('aia-result').hidden=false; $('aia-title').textContent=run.feature; $('aia-meta').textContent=run.created; $('aia-facts').textContent=run.facts||'';
+    const waiting=run.status==='queued'||run.status==='running'; $('aia-wait').hidden=!waiting;
+    const out=run.output||'';
+    if(run.status==='failed') $('aia-output').innerHTML='<p class="aia-error">Não foi possível agora: '+esc(run.error||'tente novamente')+'.</p>';
+    else if(run.kind==='caption') $('aia-output').innerHTML='<p class="aia-caption">'+esc(out.split(/HASHTAGS:/i)[0].trim()).replace(/\n/g,'<br>')+'</p>'+(out.match(/HASHTAGS:/i)?'<p class="aia-tags">'+esc(out.split(/HASHTAGS:/i)[1].trim())+'</p>':'');
+    else $('aia-output').innerHTML=out.split('\n').map(line).join('');
+    let copy='';
+    if(run.kind==='caption') copy=out.replace(/HASHTAGS:\s*/i,'\n\n').trim();
+    else if(run.kind==='plan') copy=out.trim();
+    else { const msg=out.split(/\n\s*\**Mensagem:?\**:?\s*/i)[1]; copy=(msg||'').trim().replace(/^["“]|["”]$/g,''); }
+    $('aia-actions').hidden=waiting; $('aia-copy').hidden=!copy; $('aia-copy').dataset.msg=copy;
+    $('aia-copy').textContent=run.kind==='caption'?'Copiar legenda':run.kind==='plan'?'Copiar planejamento':'Copiar mensagem';
+    const wa=$('aia-wa'); if(copy&&chosen&&chosen.d&&run.kind==='customer'){ let n=chosen.d; if(!n.startsWith('55')) n='55'+n; wa.href='https://wa.me/'+n+'?text='+encodeURIComponent(copy); wa.hidden=false;} else wa.hidden=true;
+    if(waiting){ clearTimeout(timer); timer=setTimeout(()=>poll(run.id),3000); }
+    $('aia-result').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'nearest'}); }
+  async function poll(id){ const r=await fetch(STATUS.replace('/0/','/'+id+'/'),{credentials:'same-origin'}); if(r.ok) render(await r.json()); }
+  const val=id=>($(id)||{}).value||'';
+  async function run(feature,refresh){ last=feature; const body=new FormData(); body.append('feature',feature); if(refresh) body.append('refresh','1');
+    if(feature==='customer') body.append('customer',val('aia-customer'));
+    if(feature==='day'){ body.append('professional',val('aia-pro')); body.append('date',val('aia-date')); }
+    if(feature==='caption'){ body.append('topic',val('aia-topic')); body.append('post_type',val('aia-post-type')); body.append('objective',val('aia-objective')); body.append('tone',val('aia-tone')); body.append('hashtags',val('aia-hashtags')); body.append('cta',val('aia-cta')); }
+    if(feature==='plan'){ body.append('goal',val('aia-goal')); body.append('per_week',val('aia-per-week')); }
+    $('aia-result').hidden=false; $('aia-output').innerHTML=''; $('aia-wait').hidden=false; $('aia-actions').hidden=true;
+    const r=await fetch(START,{method:'POST',body,credentials:'same-origin',headers:{'X-CSRFToken':csrf}}); const data=await r.json().catch(()=>({error:'Falha de conexão.'}));
+    if(!r.ok){ $('aia-wait').hidden=true; $('aia-output').innerHTML='<p class="aia-error">'+esc(data.error||'Não foi possível iniciar.')+'</p>'; return; }
+    render(data); }
+  document.querySelectorAll('[data-run]').forEach(b=>b.addEventListener('click',()=>run(b.dataset.run)));
+  $('aia-refresh').addEventListener('click',()=>last&&run(last,true));
+  $('aia-copy').addEventListener('click',e=>{navigator.clipboard?.writeText(e.target.dataset.msg); const t=e.target.textContent; e.target.textContent='Copiado!'; setTimeout(()=>e.target.textContent=t,1500);});
+  document.querySelectorAll('[data-open]').forEach(b=>b.addEventListener('click',()=>poll(b.dataset.open)));
+})();
+</script>{% endif %}
+{% endblock %}

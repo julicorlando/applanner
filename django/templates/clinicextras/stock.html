@@ -1,0 +1,24 @@
+{% extends "base.html" %}{% load display_pt %}
+{% block title %}Estoque de materiais{% endblock %}
+{% block content %}
+<section class="shell portal-page cx-page">
+  <div class="portal-heading"><div><a class="back-link" href="{% url 'extras-hub' %}">← Mais recursos</a><h1>Estoque de materiais</h1>
+    <p>{% if manager %}<a class="button" href="{% url 'extras-purchases' %}">Compras e fornecedores</a> {% endif %}Controle os materiais da clínica. Com a baixa automática, ao finalizar a evolução com um procedimento (ex.: “restauração”), o material sai do estoque sozinho.</p></div></div>
+  {% if low %}<p class="cx-bills-alert is-late">Abaixo do mínimo: {% for p in low %}{{ p.name }} ({{ p.stock|floatformat:'-3' }} {{ p.unit_label }}){% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+  <div class="table-card"><table class="cx-table"><thead><tr><th>Material</th><th>Saldo</th><th>Mínimo</th><th>Movimentar</th></tr></thead><tbody>
+  {% for p in products %}<tr><td><strong>{{ p.name }}</strong></td><td>{% if p.low %}<span class="cx-badge is-late">{{ p.stock|floatformat:'-3' }} {{ p.unit_label }}</span>{% else %}{{ p.stock|floatformat:'-3' }} {{ p.unit_label }}{% endif %}</td><td>{{ p.minimum_stock|floatformat:'-3' }}</td>
+    <td><details class="cx-inline"><summary>Entrada / baixa / contagem</summary><form method="post" class="cx-form">{% csrf_token %}<input type="hidden" name="product" value="{{ p.pk }}">
+      <label>Quantidade<input name="quantity" inputmode="decimal" required></label><label>Motivo (opcional)<input name="reason" maxlength="300" placeholder="Ex.: compra NF 123"></label>
+      <div class="cx-row"><button class="button primary" name="action" value="entry">Entrada</button><button class="button" name="action" value="out">Baixa</button><button class="button" name="action" value="adjust" title="A quantidade vira o novo saldo">Contagem</button></div></form></details></td></tr>
+  {% empty %}<tr><td colspan="4" class="cx-muted">Nenhum material cadastrado.</td></tr>{% endfor %}</tbody></table></div>
+  {% if manager %}<div class="cx-grid">
+    <article class="cx-card"><h2>Novo material</h2><form method="post" class="cx-form">{% csrf_token %}<input type="hidden" name="action" value="material">
+      <label>Nome<input name="name" required maxlength="150" placeholder="Ex.: Resina A2"></label><div class="cx-grid"><label>Unidade<input name="unit_label" value="un" maxlength="20"></label><label>Estoque mínimo<input name="minimum" inputmode="decimal" value="0"></label><label>Saldo inicial<input name="initial" inputmode="decimal"></label><label>Custo unitário (R$)<input name="cost" inputmode="decimal" value="0"></label></div>
+      <button class="button primary">Cadastrar material</button></form></article>
+    <article class="cx-card"><h2>Baixa automática por procedimento</h2>
+      {% for r in rules %}<div class="cx-row"><span>“{{ r.procedure }}” → {{ r.quantity|floatformat:'-3' }} {{ r.product.unit_label }} de {{ r.product.name }}</span><form method="post">{% csrf_token %}<input type="hidden" name="action" value="rule-delete"><input type="hidden" name="rule" value="{{ r.pk }}"><button class="button">Remover</button></form></div>{% empty %}<p class="cx-muted">Nenhuma regra.</p>{% endfor %}
+      {% if products %}<form method="post" class="cx-form">{% csrf_token %}<input type="hidden" name="action" value="rule"><label>Quando o procedimento contiver<input name="procedure" required maxlength="120" placeholder="Ex.: restauração"></label>
+        <label>Material<select name="product">{% for p in products %}<option value="{{ p.pk }}">{{ p.name }}</option>{% endfor %}</select></label><label>Quantidade<input name="quantity" inputmode="decimal" required></label><button class="button primary">Adicionar regra</button></form>{% endif %}</article>
+  </div>{% endif %}
+</section>
+{% endblock %}

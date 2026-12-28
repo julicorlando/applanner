@@ -1,0 +1,5 @@
+{% extends "base.html" %}{% load static barber_ui %}
+{% block body_class %}tt-client{% endblock %}
+{% block header %}<header class="tt-studio-bar"><div class="tt-wrap"><a href="{% if tenant.public_enabled %}{% url 'tenant-public' slug %}{% else %}#conteudo{% endif %}">{% if tenant.logo %}<img src="{% url 'public-tenant-image' tenant.pk 'logo' %}" alt="" width="40" height="40">{% else %}<span class="tt-initials">{{ tenant.name|initials }}</span>{% endif %}<b>{{ tenant.name }}</b></a>{% include "theme_toggle.html" %}</div></header>{% endblock %}
+{% block account_notices %}{% endblock %}{% block trial_prompt %}{% endblock %}{% block help_widget %}{% endblock %}
+{% block footer %}<footer class="tt-foot"><span>Feito com ApPlanner Tattoo</span><a href="{% url 'legal-public-document' 'privacidade' %}">Privacidade</a><a href="{% url 'legal-public-document' 'termos-clientes' %}">Termos</a></footer>{% endblock %}

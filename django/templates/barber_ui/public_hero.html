@@ -1,0 +1,34 @@
+{% load barber_ui %}<section class="bxp-hero" aria-labelledby="bxp-title">
+  <div class="bxp-wrap bxp-hero-grid">
+    <div>
+      {% with today=selected_unit.public_today_hours %}{% if today and not today.not_configured %}<span class="bxp-open{% if today.closed %} is-closed{% endif %}"><i></i>{% if today.closed %}Fechado hoje{% else %}Hoje das {{ today.opens_at|time:"H:i" }} às {{ today.closes_at|time:"H:i" }}{% endif %}</span>{% endif %}{% endwith %}
+      {% if selected_professional %}
+      <h1 id="bxp-title">Agende com <em>{{ selected_professional.name }}</em></h1>
+      <p>{{ selected_professional.specialty|default:tenant.category_label }} · {{ tenant.name }}</p>
+      {% else %}
+      <h1 id="bxp-title">{{ tenant.public_headline|default:tenant.name }}</h1>
+      <p>{{ tenant.public_subheadline|default:tenant.description|default:"Escolha o serviço, o profissional e o horário em menos de 1 minuto." }}</p>
+      {% endif %}
+      <div class="bxp-cta">
+        {% if tattoo_quotes_enabled %}<a class="bxp-btn is-red" href="{% url 'tattoo-quote-request' public_slug %}?unit={{ selected_unit.pk }}{% if selected_professional %}&amp;tatuador={{ selected_professional.pk }}{% endif %}">Pedir orçamento</a>{% endif %}
+        {% if tenant.public_booking_enabled %}<a class="bxp-btn is-light" href="#agendar">{% include "barber_ui/icon.html" with icon="calendar" size=18 %}{{ tenant.public_cta_label|default:"Agendar agora" }}</a>{% endif %}
+        {% if selected_unit.whatsapp %}<a class="bxp-btn is-wa" href="https://wa.me/55{{ selected_unit.whatsapp|cut:' '|cut:'-'|cut:'('|cut:')' }}" target="_blank" rel="noopener">{% include "barber_ui/icon.html" with icon="whats" size=18 %}Falar no WhatsApp</a>{% endif %}
+      </div>
+      <div class="bxp-facts">
+        {% if reviews %}<a href="#avaliacoes">{% include "barber_ui/icon.html" with icon="star" size=16 %}{{ reviews|length }} avaliação{{ reviews|length|pluralize:"ões" }} de clientes</a>{% endif %}
+        {% if selected_unit.address %}<a href="#unidades">{% include "barber_ui/icon.html" with icon="pin" size=16 %}{{ selected_unit.address }}{% if selected_unit.address_number %}, {{ selected_unit.address_number }}{% endif %}{% if selected_unit.city %} · {{ selected_unit.city }}{% endif %}</a>{% endif %}
+        {% if company_verified %}<span>{% include "barber_ui/icon.html" with icon="check" size=16 %}Empresa verificada</span>{% endif %}
+      </div>
+    </div>
+    {% if tenant.public_booking_enabled and services %}
+    <aside class="bxp-promo" aria-label="Serviços em destaque">
+      {% if tenant.public_announcement %}<span class="bxp-tag">{{ tenant.public_announcement }}</span>{% else %}<span class="bxp-tag">AGENDE EM 1 MINUTO</span>{% endif %}
+      <h2>Escolha e agende</h2>
+      <div class="bxp-quick">
+        {% for service in services|slice:":4" %}<button type="button" data-select-service="{{ service.pk }}"><span><b>{{ service.name }}</b><small>{{ service.duration_minutes }} min</small></span><strong>R$ {{ service.price|floatformat:"-2" }}</strong></button>{% endfor %}
+      </div>
+      {% if services|length > 4 %}<a class="bxp-more" href="#servicos">Ver todos os {{ services|length }} serviços →</a>{% endif %}
+    </aside>
+    {% endif %}
+  </div>
+</section>

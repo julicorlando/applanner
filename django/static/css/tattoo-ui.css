@@ -1,0 +1,126 @@
+/* ApPlanner Tattoo: tema do domínio dos estúdios de tatuagem.
+   Carregado depois de barber-ui.css e barber-public.css; troca a paleta e estiliza as telas próprias do estúdio. */
+@font-face{font-family:"Oswald TT";src:url(../fonts/oswald-latin-600.woff2) format("woff2");font-weight:600;font-display:swap}
+body.tattoo-ui{
+  --bx-brand1:#8e1912;--bx-brand2:#d9372c;--bx-brand:#c8281e;--bx-brand-ink:#b3221a;--bx-brand-soft:#fbe6e4;
+  --bx-bg:#f4f3f2;--bx-surface:#fff;--bx-surface2:#f7f6f5;--bx-line:#dfdcda;--bx-grid:#eae8e6;
+  --bx-ink:#161413;--bx-muted:#69635f;--bx-faint:#8b8480;--bx-ok:#12804a;--bx-shadow:0 1px 2px rgba(20,15,12,.07);
+  --action-hover:#a81f17;--ring:#e8756c;--tt-black:#0e0e10;--tt-bone:#f3efe6;--tt-display:"Oswald TT","Arial Narrow",sans-serif}
+:root[data-theme="dark"] body.tattoo-ui{
+  --bx-brand-ink:#ff8f85;--bx-brand-soft:#3a1714;--bx-bg:#0e0e10;--bx-surface:#17171a;--bx-surface2:#1e1e22;--bx-line:#303036;--bx-grid:#26262b;
+  --bx-ink:#f3efe6;--bx-muted:#aba59c;--bx-faint:#7f7a73;--bx-ok:#3fc27f;--action-hover:#de4338;--ring:#e8756c}
+body.tattoo-ui ::selection{background:#c8281e;color:#fff}
+body.tattoo-ui :is(.ag-avatar,.bxc-av,.public-professional-initial){background:var(--tt-black)!important;color:var(--tt-bone)!important}
+body.tattoo-ui :is(.bx-btn.is-primary,.ag-btn.is-primary,.button.primary){box-shadow:none!important}
+body.tattoo-ui .bx-logo-mark{background:var(--tt-black)!important;padding:0;overflow:hidden}
+body.tattoo-ui .bx-logo-mark img{width:100%;height:100%;display:block}
+body.tattoo-ui .bx-hello h1{font-size:28px}
+body.tattoo-ui .bx-topbar{background:var(--tt-black);border-bottom:2px solid #c8281e;box-shadow:none}
+body.tattoo-ui .bx-chip{background:#2a2a2e}body.tattoo-ui .bx-chip:hover{background:#3a3a40}
+body.tattoo-ui .bx-chip b{color:var(--tt-black);background:var(--tt-bone)}body.tattoo-ui .bx-chip.is-hot b{background:#c8281e;color:#fff}
+/* página pública do estúdio */
+body.tattoo-ui .bxp-hero{background:var(--tt-black)}
+body.tattoo-ui .bxp-hero::after{background:url(../tattoo/icon.svg) center/cover;opacity:.16;border-radius:0;right:-60px;top:-40px}
+body.tattoo-ui .bxp-hero h1{font-family:var(--tt-display);font-weight:600;letter-spacing:0;line-height:1.1;text-wrap:balance}
+body.tattoo-ui .bxp-hero h1 em{background:none;color:#ff8f85}
+body.tattoo-ui .bxp-tag{background:var(--bx-brand);color:#fff}
+body.tattoo-ui .bxp-quick strong,body.tattoo-ui .bxp-hero a.bxp-btn.is-light,body.tattoo-ui .bxp-head-cta{color:#161413!important}
+body.tattoo-ui .bxp-hero a.bxp-btn.is-red{background:#c8281e;color:#fff!important}
+body.tattoo-ui.public-page .booking-slot__next{background:var(--bx-brand-soft)!important;color:var(--bx-brand-ink)!important}
+.tt-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;margin-top:22px}
+.tt-gallery figure{margin:0;position:relative;overflow:hidden;border-radius:6px;background:var(--bx-surface2)}
+.tt-gallery img{display:block;width:100%;aspect-ratio:4/5;object-fit:cover}
+.tt-gallery figcaption{padding:10px 12px 12px;background:var(--bx-surface);border:1px solid var(--bx-line);border-top:0;border-radius:0 0 6px 6px}
+.tt-gallery b{display:block;font-size:14px}.tt-gallery small{color:var(--bx-muted);font-size:12.5px}
+.tt-gallery .is-off img{opacity:.35}.tt-gallery form{display:flex;gap:14px;margin-top:8px}
+.tt-gallery.is-admin{margin-top:0}
+.tt-gallery form button,.tt-close button{border:0;background:none;padding:6px 0;min-height:32px;font:600 13px Inter,sans-serif;color:var(--bx-brand-ink);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+/* comum */
+.tt-wrap{width:min(1120px,calc(100% - 40px));margin-inline:auto}.tt-wrap.tt-narrow{width:min(720px,calc(100% - 32px))}
+.bx-dash.tt-narrow{max-width:820px}
+.tt-btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:10px 20px;border-radius:6px;border:1px solid var(--bx-line);background:var(--bx-surface);color:var(--bx-ink)!important;font:700 15px Inter,sans-serif;text-decoration:none;cursor:pointer}
+.tt-btn:hover{border-color:var(--bx-ink)}
+.tt-btn.is-primary{background:#c8281e;border-color:#c8281e;color:#fff!important}.tt-btn.is-primary:hover{background:#a81f17;border-color:#a81f17}
+.tt-btn.is-wa{background:#137a3f;border-color:#137a3f;color:#fff!important}.tt-btn.is-big{min-height:54px;padding:14px 28px;font-size:16px}
+body.tattoo-ui :is(.tt-btn,.bx-btn,.tt-tabs a,.tt-quote,.tt-yesno input,summary):focus-visible{outline:3px solid var(--ring);outline-offset:2px}
+.tt-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.tt-alert{background:var(--bx-brand-soft);color:var(--bx-ink);border:1px solid color-mix(in srgb,var(--bx-brand) 45%,transparent);border-radius:6px;padding:12px 14px;margin:0 0 16px;font-size:14px}
+.tt-alert ul{margin:0;padding:0;list-style:none}
+.tt-note{color:var(--bx-muted);font-size:13px;margin:6px 0 0;line-height:1.5}
+.tt-error{color:var(--bx-brand-ink);font-size:13px;font-weight:600;margin:0}
+/* formulários */
+.tt-form fieldset{border:0;border-top:2px solid var(--bx-ink);margin:0 0 34px;padding:18px 0 0;display:grid;gap:16px;min-width:0}
+.tt-form legend{float:left;width:100%;font:600 21px var(--tt-display);padding:0}
+.tt-form legend+*{clear:both}
+.tt-form.is-flat,.tt-form.bx-box{display:grid;gap:14px;justify-items:start;margin-top:12px}.tt-form.is-flat>*,.tt-form.bx-box>*{max-width:100%}
+.tt-form.is-flat>:is(.tt-grid,.tt-field,.tt-check,.tt-alert),.tt-form.bx-box>:is(.tt-field,.tt-check){width:100%}
+.tt-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.tt-field{display:grid;gap:6px;align-content:start;min-width:0}.tt-field.is-wide{grid-column:1/-1}
+.tt-field label{font-weight:700;font-size:14px}.tt-field label span{font-weight:500;color:var(--bx-muted);font-size:12.5px}
+.tt-field small{color:var(--bx-muted);font-size:13px;line-height:1.45}
+body.tattoo-ui #conteudo :is(.tt-field,.tt-search) :is(input,select,textarea){width:100%;min-height:46px;border:1px solid color-mix(in srgb,var(--bx-muted) 60%,var(--bx-line));border-radius:6px;padding:10px 12px;font:16px/1.4 Inter,sans-serif;background:var(--bx-surface);color:var(--bx-ink)}
+body.tattoo-ui #conteudo .tt-field textarea{resize:vertical}
+body.tattoo-ui #conteudo :is(.tt-field,.tt-search) :is(input,select,textarea):focus{outline:3px solid var(--bx-brand-soft);border-color:var(--bx-brand)}
+body.tattoo-ui #conteudo .has-error :is(input,select,textarea){border-color:var(--bx-brand)}
+.tt-check label{display:flex;gap:10px;align-items:flex-start;font-size:14.5px;line-height:1.45;cursor:pointer;padding:6px 0}.tt-check input{width:20px;height:20px;flex:none;margin:0;accent-color:#c8281e}
+.tt-trap{position:absolute;left:-9999px}
+.tt-question{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--bx-line);padding:4px 0 14px}.tt-question p:first-child{margin:0;flex:1 1 300px;font-size:15px;line-height:1.45}
+.tt-question .tt-error{flex-basis:100%}
+.tt-yesno{display:flex;gap:8px}.tt-yesno label{position:relative;cursor:pointer}.tt-yesno input{position:absolute;opacity:0;inset:0;width:100%;height:100%;cursor:pointer}
+.tt-yesno span{display:grid;place-items:center;width:66px;min-height:44px;border:1px solid color-mix(in srgb,var(--bx-muted) 60%,var(--bx-line));border-radius:6px;font-weight:700;font-size:14.5px}
+.tt-yesno input:checked+span{background:var(--bx-ink);border-color:var(--bx-ink);color:var(--bx-surface)}.tt-yesno input:focus-visible+span{outline:3px solid var(--ring);outline-offset:2px}
+.tt-term{border:1px solid var(--bx-line);background:var(--bx-surface);border-radius:6px;padding:4px 18px;line-height:1.6;font-size:14.5px;max-height:340px;overflow:auto}
+/* páginas do cliente */
+.tt-studio-bar{background:var(--tt-black,#0e0e10);color:#f3efe6}.tt-studio-bar .tt-wrap{display:flex;align-items:center;justify-content:space-between;min-height:66px}
+.tt-studio-bar a{display:flex;align-items:center;gap:12px;color:inherit;text-decoration:none}.tt-studio-bar img,.tt-initials{width:40px;height:40px;border-radius:6px;object-fit:cover}.tt-initials{display:grid;place-items:center;background:#f3efe6;color:#0e0e10;font-weight:800;font-size:14px}
+.tt-studio-bar .theme-toggle{background:none!important;color:#f3efe6!important;border-color:#45454c!important}
+.tt-page-head{padding:38px 0 26px}.tt-page-head h1{font:600 clamp(32px,7vw,46px)/1.12 var(--tt-display);margin:0 0 10px;letter-spacing:0;text-wrap:balance}.tt-page-head p{margin:0;color:var(--bx-muted);font-size:16.5px;line-height:1.55;max-width:58ch}
+.tt-client #conteudo{padding-bottom:60px;min-height:70vh}
+.tt-card{background:var(--bx-surface);border:1px solid var(--bx-line);border-radius:8px;padding:22px;margin-bottom:14px;line-height:1.55}.tt-card h2{font-size:17px;margin:0 0 10px}.tt-card p{margin:0 0 12px}
+.tt-card.is-call{border:2px solid var(--bx-brand)}
+.tt-price small{display:block;color:var(--bx-muted);font-weight:600;font-size:13px}.tt-price strong{font:600 38px/1.15 var(--tt-display);font-variant-numeric:tabular-nums}
+.tt-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px 18px;margin:14px 0 0}.tt-facts dt{color:var(--bx-muted);font-size:12.5px;font-weight:600}.tt-facts dd{margin:2px 0 0;font-weight:700;font-size:14.5px;overflow-wrap:anywhere}
+.tt-reply{margin:16px 0 0;padding:14px 16px;background:var(--bx-surface2);border-radius:6px;font-size:15px;line-height:1.55}
+.tt-list{margin:0;padding-left:20px;display:grid;gap:8px}
+.tt-session{display:flex;gap:16px;align-items:center;border-top:1px solid var(--bx-line);padding:11px 0;font-size:14.5px}.tt-session b{font:600 22px var(--tt-display);min-width:58px}.tt-session small{display:block;color:var(--bx-muted);font-size:13px}
+.tt-foot{display:flex;flex-wrap:wrap;gap:8px 22px;padding:26px 20px 34px;justify-content:center;font-size:13.5px;color:var(--bx-muted);border-top:1px solid var(--bx-line)}.tt-foot a{color:inherit}
+/* área do estúdio */
+.tt-back{display:inline-block;padding:6px 0;font-weight:600;font-size:13.5px;text-decoration:none}
+.tt-tabs{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--bx-line);margin-bottom:16px}
+body.tattoo-ui #conteudo .tt-tabs a{padding:11px 14px;white-space:nowrap;text-decoration:none;color:var(--bx-muted);font-weight:600;font-size:14px;border-bottom:3px solid transparent}
+body.tattoo-ui #conteudo .tt-tabs a[aria-current]{color:var(--bx-ink);border-color:var(--bx-brand)}
+.tt-tabs b{font-variant-numeric:tabular-nums;font-weight:600;opacity:.75}
+.tt-search{margin:0 0 16px;max-width:460px}
+.tt-quotes{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:14px}
+body.tattoo-ui #conteudo .tt-quote{display:grid;grid-template-columns:104px minmax(0,1fr);overflow:hidden;text-decoration:none;color:var(--bx-ink);border-radius:8px}.tt-quote:hover{border-color:var(--bx-ink)}
+.tt-quote img,.tt-noimg{width:104px;height:100%;min-height:148px;object-fit:cover}.tt-noimg{display:grid;place-items:center;background:var(--bx-surface2);color:var(--bx-faint)}
+.tt-quote>div{padding:12px 14px;min-width:0}.tt-quote b{display:block;font-size:15px;margin-top:6px}.tt-quote p{margin:3px 0 8px;font-size:13.5px;line-height:1.4}.tt-quote small{display:block;color:var(--bx-muted);font-size:12.5px;line-height:1.5}
+.tt-status{display:inline-block;border-radius:4px;padding:3px 8px;font:700 12px Inter,sans-serif;letter-spacing:0;background:var(--bx-surface2);color:var(--bx-muted);vertical-align:middle}
+.tt-status.is-new{background:#c8281e;color:#fff}.tt-status.is-answered{background:var(--bx-ink);color:var(--bx-surface)}.tt-status:is(.is-accepted,.is-scheduled){background:color-mix(in srgb,var(--bx-ok) 15%,var(--bx-surface));color:var(--bx-ok)}
+.tt-empty{grid-column:1/-1;padding:40px 24px;text-align:center}.tt-empty h2{margin:0 0 6px;font-size:18px}.tt-empty p{margin:0 auto;max-width:48ch;color:var(--bx-muted);line-height:1.55}
+.tt-idea{font-size:16px;line-height:1.55;margin:0;overflow-wrap:anywhere}
+.tt-refs{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin-top:18px}.tt-refs img{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:6px}
+.tt-details{border-top:1px solid var(--bx-line);margin-top:16px;padding-top:6px}.tt-details summary{cursor:pointer;font-weight:700;padding:8px 0}
+.tt-deposit,.tt-health{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-top:1px solid var(--bx-line);padding:12px 0;margin-top:14px;font-size:14px}.tt-deposit span,.tt-health>div{flex:1 1 160px}
+.tt-health{margin:0}.tt-health small{display:block;color:var(--bx-muted);font-size:12.5px}.bx-box .tt-health+form{margin-top:12px}
+.tt-cols-side{grid-template-columns:minmax(0,1fr) 340px;align-items:start}
+.tt-answers{list-style:none;margin:0;padding:0}.tt-answers li{display:flex;justify-content:space-between;gap:20px;padding:10px 0;border-top:1px solid var(--bx-line);font-size:14.5px}.tt-answers .is-yes b{color:var(--bx-brand-ink)}
+.tt-sign{border-top:1px solid var(--bx-ink);padding-top:10px;margin-top:26px}.tt-sign small{display:block;color:var(--bx-muted);margin-top:3px}
+.tt-pager{display:flex;gap:14px;align-items:center;justify-content:center;margin-top:20px;font-size:14px}
+/* apresentação do produto */
+.tt-landing #conteudo{padding:0}.tt-landing h2{font:600 clamp(28px,4.4vw,42px)/1.15 var(--tt-display);letter-spacing:0;margin:0;text-wrap:balance}
+.tl-bar{background:#0e0e10;color:#f3efe6}.tl-bar .tt-wrap{display:flex;align-items:center;justify-content:space-between;padding:18px 0}.tl-bar img{display:block}.tl-bar nav{display:flex;align-items:center;gap:26px}.tl-bar nav a:not(.tt-btn){color:#f3efe6;text-decoration:none;font-weight:600;font-size:15px}.tl-bar .tt-btn{background:none;border-color:#6d6a66;color:#f3efe6!important}
+body.tt-landing #conteudo .tl-hero{background:#0e0e10;color:#f3efe6;padding:56px 0 92px}.tl-hero .tt-wrap{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,.88fr);gap:60px;align-items:center}
+.tl-hero h1{font:600 clamp(40px,6.4vw,74px)/1.08 var(--tt-display);letter-spacing:0;margin:0 0 22px;text-wrap:balance}.tl-hero p{font-size:18px;line-height:1.6;color:#cbc5ba;max-width:52ch;margin:0 0 28px}
+.tl-ticket{display:grid}.tl-ask{background:#f3efe6;color:#161413;padding:22px 24px 30px;width:88%}.tl-ask b{display:block;font-size:17px}.tl-ask span{font-size:13.5px;color:#5d5751}.tl-ask svg{display:block;width:100%;margin-top:14px}
+.tl-answer{background:#c8281e;color:#fff;padding:20px 24px;width:66%;justify-self:end;margin-top:-22px}.tl-answer>span{font-size:13.5px;font-weight:600}.tl-answer strong{display:block;font:600 46px/1.15 var(--tt-display)}.tl-answer dl{display:flex;gap:26px;margin:10px 0 14px}.tl-answer dt{font-size:12.5px}.tl-answer dd{margin:0;font-weight:700}.tl-answer em{display:block;font-style:normal;font-weight:700;border-top:1px solid #ffffff70;padding-top:12px}
+.tl-how,.tl-more{padding:84px 0}.tl-how ol{list-style:none;counter-reset:s;margin:44px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:30px}.tl-how li{counter-increment:s;border-top:2px solid var(--bx-ink);padding-top:16px}.tl-how li::before{content:counter(s);font:600 30px var(--tt-display);color:var(--bx-brand-ink)}.tl-how h3{font-size:18px;margin:8px 0}.tl-how p{margin:0;color:var(--bx-muted);line-height:1.6;font-size:15px}
+.tl-more{background:var(--bx-surface);border-block:1px solid var(--bx-line)}.tl-more .tt-wrap{display:grid;grid-template-columns:.8fr 1.2fr;gap:60px}.tl-more dl{margin:0}.tl-more dl div{display:grid;grid-template-columns:130px 1fr;gap:20px;padding:18px 0;border-bottom:1px solid var(--bx-line)}.tl-more dl div:last-child{border:0}.tl-more dt{font-weight:700}.tl-more dd{margin:0;color:var(--bx-muted);line-height:1.55}
+.tl-price{padding:84px 0}.tl-price .tt-wrap{display:flex;justify-content:space-between;align-items:center;gap:40px;flex-wrap:wrap}.tl-price p{color:var(--bx-muted);max-width:46ch;line-height:1.6;margin:12px 0 0}.tl-value{display:flex;align-items:center;gap:12px 14px;flex-wrap:wrap}.tl-value strong{font:600 54px/1 var(--tt-display)}.tl-value .tt-btn{margin-left:12px}
+.tt-foot.is-dark{background:#0e0e10;color:#b9b3a9;border:0}
+@media(max-width:1000px){.tt-cols-side{grid-template-columns:1fr}.tl-how ol{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:820px){.tl-hero .tt-wrap,.tl-more .tt-wrap{grid-template-columns:1fr;gap:44px}body.tt-landing #conteudo .tl-hero{padding:30px 0 64px}.tl-how,.tl-more,.tl-price{padding:58px 0}}
+@media(max-width:560px){.tt-grid{grid-template-columns:1fr}.tt-quotes{grid-template-columns:1fr}.tl-bar nav a:not(.tt-btn){display:none}.tl-how ol{grid-template-columns:1fr}.tl-more dl div{grid-template-columns:1fr;gap:4px}.tt-gallery{grid-template-columns:repeat(2,minmax(0,1fr))}.tt-actions .tt-btn{flex:1 1 100%}.tl-value .tt-btn{margin-left:0;width:100%}}
+@media print{.workspace-sidebar,.bx-topbar,.bx-hello-actions,.footer,.mobile-workspace-nav{display:none!important}body.tattoo-ui.bx-app{padding:0!important}}
+body.tattoo-ui .bxp-mark,body.tattoo-ui .bxp-quick button{color:#161413}
+body.tattoo-ui #conteudo .tt-tabs a:not([aria-current]){color:var(--bx-muted)!important}
+@media(max-width:900px){body.tattoo-ui .bxp-hero::after{display:none}}

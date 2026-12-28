@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Periograma · {{ patient.name }}{% endblock %}
+{% block content %}
+<section class="shell portal-page cx-page">
+  <div class="portal-heading"><div><a class="back-link" href="{% url 'dental-patient-record' patient.pk %}#periograma">← Prontuário de {{ patient.name }}</a>
+    <h1>{% if chart %}Periograma de {{ chart.exam_date|date:'d/m/Y' }}{% else %}Novo periograma{% endif %}</h1>
+    <p>Profundidade de sondagem em mm (3 pontos: distal, meio, mesial) por face, sangramento à sondagem e mobilidade (0 a 3). Deixe em branco o que não avaliar.</p></div></div>
+  {% if summary %}<div class="cx-grid"><article class="cx-card"><span class="cx-muted">Sítios avaliados</span><span class="cx-stat">{{ summary.sites }}</span></article><article class="cx-card"><span class="cx-muted">Sangramento</span><span class="cx-stat">{{ summary.bleeding_pct }}%</span></article><article class="cx-card"><span class="cx-muted">Bolsas ≥ 4 mm</span><span class="cx-stat">{{ summary.deep }}</span></article><article class="cx-card"><span class="cx-muted">Média</span><span class="cx-stat">{{ summary.mean }} mm</span></article></div>{% endif %}
+  <form method="post" class="cx-form cx-perio">{% csrf_token %}
+  {% include "clinicextras/_perio_arch.html" with title="Arcada superior" rows=upper readonly=chart %}
+  {% include "clinicextras/_perio_arch.html" with title="Arcada inferior" rows=lower readonly=chart %}
+  {% if not chart %}<div class="cx-grid"><label>Data do exame<input type="date" name="exam_date" value="{{ today_iso }}" max="{{ today_iso }}"></label></div>
+  <label>Observações<textarea name="notes" rows="3"></textarea></label><div class="cx-row"><button class="button primary">Salvar periograma</button></div>
+  {% else %}{% if chart.notes %}<p>{{ chart.notes|linebreaksbr }}</p>{% endif %}<p><a class="button" href="{% url 'extras-perio' patient.pk %}">Novo periograma</a></p>{% endif %}
+  </form>
+</section>
+<style>
+.cx-perio table{border-collapse:collapse;font-size:12px}.cx-perio th,.cx-perio td{border:1px solid var(--line,#e2e8f0);padding:3px;text-align:center}
+.cx-perio input[type=number]{width:34px;min-height:28px;padding:2px;text-align:center;font-size:13px}
+.cx-perio .deep{background:#fee2e2;color:#b91c1c;font-weight:700}.cx-perio .bleed{color:#dc2626}
+.cx-perio input[type=checkbox]{width:16px;height:16px}
+</style>
+{% endblock %}

@@ -1,0 +1,16 @@
+{% extends "tattoo/base_public.html" %}{% load static %}
+{% block title %}Pedir orçamento · {{ tenant.name }}{% endblock %}
+{% block description %}Conte sua ideia e peça um orçamento de tatuagem em {{ tenant.name }}.{% endblock %}
+{% block content %}<div class="tt-wrap tt-narrow">
+<header class="tt-page-head"><h1>Peça seu orçamento</h1><p>Conte a ideia e mande suas referências. O estúdio responde com valor, sessões e sinal em um link só seu.</p></header>
+<form method="post" enctype="multipart/form-data" class="tt-form" novalidate>{% csrf_token %}
+{% if form.non_field_errors %}<div class="tt-alert" role="alert">{{ form.non_field_errors }}</div>{% elif form.errors %}<div class="tt-alert" role="alert">Confira os campos marcados. As fotos precisam ser escolhidas de novo.</div>{% endif %}
+<fieldset><legend>A tatuagem</legend><div class="tt-grid">
+{% include "tattoo/field.html" with field=form.idea wide=True %}{% include "tattoo/field.html" with field=form.body_area %}{% include "tattoo/field.html" with field=form.size %}{% include "tattoo/field.html" with field=form.style %}{% include "tattoo/field.html" with field=form.color %}</div>
+{% include "tattoo/check.html" with field=form.is_coverup %}
+{% include "tattoo/field.html" with field=form.references %}</fieldset>
+<fieldset><legend>Com quem</legend><div class="tt-grid">{% if form.unit %}{% include "tattoo/field.html" with field=form.unit %}{% endif %}{% include "tattoo/field.html" with field=form.professional %}</div></fieldset>
+<fieldset><legend>Seu contato</legend><div class="tt-grid">{% include "tattoo/field.html" with field=form.name %}{% include "tattoo/field.html" with field=form.phone %}{% include "tattoo/field.html" with field=form.email %}</div>
+<div class="tt-trap" aria-hidden="true"><label>Site<input name="website" tabindex="-1" autocomplete="off"></label></div>
+{% include "tattoo/check.html" with field=form.consent %}</fieldset>
+<button class="tt-btn is-primary is-big" type="submit">Enviar pedido</button></form></div>{% endblock %}
